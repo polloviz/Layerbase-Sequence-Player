@@ -187,6 +187,10 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
             g.mixerEnabled=true;g.mixer[0].hue=15;g.mixer[0].saturation=-30;
             g.mixer[3].hue=-20;g.mixer[3].luminance=.4f;g.mixer[3].width=70;g.mixer[3].softness=.7f;
         }
+        if(wcsstr(advanced,L"wheels")) {
+            g.wheelsEnabled=true;g.wheels[0]={35,.15f,.2f};g.wheels[1]={220,.2f,-.1f};
+            g.wheels[2]={45,.1f,.15f};g.wheels[3]={280,.1f,-.2f};g.wheelBalance=.5f;g.wheelBlend=1.5f;
+        }
     }
     if (const wchar_t* d = _wgetenv(L"SP_TEST_DENOISE")) {
         m_settings.denoiseEngine = std::wstring(d).rfind(L"optix", 0) == 0 ? 1 : 0;

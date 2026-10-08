@@ -14,8 +14,29 @@ uniform vec3 uGradeCurveSplit;
 uniform int uGradeMixer;
 uniform vec4 uGradeMix[8]; // hue degrees, saturation percent, luminance stops, half-width degrees
 uniform float uGradeMixSoft[8];
+uniform int uGradeWheels;
+uniform vec3 uGradeWheel[4]; // hue, amount, luminance
+uniform vec2 uGradeWheelRange; // balance, blending width in stops
 vec3 GradeHueRGB(float hue) {
+    hue=fract(hue);
     return clamp(abs(fract(hue+vec3(0,2.0/3.0,1.0/3.0))*6.0-3.0)-1.0,0.0,1.0);
+}
+vec3 GradeWheels(vec3 c) {
+    float y=dot(c,uGradeLuma);
+    float zone=log2(max(y,1e-8)/.18)-uGradeWheelRange.x;
+    float blending=uGradeWheelRange.y;
+    float shadows=1.0-smoothstep(-2.0-blending,-2.0+blending,zone);
+    float highlights=smoothstep(2.0-blending,2.0+blending,zone);
+    vec4 weights=vec4(1,shadows,max(0.0,1.0-shadows-highlights),highlights);
+    vec3 chroma=vec3(0);float exposure=0;
+    for(int i=0;i<4;++i) {
+        vec3 tint=GradeHueRGB(uGradeWheel[i].x/360.0);
+        tint-=vec3(dot(tint,uGradeLuma));
+        chroma+=weights[i]*tint*uGradeWheel[i].y*2.0;
+        exposure+=weights[i]*uGradeWheel[i].z;
+    }
+    // Luminance-relative tint protects black, keeps HDR and has zero working luma.
+    return (c+max(y,0.0)*chroma)*exp2(exposure);
 }
 vec3 GradeMixer(vec3 c) {
     float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),delta=hi-lo;
@@ -80,6 +101,7 @@ vec3 ApplyGrade(vec3 c) {
         c*=exp2(dot(uGradeCurveTone,vec4(1-blend.x,blend.x-blend.y,blend.y-blend.z,blend.z)));
     }
     if(uGradeMixer!=0)c=GradeMixer(c);
+    if(uGradeWheels!=0)c=GradeWheels(c);
     return c;
 }
 )";

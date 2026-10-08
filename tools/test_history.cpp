@@ -25,5 +25,7 @@ int main(){try{
     check(filters.redo()==s,"curve drag redo must restore final position");
     beforeGrade=s;s.grade.mixerEnabled=true;s.grade.mixer[7].hue=25;s.grade.mixer[0].softness=.8f;filters.observe(s,false);
     check(filters.undo()==beforeGrade&&filters.redo()==s,"mixer undo/redo must retain all bands");
+    beforeGrade=s;s.grade.wheelsEnabled=true;s.grade.wheels[1]={225,.4f,-.3f};s.grade.wheelBlend=2;filters.observe(s,false);
+    check(filters.undo()==beforeGrade&&filters.redo()==s,"wheel undo/redo must retain tint and tonal ranges");
     puts("PASS history: coalescing, cancelled drag, redo invalidation, bound, filter state");return 0;
 }catch(const std::exception& e){fprintf(stderr,"FAIL %s\n",e.what());return 1;}}

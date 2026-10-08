@@ -217,6 +217,37 @@ int main(int argc, char**) {
         grade.mixer[0].saturation=0;grade.mixer[0].luminance=1;
         mixed=gradeFloat(solid(8,1,1));require(closeEnough(mixed[0],16)&&closeEnough(mixed[1],2),"mixer luminance retains HDR range");
         auto neg=gradeFloat(solid(-2,-3,-4));require(neg[0]==-2&&neg[1]==-3&&neg[2]==-4,"mixer protects nonpositive luminance");
+        grade=GradeSettings{};grade.enabled=grade.wheelsEnabled=true;viewer.setGrade(grade);
+        require(render(gray)==base,"neutral wheels exact bypass");
+        grade.wheels[0]={0,.3f,0};
+        auto tinted=gradeFloat(solid(.18f,.18f,.18f,.25f));
+        require(tinted[0]>tinted[1]&&closeEnough(tinted[0]*.2126f+tinted[1]*.7152f+tinted[2]*.0722f,.18f,.0001f),"global tint must preserve working luminance");
+        require(tinted[3]==.25f,"wheels must preserve alpha");
+        grade.wheels[0].hue=360;auto hue360=gradeFloat(solid(.18f,.18f,.18f,.25f));
+        require(hue360==tinted,"wheel hue wraps exactly at 360 degrees");
+        auto blackWheel=gradeFloat(solid(0,0,0));require(blackWheel[0]==0&&blackWheel[1]==0&&blackWheel[2]==0,"wheels must not tint black");
+        for(int zone=1;zone<4;++zone) {
+            grade.wheels={};grade.wheels[zone]={0,.5f,0};
+            const float light=zone==1?.001f:zone==2?.18f:8;
+            auto inside=gradeFloat(solid(light,light,light));
+            require(inside[0]>inside[1],"tonal wheel affects selected exposure zone");
+            auto outside=gradeFloat(solid(zone==1?8:.001f,zone==1?8:.001f,zone==1?8:.001f));
+            require(outside[0]==outside[1]&&outside[1]==outside[2],"tonal wheel leaves distant zones unchanged");
+        }
+        grade.wheels={};grade.wheels[1]={0,.3f,0};grade.wheelBalance=0;
+        auto balanced=gradeFloat(solid(.18f,.18f,.18f));grade.wheelBalance=2;
+        auto shiftedBalance=gradeFloat(solid(.18f,.18f,.18f));
+        require(shiftedBalance[0]>balanced[0],"positive balance extends shadow range");
+        grade.wheelBalance=0;grade.wheelBlend=4;
+        for(float light:{.001f,.01f,.18f,2.f,16.f}) {
+            grade.wheels={};grade.wheels[0]={225,.2f,.5f};auto global=gradeFloat(solid(light,light,light));
+            grade.wheels[0]={};for(int i=1;i<4;++i)grade.wheels[i]={225,.2f,.5f};auto zones=gradeFloat(solid(light,light,light));
+            for(int c=0;c<3;++c)require(closeEnough(global[c],zones[c],.00001f*std::max(light,1.f)),"tonal wheel weights must form a continuous partition of unity");
+        }
+        grade.wheels={};grade.wheels[0]={25,.5f,1};
+        auto wheelHdr=gradeFloat(solid(16,16,16));require(wheelHdr[0]>16&&std::isfinite(wheelHdr[0]),"wheels retain HDR rather than clipping");
+        neg=gradeFloat(solid(-2,-3,-4));require(neg[0]==-4&&neg[1]==-6&&neg[2]==-8,"wheel exposure preserves negative values without chromatic tint");
+        grade.bypass=true;viewer.setGrade(grade);require(render(gray)==base,"whole grade bypass must include wheels");
         viewer.setGrade(GradeSettings{});require(viewer.setProcessor(nullptr,err),"reset grade pipeline");
         f=FinishingSettings{};viewer.setFinishing(f,1001);viewer.setImage(solid(8,-2,.25f,.5f));viewer.setAlphaMode(AlphaMode::Straight);
         std::vector<float> floats;

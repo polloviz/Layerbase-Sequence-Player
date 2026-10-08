@@ -18,10 +18,15 @@ def run(source,target,expected=0,args=(),**extra):
     p=subprocess.run([str(app),str(source),*args],env=env,startupinfo=startup,timeout=30)
     assert p.returncode==expected,(source,p.returncode,expected)
 first=root/'edit.lbsp';second=root/'again.lbsp'
-run(root/'beauty.1001.png',first,SP_TEST_FINISH='sharpen,deband,vignette,grain,defirefly',SP_TEST_STACK=str(root/'pass.1001.png'),SP_TEST_GRADE='1',SP_TEST_GRADE_ADVANCED='curves,mixer')
+run(root/'beauty.1001.png',first,SP_TEST_FINISH='sharpen,deband,vignette,grain,defirefly',SP_TEST_STACK=str(root/'pass.1001.png'),SP_TEST_GRADE='1',SP_TEST_GRADE_ADVANCED='curves,mixer,wheels')
 run(first,second)
 text=first.read_text(encoding='utf-8');assert text==second.read_text(encoding='utf-8'),'state changed on reopen'
 assert str(root) not in text,'media paths should be relative'
+legacy=root/'legacy.lbsp'
+legacy.write_text('\n'.join(line for line in text.splitlines() if not any(key in line for key in ['grade.curve','grade.mixer','grade.wheel']))+'\n',encoding='utf-8')
+run(legacy,root/'legacy-result.lbsp')
+legacy_text=(root/'legacy-result.lbsp').read_text(encoding='utf-8')
+assert 'grade.curvesEnabled: false' in legacy_text and 'grade.mixerEnabled: false' in legacy_text and 'grade.wheelsEnabled: false' in legacy_text,'old projects must default new modules off'
 run(first,root/'overrides.lbsp',args=('--fps','24','--proxy','4'))
 override=(root/'overrides.lbsp').read_text(encoding='utf-8')
 assert 'fps: 24' in override and 'proxy: 4' in override,'explicit CLI settings must override project'

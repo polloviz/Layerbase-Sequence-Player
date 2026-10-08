@@ -15,6 +15,10 @@ struct GradeMixerBand {
     float width=45,softness=.5f; // hue half-width in degrees; feather fraction
     bool operator==(const GradeMixerBand&) const=default;
 };
+struct GradeWheel {
+    float hue=0,amount=0,luminance=0; // hue degrees, chromatic strength, luminance stops
+    bool operator==(const GradeWheel&) const=default;
+};
 // RGB in the config's scene_linear role, before exposure/LUT/view. Alpha untouched.
 struct GradeSettings {
     bool enabled=false,bypass=false;
@@ -27,6 +31,9 @@ struct GradeSettings {
     std::array<float,3> curveSplit{{-4,0,4}}; // boundaries relative to middle gray
     bool mixerEnabled=false;
     std::array<GradeMixerBand,8> mixer; // red, orange, yellow, green, aqua, blue, purple, magenta
+    bool wheelsEnabled=false;
+    std::array<GradeWheel,4> wheels; // global, shadows, midtones, highlights
+    float wheelBalance=0,wheelBlend=1; // stops relative to 18% gray
     bool operator==(const GradeSettings&) const=default;
     bool active() const {return enabled&&!bypass;}
 };
@@ -58,5 +65,13 @@ template<class T,class F> void VisitGradeFields(T& g,F f) {
         f((key+".luminance").c_str(),g.mixer[i].luminance,-2,2);
         f((key+".width").c_str(),g.mixer[i].width,5,120);
         f((key+".softness").c_str(),g.mixer[i].softness,.05,1);
+    }
+    f("grade.wheelsEnabled",g.wheelsEnabled,0,1);
+    f("grade.wheelBalance",g.wheelBalance,-4,4);f("grade.wheelBlend",g.wheelBlend,.25,4);
+    for(int i=0;i<4;++i) {
+        const auto key="grade.wheel"+std::to_string(i);
+        f((key+".hue").c_str(),g.wheels[i].hue,0,360);
+        f((key+".amount").c_str(),g.wheels[i].amount,0,1);
+        f((key+".luminance").c_str(),g.wheels[i].luminance,-2,2);
     }
 }

@@ -850,6 +850,13 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform3fv(glGetUniformLocation(p.id,"uGradeLuma"),1,m_gradeLuma.data());
     glUniform1i(glGetUniformLocation(p.id,"uGradeCurves"),m_grade.curvesEnabled?1:0);
     glUniform1i(glGetUniformLocation(p.id,"uGradeMixer"),m_grade.mixerEnabled?1:0);
+    glUniform1i(glGetUniformLocation(p.id,"uGradeWheels"),m_grade.wheelsEnabled?1:0);
+    if(grade&&m_grade.wheelsEnabled) {
+        float wheels[12];
+        for(int i=0;i<4;++i){const auto& w=m_grade.wheels[i];wheels[3*i]=w.hue;wheels[3*i+1]=w.amount;wheels[3*i+2]=w.luminance;}
+        glUniform3fv(glGetUniformLocation(p.id,"uGradeWheel[0]"),4,wheels);
+        glUniform2f(glGetUniformLocation(p.id,"uGradeWheelRange"),m_grade.wheelBalance,m_grade.wheelBlend);
+    }
     if(grade&&m_grade.mixerEnabled) {
         float bands[32],softness[8];
         for(int i=0;i<8;++i){const auto& b=m_grade.mixer[i];bands[4*i]=b.hue;bands[4*i+1]=b.saturation;bands[4*i+2]=b.luminance;bands[4*i+3]=b.width;softness[i]=b.softness;}

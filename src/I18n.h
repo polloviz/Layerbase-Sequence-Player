@@ -4,6 +4,14 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(GradeWheels, "Color wheels", "Ruote colore") \
+    X(GradeWheelsEnable, "Enable wheels", "Attiva ruote") \
+    X(GradeWheelsHint, "Global and tonal tints preserve working luminance; EV changes brightness. Drag the wheel or enter numeric values. Double-click to clear tint. Positive balance expands shadows; blend softens transitions. Black stays black.", "Tinte globali e tonali a luminanza costante; EV regola la luminosita. Trascina la ruota o usa valori numerici. Doppio clic azzera la tinta. Balance positivo estende le ombre; blending ammorbidisce i passaggi. Il nero resta nero.") \
+    X(GradeGlobal, "Global", "Globale") \
+    X(GradeMidtones, "Midtones", "Mezzitoni") \
+    X(GradeWheelReset, "Reset this wheel", "Ripristina questa ruota") \
+    X(GradeWheelBalance, "Tonal balance", "Balance tonale") \
+    X(GradeWheelBlend, "Tonal blending", "Blending tonale") \
     X(GradeMixer, "Color Mixer", "Color Mixer") \
     X(GradeMixerEnable, "Enable mixer", "Attiva mixer") \
     X(GradeMixerHint, "Hue families of the working RGB space, with soft overlapping ranges. Hue/saturation preserve working luminance; luminance is an EV gain. Neutral and nonpositive-luminance pixels are protected.", "Famiglie di tinta nello spazio RGB di lavoro, con intervalli morbidi sovrapposti. Tinta/saturazione conservano la luminanza; il controllo luminanza agisce in EV. Neutri e luminanza non positiva sono protetti.") \

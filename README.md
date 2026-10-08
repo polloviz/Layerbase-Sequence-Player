@@ -194,7 +194,7 @@ Output in `dist\`:
 
 - Projects: `.lbsp` v1 (UTF-8 YAML), Ctrl+Alt+O to open, Ctrl+Shift+S to save as. Relative media/LUT/config paths, full filter/color/stack/viewer state and range. Missing dependencies block opening; no Windows file association. Test: `python tools/test_projects.py build/Release/SequencePlayer.exe`. Build also needs `yaml-cpp` (already a dependency of OCIO in vcpkg).
 
-- Color grade: contrast/pivot, weighted shadows/highlights/blacks/whites in stops, saturation/vibrance, reset and bypass. Runs in the config's scene-linear working space before OCIO view, with working-space luminance weights; requires color management. Parameters are covered by Undo/Redo and .lbsp projects. Advanced curves/mixer/wheels remain future work.
+- Color grade: contrast/pivot, weighted shadows/highlights/blacks/whites in stops, saturation/vibrance, curves, mixer and color wheels, reset and bypass. Runs in the config's scene-linear working space before OCIO view, with working-space luminance weights; requires color management. Parameters are covered by Undo/Redo and .lbsp projects. White balance, selective color and spatial/local grading remain future work.
 
 ## Image sequence export
 
@@ -219,3 +219,6 @@ Formats: `png16`, `tiff16`, `exr-half`, `exr-float`. Optional `--no-image-alpha`
 
 
 - Color Mixer: eight hue families with hue, saturation, luminance, half-width and softness; per-family/module reset. Runs after curves in working RGB. Circular hue selection, bounded additive overlapping bands, neutral protection and nonpositive-luminance bypass. Hue/saturation preserve working luminance; lightness uses EV gain. Out-of-gamut negative components remain float. Included in history, projects and display/linear exports without extra buffers or source reads.
+
+
+- Color wheels: global, shadows, midtones and highlights, each with a draggable hue/strength disk, precise numeric controls, luminance EV and reset. Double-click clears tint. Positive tonal balance extends shadows; blending controls transition width. The three tonal weights sum to one, with the global correction added separately. Tints preserve working luminance and leave black unchanged; nonpositive-luminance pixels receive only EV gain. Order: tone/saturation, curves, mixer, wheels, exposure/LUT/view, finishing. Shared history/project/export pipeline; no added GPU pass or buffers. These are tint/luminance wheels, not lift/gamma/gain controls.

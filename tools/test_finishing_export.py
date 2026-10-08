@@ -57,7 +57,9 @@ def main():
             if key.startswith("SP_TEST_") or key in ("SP_LOG", "SP_DUMP"):
                 del env[key]
         env.update(SP_TEST_FINISH=filters, SP_TEST_BACKGROUND=str(background))
-        if label.startswith("grade"):env["SP_TEST_GRADE"]="1"
+        if label.startswith("grade"):
+            env["SP_TEST_GRADE"]="1"
+            env["SP_TEST_GRADE_ADVANCED"]="curves,mixer,wheels"
         movie = root / (label + ".mov")
         args = [str(app), str(root / "beauty.1001.png"), "--export", str(movie),
                 "--codec", "prores-4444", "--alpha", "--proxy", str(proxy)]

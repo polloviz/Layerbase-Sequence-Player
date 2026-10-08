@@ -6,7 +6,7 @@ La priorità è aggiungere strumenti di finitura e un color grade con profondit�
 
 ## Decisioni approvate
 
-- [ ] Color Grade avanzato.
+- [ ] Color Grade avanzato — tono, curve, mixer e ruote implementati; bilanciamento e moduli locali/spaziali ancora da completare.
 - [x] Sharpen controllato — prima versione globale GPU.
 - [x] Defirefly — CPU, prima di proxy/denoise/Bloom.
 - [x] Vignettatura — GPU, ancorata al frame sorgente.
@@ -535,7 +535,7 @@ Contrasto con pivot, ombre/alte luci, neri/bianchi, saturazione e vibrance; atti
 
 Pesi di luminanza derivati dalla conversione OCIO dello spazio di lavoro a Rec.2020 lineare; per config personalizzate prive di conversione/interchange si usano i coefficienti predefiniti della config. Nessuna assunzione Rec.709 per ACEScg. Test GPU su pivot, ordine conversione/grade/vista, saturazione, vibrance, zone HDR, alpha e primarie ACEScg; test ProRes sul risultato effettivo e indipendenza dal proxy, roundtrip nel progetto.
 
-Uniformi aggiornate per i cursori, senza nuove decodifiche o buffer intermedi. Conversione/programma aggiuntivi preparati solo all'attivazione, nello shader della vista. Non eseguito un benchmark completo a cache fredda. **Il Color Grade avanzato resta incompleto:** curve, mixer, ruote e controlli locali/spaziali sono ancora da implementare.
+Uniformi aggiornate per i cursori, senza nuove decodifiche o buffer intermedi. Conversione/programma aggiuntivi preparati solo all'attivazione, nello shader della vista. Non eseguito un benchmark completo a cache fredda. Curve, mixer e ruote sono stati aggiunti negli incrementi descritti sotto. **Il Color Grade avanzato resta incompleto:** bilanciamento del bianco, colore selettivo e controlli locali/spaziali sono ancora da implementare.
 
 ## Export immagini implementato - 8 ottobre 2026
 
@@ -559,7 +559,7 @@ Curve master e R/G/B a punti (2..9), inserimento con doppio clic, trascinamento,
 
 Quattro zone parametriche in EV con tre confini regolabili, transizioni morbide e nessuna analisi per frame. Attivazione/reset modulo e reset singola curva, pannello filtri ampliato. Condivisione del motore tra viewer ed export lineare/display, Undo/Redo e progetti; campi aggiuntivi opzionali nel formato v1. Punti disordinati e confini non validi rifiutati all'apertura del progetto. Coefficienti ricostruiti solo quando cambiano i punti, uniformi nello shader esistente: nessuna texture o nuova lettura dei media. Build Release, test GPU su interpolazione/HDR/alpha, cronologia e roundtrip progetto superati; nessun nuovo benchmark a cache fredda.
 
-Color Mixer implementato nel modulo successivo; ruote in lavorazione. Bilanciamento con contagocce, colore selettivo, texture/clarity e maschere comuni restano da implementare.
+Color Mixer e ruote implementati nei moduli successivi. Bilanciamento del bianco (temperatura/tinta e contagocce), colore selettivo, texture/clarity e maschere comuni restano da implementare.
 
 
 ## Color Mixer implementato - 8 ottobre 2026
@@ -567,3 +567,12 @@ Color Mixer implementato nel modulo successivo; ruote in lavorazione. Bilanciame
 Otto famiglie (rosso, arancione, giallo, verde, acquamarina, blu, viola, magenta), con tinta +/-60 gradi, saturazione +/-100%, luminanza +/-2 EV, semiampiezza e morbidezza. Selezione circolare continua al confine rosso/magenta; intervalli sovrapposti con contributi additivi, limitati complessivamente a +/-60 gradi, +/-100% e +/-2 EV. Le famiglie neutre non attenuano quelle modificate e attraversare lo zero non causa salti. La tinta segue le componenti dello spazio RGB di lavoro, non un profilo percettivo fotografico universale.
 
 Tinta e saturazione preservano la luminanza OCIO mediante compensazione sul neutro; possono produrre componenti negative fuori gamut, mantenute in float. Guadagno luminoso in EV, protezione progressiva dei quasi neutri e bypass dei pixel con luminanza non positiva. Opera dopo le curve, prima della vista/LUT, sul composito finale. Attivazione/reset modulo e singola famiglia; stessi parametri per Undo/Redo, preferenze, progetti ed export. Nessun nuovo buffer, decodifica o analisi temporale. Test GPU su selezione, wrap, neutri, luminanza, alpha e HDR, con verifiche applicative su progetti/export. Nessun benchmark a cache fredda aggiuntivo.
+
+
+## Ruote colore implementate - 8 ottobre 2026
+
+Quattro ruote: globale, ombre, mezzitoni e alte luci. Selettore della ruota, disco trascinabile, tinta numerica in gradi, intensita cromatica e luminanza +/-2 EV; doppio clic per azzerare la tinta, reset per ruota e per modulo. Balance +/-4 EV sposta i pesi tonali, blending 0.25..4 EV regola le transizioni intorno a -2/+2 stop rispetto al grigio 18%. I tre pesi tonali sommano a uno; la ruota globale si aggiunge alle correzioni tonali.
+
+Tinte proporzionali alla luminanza positiva, compensate con i coefficienti dello spazio OCIO per conservarla; guadagno luminoso separato in EV. Il nero resta nero, componenti fuori gamut negative/HDR restano float; con luminanza non positiva si applica solo il guadagno EV. Sono ruote di tinta/luminanza, non una simulazione di lift/gamma/gain o di sviluppo RAW. Ordine: tono/saturazione -> curve -> mixer -> ruote -> esposizione/LUT/vista OCIO -> finitura.
+
+Nessun nuovo passaggio GPU, buffer o lettura di file; grafica del selettore solo a pannello aperto. Parametri e attivazioni in preferenze/progetti e Undo/Redo; il grade globale continua a partire spento fuori dai progetti. Build Release, suite GPU/cronologia e test applicativi progetti/export superati. Coperti neutro, wrap 0/360, pesi e balance, HDR/negativi, alpha, combinazione dei tre moduli, indipendenza dal proxy e output display/lineare. Pannelli italiani di curve, mixer e ruote verificati visivamente. Nessun benchmark completo a cache fredda aggiuntivo; non si dichiara completato tutto il Color Grade avanzato.

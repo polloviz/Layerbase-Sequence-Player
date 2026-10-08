@@ -12,6 +12,38 @@ void GradeSlider(S label,float& value,float lo,float hi,const char* format="%.3f
     const std::string id=std::string("##")+tr(label);
     ImGui::SliderFloat(id.c_str(),&value,lo,hi,format,ImGuiSliderFlags_AlwaysClamp);
 }
+void ColorWheel(GradeWheel& wheel) {
+    constexpr float tau=6.28318530718f;
+    const float size=std::min(ImGui::GetContentRegionAvail().x,210.f*ImGui::GetIO().FontGlobalScale);
+    const auto start=ImGui::GetCursorScreenPos();const float radius=size*.46f;
+    const ImVec2 center(start.x+size*.5f,start.y+size*.5f);
+    ImGui::InvisibleButton("wheel",ImVec2(size,size));
+    const auto mouse=ImGui::GetIO().MousePos;
+    const float dx=(mouse.x-center.x)/radius,dy=(center.y-mouse.y)/radius;
+    const float distance=std::sqrt(dx*dx+dy*dy);
+    bool drag=ImGui::GetStateStorage()->GetBool(ImGui::GetID("wheelDrag"),false);
+    if(ImGui::IsItemHovered()&&ImGui::IsMouseClicked(0))drag=distance<=1;
+    if(drag&&ImGui::IsItemActive()&&ImGui::IsMouseDown(0)) {
+        wheel.amount=std::min(distance,1.f);
+        if(distance>.001f)wheel.hue=std::fmod(std::atan2(dy,dx)/tau+1.f,1.f)*360.f;
+        if(ImGui::IsMouseDoubleClicked(0)){wheel.amount=0;drag=false;}
+    }
+    if(!ImGui::IsMouseDown(0))drag=false;
+    ImGui::GetStateStorage()->SetBool(ImGui::GetID("wheelDrag"),drag);
+    auto* draw=ImGui::GetWindowDrawList();const auto uv=ImGui::GetFontTexUvWhitePixel();
+    auto color=[](float h){float r,g,b;ImGui::ColorConvertHSVtoRGB(h,1,1,r,g,b);return ImGui::ColorConvertFloat4ToU32(ImVec4(r,g,b,1));};
+    for(int i=0;i<96;++i) {
+        const float a=i/96.f,b=(i+1)/96.f;
+        draw->PrimReserve(3,3);const auto index=draw->_VtxCurrentIdx;
+        draw->PrimWriteIdx((ImDrawIdx)index);draw->PrimWriteIdx((ImDrawIdx)(index+1));draw->PrimWriteIdx((ImDrawIdx)(index+2));
+        draw->PrimWriteVtx(center,uv,IM_COL32(128,128,128,255));
+        draw->PrimWriteVtx(ImVec2(center.x+radius*std::cos(a*tau),center.y-radius*std::sin(a*tau)),uv,color(a));
+        draw->PrimWriteVtx(ImVec2(center.x+radius*std::cos(b*tau),center.y-radius*std::sin(b*tau)),uv,color(b));
+    }
+    const float angle=wheel.hue/360*tau;
+    const ImVec2 point(center.x+radius*wheel.amount*std::cos(angle),center.y-radius*wheel.amount*std::sin(angle));
+    draw->AddCircle(point,6,IM_COL32(0,0,0,255),16,3);draw->AddCircle(point,5,IM_COL32(255,255,255,255),16,1.5f);
+}
 void CurveEditor(GradeSettings& grade,int channel) {
     auto& curve=grade.curves[channel];
     ImGui::PushID(channel);
@@ -58,7 +90,9 @@ void CurveEditor(GradeSettings& grade,int channel) {
     }
     draw->AddLine(screen(0,0),screen(1,1),IM_COL32(80,80,84,255));
     const ImU32 colors[]={IM_COL32(235,235,235,255),IM_COL32(245,92,92,255),IM_COL32(91,218,134,255),IM_COL32(97,157,255,255)};
-    const auto coefficients=BuildGradeCurves(grade);
+    static std::array<GradeCurve,4> lastCurves;
+    static GradeCurveCoefficients coefficients;
+    if(lastCurves!=grade.curves){lastCurves=grade.curves;coefficients=BuildGradeCurves(grade);}
     for(int i=1;i<=128;++i)draw->AddLine(screen((i-1)/128.f,EvaluateGradeCurve(coefficients,channel,(i-1)/128.f)),screen(i/128.f,EvaluateGradeCurve(coefficients,channel,i/128.f)),colors[channel],2);
     for(int i=0;i<curve.count;++i)draw->AddCircleFilled(screen(curve.points[i].x,curve.points[i].y),i==selected?5.f:3.5f,colors[channel]);
     ImGui::TextWrapped("%s",tr(S::GradeCurveHelp));
@@ -107,6 +141,23 @@ void App::drawAdvancedGrade() {
         GradeSlider(S::FinishSoft,band.softness,.05f,1);
         if(ImGui::Button(tr(S::GradeBandReset)))band=GradeMixerBand{};
         if(ImGui::Button(tr(S::FinishReset)))g.mixer={};
+        ImGui::TreePop();
+    }
+    if(test&&wcscmp(test,L"wheels")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
+    if(ImGui::TreeNode("##wheels","%s",tr(S::GradeWheels))) {
+        FilterCheckbox(tr(S::GradeWheelsEnable),&g.wheelsEnabled);
+        ImGui::TextWrapped("%s",tr(S::GradeWheelsHint));
+        static int selected=0;const char* names[]={tr(S::GradeGlobal),tr(S::GradeShadows),tr(S::GradeMidtones),tr(S::GradeHighlights)};
+        ImGui::SetNextItemWidth(-1);ImGui::Combo("##wheelZone",&selected,names,4);
+        ImGui::PushID(selected);auto& wheel=g.wheels[selected];ColorWheel(wheel);
+        GradeSlider(S::GradeHue,wheel.hue,0,360,"%.1f deg");
+        GradeSlider(S::FinishAmount,wheel.amount,0,1);
+        GradeSlider(S::GradeLuminance,wheel.luminance,-2,2,"%+.2f EV");
+        if(ImGui::Button(tr(S::GradeWheelReset)))wheel=GradeWheel{};
+        ImGui::PopID();
+        GradeSlider(S::GradeWheelBalance,g.wheelBalance,-4,4,"%+.2f EV");
+        GradeSlider(S::GradeWheelBlend,g.wheelBlend,.25f,4,"%.2f EV");
+        if(ImGui::Button(tr(S::FinishReset))){g.wheels={};g.wheelBalance=0;g.wheelBlend=1;}
         ImGui::TreePop();
     }
 }
