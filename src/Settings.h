@@ -1,5 +1,6 @@
 #pragma once
 #include "Finishing.h"
+#include "Defirefly.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -27,6 +28,7 @@ struct Settings {
     int guideAspect = 0;                     // AspectRatio index; 0 = none
     bool guideSafe = false, guideCenter = false, guideThirds = false;
     FinishingSettings finishing;               // parameters only; effects start disabled
+    DefireflySettings defirefly;                // parameters saved; enabled/preview session only
     ViewerBackground background;
     std::string backgroundPath;                // reference is loaded on explicit request only
     // Denoise filter (the on/off state is not saved)

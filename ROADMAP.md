@@ -8,7 +8,7 @@ La priorità è aggiungere strumenti di finitura e un color grade con profondit�
 
 - [ ] Color Grade avanzato.
 - [x] Sharpen controllato — prima versione globale GPU.
-- [ ] Defirefly.
+- [x] Defirefly ? CPU, prima di proxy/denoise/Bloom.
 - [x] Vignettatura — GPU, ancorata al frame sorgente.
 - [x] Grana animata — GPU, seed e numero del frame sorgente.
 - [x] Debanding — prima versione globale GPU.

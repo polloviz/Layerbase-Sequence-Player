@@ -49,6 +49,8 @@ add_executable(SequencePlayer WIN32
     src/ColorAgx.cpp
     src/CryptoUI.cpp
     src/Denoise.cpp
+    src/Defirefly.cpp
+    src/Defirefly.h
     src/Denoise.h
     src/DenoiseOptix.cpp
     src/ColorManager.cpp
@@ -125,4 +127,9 @@ if(SP_BUILD_GPU_TESTS)
     target_compile_options(FinishingTests PRIVATE /utf-8)
     target_link_libraries(FinishingTests PRIVATE OpenColorIO::OpenColorIO Imath::Imath GLEW::GLEW opengl32)
     add_test(NAME finishing_gpu COMMAND FinishingTests)
+    add_executable(DefireflyTests tools/test_defirefly.cpp src/Defirefly.cpp)
+    target_include_directories(DefireflyTests PRIVATE src)
+    target_compile_options(DefireflyTests PRIVATE /utf-8)
+    target_link_libraries(DefireflyTests PRIVATE Imath::Imath)
+    add_test(NAME defirefly COMMAND DefireflyTests)
 endif()

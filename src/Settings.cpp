@@ -86,6 +86,9 @@ void Settings::load()
         else if (k == "checkerLight") background.checkerLight = toFloat(0.35f, 0, 1);
         else if (k == "backgroundPath") backgroundPath = v;
         else if (k == "denoiseEngine") denoiseEngine = std::clamp(toInt(0), 0, 1);
+        else if (k == "defireflyThreshold") defirefly.threshold = toFloat(8, 1.1f, 100);
+        else if (k == "defireflyStrength") defirefly.strength = toFloat(1, 0, 1);
+        else if (k == "defireflyRadius") defirefly.radius = std::clamp(toInt(1), 1, 4);
         else if (k == "oidnDevice") oidnDevice = std::clamp(toInt(0), 0, 2);
         else if (k == "oidnQuality") oidnQuality = std::clamp(toInt(0), 0, 2);
         else if (k == "optixTemporal") optixTemporal = toInt(0) != 0;
@@ -146,6 +149,7 @@ void Settings::load()
 void Settings::save() const
 {
     std::ostringstream o;
+    o << "defireflyThreshold=" << defirefly.threshold << "\ndefireflyStrength=" << defirefly.strength << "\ndefireflyRadius=" << defirefly.radius << "\n";
     o << "language=" << language << "\n"
       << "defaultFps=" << defaultFps << "\n"
       << "cacheMB=" << cacheMB << "\n"

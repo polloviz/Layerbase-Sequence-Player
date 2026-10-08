@@ -67,11 +67,19 @@ void App::applyLoadPlan()
     auto plan = std::make_shared<LoadPlan>();
     // Exports always read full resolution.
     plan->proxy = m_planProxy = m_exporter || m_batchRunning ? 1 : m_proxy;
+    m_planDefireflyPreview=m_settings.defirefly.enabled && m_settings.defirefly.preview && !m_exporter && !m_batchRunning;
+    auto addDefirefly = [&](LayerLoad& layer) {
+        if (!m_settings.defirefly.enabled || m_settings.defirefly.strength <= 0) return;
+        auto f=std::make_shared<DefireflySettings>(m_settings.defirefly);
+        f->preview = f->preview && !m_exporter && !m_batchRunning;
+        layer.defirefly=f; layer.key += "|" + f->key();
+    };
     if (!stackActive()) {
         // With Cryptomatte the pixels depend on the selection: a fresh key decodes them again.
         const bool crypto = m_loadOpts && m_loadOpts->cryptoActive();
         const ExrLayer* layer = m_layer >= 0 && m_layer < (int)m_exrInfo.layers.size() ? &m_exrInfo.layers[m_layer] : nullptr;
         LayerLoad view{ crypto ? "view#" + std::to_string(++m_viewSerial) : LayerKey(nullptr, layer), nullptr, m_loadOpts };
+        if (m_matte != MatteMode::Ids && m_matte != MatteMode::Matte) addDefirefly(view);
         if (DenoiseSpecPtr d = denoiseSpec()) {   // B of a compare stays as it is: before / after
             view.key += "|" + d->key;
             view.denoise = std::move(d);
@@ -87,6 +95,7 @@ void App::applyLoadPlan()
         std::vector<LayerLoad> loads;
         for (StackLayer& s : m_stack) {
             LayerLoad load{ s.key, s.files, LayerOptions(SelectedExrLayer(s)) };
+            addDefirefly(load);
             if (s.denoise) {   // guides come from the layer's own file
                 load.denoise = makeDenoiseSpec(s.exrLayers ? *s.exrLayers : kNoLayers);
                 load.key += "|" + load.denoise->key;

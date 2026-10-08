@@ -29,7 +29,11 @@ def main():
         rows.append(0)
         for x in range(width):
             a = min(255, x * 255 // 90)
-            rows.extend((x * a // width, y * a // height, 80 * a // 255, a))
+            if abs(x-width//2)<=3 and abs(y-height//2)<=3:
+                v=255 if x==width//2 and y==height//2 else 8
+                rows.extend((v,v,v,255))
+            else:
+                rows.extend((x * a // width, y * a // height, 80 * a // 255, a))
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
     png += chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
     for frame in range(1001, 1001 + frames):
@@ -42,6 +46,8 @@ def main():
         ("original", "", 1, 0),
         ("finished", "sharpen,deband,vignette,grain", 1, 3),
         ("repeat-proxy", "sharpen,deband,vignette,grain", 4, 1),
+        ("fire", "defirefly", 1, 0),
+        ("fire-preview", "defirefly,firepreview", 4, 0),
     ]:
         env = os.environ.copy()
         # The tool is independent of debug options inherited from a developer's shell.
@@ -65,6 +71,8 @@ def main():
     assert finished[:frame_bytes] != finished[frame_bytes:frame_bytes * 2], "Source-frame grain must animate"
     assert finished == repeat, "Proxy playback and viewer backgrounds must not change full-resolution exports"
     assert original[6::8] == finished[6::8] and original[7::8] == finished[7::8], "Filters must preserve encoded alpha"
+    assert results["fire"] != original, "Defirefly must correct an isolated bright pixel"
+    assert results["fire"] == results["fire-preview"], "Defirefly preview must never enter an export"
     print("PASS: full-resolution export, animated grain, deterministic repeat, proxy, background exclusion, alpha")
 
 

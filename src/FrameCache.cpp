@@ -49,6 +49,8 @@ ImagePtr MissingFrame()
 // decompressed once.
 void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vector<ImagePtr>& images)
 {
+    std::vector<bool> rawMaskReady(images.size());
+    for(size_t k=0;k<images.size();++k) rawMaskReady[k]=!images[k];
     std::vector<std::pair<std::wstring, std::vector<size_t>>> byFile;   // first-use order
     for (size_t k = 0; k < plan.layers.size(); ++k) {
         if (images[k]) continue;
@@ -137,17 +139,23 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
             if (it == flowFiles.end()) it = flowFiles.insert(flowFiles.end(), { file, LoadExrLayers(file, { d->flow.get() })[0] });
             guides[k][2] = it->second;
         }
+    // Correct isolated source pixels before averaging them into playback proxies.
+    std::vector<ImagePtr> unfiltered = images; // data masks always read the unmodified channels
+    for (const auto& [path, layers] : byFile)
+        for (size_t k : layers)
+            if (plan.layers[k].defirefly) images[k] = DefireflyImage(images[k], *plan.layers[k].defirefly);
     if (plan.proxy > 1)
         for (const auto& [path, layers] : byFile)
             for (size_t k : layers) {
+                const bool same = unfiltered[k] == images[k];
                 images[k] = Downscale(images[k], plan.proxy);
+                unfiltered[k] = same ? images[k] : Downscale(unfiltered[k], plan.proxy);
                 for (ImagePtr& g : guides[k]) g = Downscale(g, plan.proxy);
             }
-    const std::vector<ImagePtr> unfiltered = images;   // bloom masks from layers read these
     // Filters run last, on the frame as it is shown (a proxy frame denoises much faster).
     for (const auto& [path, layers] : byFile)
         for (size_t k : layers)
-            if (plan.layers[k].denoise && images[k] && images[k]->valid()) {
+            if (plan.layers[k].denoise && !(plan.layers[k].defirefly && plan.layers[k].defirefly->preview) && images[k] && images[k]->valid()) {
                 DenoiseInput in;
                 in.color = images[k];
                 in.albedo = guides[k][0];
@@ -158,11 +166,25 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
                 in.frame = streams[k].empty() ? -1 : index;
                 images[k] = DenoiseImage(in, *plan.layers[k].denoise);
             }
+    // Reused cached layers contain their filters. Recover a raw stack mask only when
+    // a newly decoded Bloom target needs it, so cache history cannot change the matte.
+    for(const auto& file : byFile) for(size_t k : file.second) {
+        const auto& b=plan.layers[k].bloom;
+        if(!b || b->mask.source!=BloomMaskSource::Layer || b->mask.stackKey.empty()) continue;
+        for(size_t j=0;j<plan.layers.size();++j) {
+            const auto& layer=plan.layers[j];
+            if(layer.key!=b->mask.stackKey || rawMaskReady[j]) continue;
+            const auto path=!layer.files ? seq.frames[index].path : index<(int)layer.files->size() ? (*layer.files)[index] : std::wstring();
+            unfiltered[j]=path.empty() ? MissingFrame() : Downscale(LoadImageFile(path,layer.opts.get()),plan.proxy);
+            rawMaskReady[j]=true;
+        }
+    }
     // Bloom last: it spreads the light of the clean frame. A mask from another layer reads that
     // layer as decoded, before its own filters.
     for (const auto& [path, layers] : byFile)
         for (size_t k : layers) {
             const BloomSpecPtr& b = plan.layers[k].bloom;
+            if (plan.layers[k].defirefly && plan.layers[k].defirefly->preview) continue;
             if (!b || !images[k] || !images[k]->valid()) continue;
             const ImagePtr mask = b->mask.source == BloomMaskSource::None
                                       ? nullptr

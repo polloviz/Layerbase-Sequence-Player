@@ -29,9 +29,12 @@ bool App::grabFrame(std::vector<uint8_t>& out, int& width, int& height, bool six
     const FrameSetPtr& planned = set ? set : m_shownSet;
     if (!planned || !planned->plan) return false;
     // Not decoded yet, or decoded smaller for playback: decode it now at full resolution.
-    if (!set || set->plan->proxy > 1) {
+    if (!set || set->plan->proxy > 1 || m_settings.defirefly.preview) {
         auto plan = std::make_shared<LoadPlan>(*planned->plan);
         plan->proxy = 1;
+        for (auto& layer : plan->layers) if (layer.defirefly && layer.defirefly->preview) {
+            auto f=std::make_shared<DefireflySettings>(*layer.defirefly); f->preview=false; layer.defirefly=f;
+        }
         auto full = std::make_shared<FrameSet>();
         full->plan = plan;
         full->images.resize(plan->layers.size());

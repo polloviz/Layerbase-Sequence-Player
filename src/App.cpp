@@ -154,6 +154,9 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         f.deband = names.find(L"deband") != std::wstring::npos;
         f.vignette = names.find(L"vignette") != std::wstring::npos;
         f.grain = names.find(L"grain") != std::wstring::npos;
+        m_settings.defirefly.enabled=names.find(L"defirefly")!=std::wstring::npos;
+        m_settings.defirefly.preview=names.find(L"firepreview")!=std::wstring::npos;
+        if(m_settings.defirefly.enabled) applyLoadPlan();
     }
     if (const wchar_t* test = _wgetenv(L"SP_TEST_BACKGROUND")) m_settings.background.mode = std::clamp(_wtoi(test), 0, 4);
     if (const wchar_t* d = _wgetenv(L"SP_TEST_DENOISE")) {
@@ -953,7 +956,8 @@ void App::updatePlayback()
 {
     const double now = Now();
     // Proxy changed, or an export started / ended: decode at the right resolution.
-    if (m_seq && (m_exporter || m_batchRunning ? 1 : m_proxy) != m_planProxy) applyLoadPlan();
+    if (m_seq && ((m_exporter || m_batchRunning ? 1 : m_proxy) != m_planProxy ||
+        (m_settings.defirefly.enabled && m_settings.defirefly.preview && !m_exporter && !m_batchRunning) != m_planDefireflyPreview)) applyLoadPlan();
     if (m_playDir != 0 && frameCount() > 0) {
         const double period = 1.0 / std::max(0.1, m_fps);
         if (now >= m_nextTick) {

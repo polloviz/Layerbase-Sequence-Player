@@ -24,6 +24,20 @@ void App::drawFinishingSection()
     ImGui::SeparatorText(tr(S::FinishTitle));
     ImGui::TextWrapped("%s", tr(S::FinishDomain));
     ImGui::BeginDisabled(m_exporter != nullptr || m_batchRunning);
+    auto& fire=m_settings.defirefly;
+    bool fireChanged=FilterCheckbox("Defirefly", &fire.enabled);
+    if (ImGui::TreeNode("##defirefly", "%s", tr(S::DefireflyControls))) {
+        const DefireflySettings before=fire;
+        ImGui::TextWrapped("%s", tr(S::DefireflyHint));
+        Slider(S::FinishThreshold,fire.threshold,1.1f,100,"%.1fx");
+        Slider(S::FinishAmount,fire.strength,0,1);
+        ImGui::SliderInt(tr(S::FinishRadius),&fire.radius,1,4);
+        ImGui::Checkbox(tr(S::DefireflyPreview),&fire.preview);
+        if(ImGui::Button(tr(S::FinishReset))) { bool enabled=fire.enabled; fire=DefireflySettings{}; fire.enabled=enabled; }
+        fireChanged |= !(before==fire);
+        ImGui::TreePop();
+    }
+    if(fireChanged) applyLoadPlan();
     FilterCheckbox(tr(S::FinishBypass), &f.bypass);
     const char* previews[] = {tr(S::FinishNormal), tr(S::FinishDetail), tr(S::FinishDifference)};
     ImGui::TextUnformatted(tr(S::FinishPreview));

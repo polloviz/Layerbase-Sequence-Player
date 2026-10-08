@@ -126,7 +126,7 @@ void App::startExport()
     m_exportStartTime = Seconds();
     m_playDir = 0;
     m_index = m_exportFirst;
-    if (m_planProxy != 1) applyLoadPlan();   // exports read full resolution
+    if (m_planProxy != 1 || m_planDefireflyPreview) applyLoadPlan();   // full resolution, no diagnostic overlay
     Log("export started: %s", ToUtf8(m_exportOpt.outputPath).c_str());
 }
 

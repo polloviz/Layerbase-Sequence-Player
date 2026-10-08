@@ -395,6 +395,7 @@ private:
     int m_viewSerial = 0;                 // key of the single-view decode plan
     int m_proxy = 1;                      // playback resolution chosen by the user: 1, 2 (half) or 4 (quarter)
     int m_planProxy = 1;                  // resolution being decoded: full while exporting
+    bool m_planDefireflyPreview = false;
 
     // AOV stack: layers bottom to top, blended in the working space; empty = single view
     std::vector<StackLayer> m_stack;

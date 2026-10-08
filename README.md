@@ -13,6 +13,8 @@ Planned features and startup-performance requirements: **[ROADMAP.md](ROADMAP.md
 
 ## Features
 
+- **Defirefly (Filters):** remove isolated bright outliers before proxy downsampling, denoise and Bloom. Relative threshold, 1?4 source-pixel radius, strength and a viewer-only affected-pixel preview. Applies to A and AOV layers; preserves alpha and leaves B unchanged. CPU processing is cached and runs only when enabled. Integer inputs use linearized sRGB; HDR uses file values. Small legitimate highlights can also be affected.
+
 - **Finishing (Filters → Finishing):** GPU sharpen (amount, source-pixel radius, threshold, halo protection), debanding (amount, radius, threshold, edge/texture protection), vignette (EV, radius, softness, roundness, center) and fixed/animated grain (size, roughness, color, shadow/highlight distribution, seed). Each has a switch and parameter reset; a global bypass and viewer-only detail/difference previews help comparison. Applied globally to A or to the final AOV composite; B stays unchanged. Parameters are remembered, effects start disabled.
 - **Alpha backgrounds (main menu → Viewer background):** black, white, custom display color, adjustable checkerboard or a display-ready PNG/JPEG/TIFF reference stretched to the frame. Reference loading is explicit; after restart use *Reload saved reference*. Captures, scopes and exports exclude the verification background. Color management operates on straight RGB, with display compositing afterwards, for consistent straight/premultiplied edges.
 - **Formats:** EXR (half/float, all compressions, data/display window, multi-layer, multi-part), DPX (8/10/12/16-bit), TIFF (8/16-bit, half/float), PNG (8/16-bit), JPEG, TGA, BMP, HDR, PSD.

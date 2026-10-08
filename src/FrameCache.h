@@ -1,5 +1,6 @@
 #pragma once
 #include "Bloom.h"
+#include "Defirefly.h"
 #include "Denoise.h"
 #include "ExrLayers.h"
 #include "Image.h"
@@ -22,6 +23,7 @@ struct LayerLoad {
     LoadOptionsPtr opts;
     DenoiseSpecPtr denoise;   // filter applied after decoding (its guides come from the same file); in `key`
     BloomSpecPtr bloom;       // Layerbase Bloom&Glare, applied after the denoise; in `key`
+    std::shared_ptr<const DefireflySettings> defirefly;
 };
 struct LoadPlan {
     std::vector<LayerLoad> layers;
