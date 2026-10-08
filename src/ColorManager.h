@@ -2,6 +2,7 @@
 #include <OpenColorIO/OpenColorIO.h>
 #include <string>
 #include <vector>
+#include <array>
 
 namespace OCIO = OCIO_NAMESPACE;
 
@@ -87,6 +88,7 @@ public:
 
     // Scene-linear working space (role scene_linear); empty when the config has none.
     std::string workingSpace() const;
+    std::array<float,3> workingLuma() const;
     // Plain color space conversion, for the layers of a composite. Null on error.
     OCIO::ConstGPUProcessorRcPtr buildConversion(const std::string& src, const std::string& dst);
 

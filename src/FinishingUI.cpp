@@ -19,6 +19,28 @@ void Slider(S label, float& value, float lo, float hi, const char* format = "%.3
 
 void App::drawFinishingSection()
 {
+    ImGui::SeparatorText(tr(S::GradeTitle));
+    const bool gradeAvailable=m_colorManaged && !m_color.workingSpace().empty();
+    ImGui::TextWrapped("%s",tr(S::GradeDomain));
+    if(gradeAvailable)ImGui::TextDisabled("%s",m_color.workingSpace().c_str());
+    else ImGui::TextWrapped("%s",tr(S::GradeUnavailable));
+    ImGui::BeginDisabled(m_exporter!=nullptr || m_batchRunning || !gradeAvailable);
+    auto& g=m_settings.grade;
+    FilterCheckbox(tr(S::GradeEnable),&g.enabled);
+    if(ImGui::TreeNode("##grade","%s",tr(S::GradeControls))) {
+        FilterCheckbox(tr(S::GradeBypass),&g.bypass);
+        Slider(S::GradeContrast,g.contrast,.25f,4);
+        Slider(S::GradePivot,g.pivot,.01f,1);
+        Slider(S::GradeShadows,g.shadows,-2,2,"%+.2f EV");
+        Slider(S::GradeHighlights,g.highlights,-2,2,"%+.2f EV");
+        Slider(S::GradeBlacks,g.blacks,-2,2,"%+.2f EV");
+        Slider(S::GradeWhites,g.whites,-2,2,"%+.2f EV");
+        Slider(S::GradeSaturation,g.saturation,0,2);
+        Slider(S::GradeVibrance,g.vibrance,-1,1);
+        if(ImGui::Button(tr(S::FinishReset))){bool enabled=g.enabled;g=GradeSettings{};g.enabled=enabled;}
+        ImGui::TreePop();
+    }
+    ImGui::EndDisabled();
     auto& f = m_settings.finishing;
     const FinishingSettings defaults;
     ImGui::SeparatorText(tr(S::FinishTitle));

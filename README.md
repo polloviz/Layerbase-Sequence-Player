@@ -193,3 +193,5 @@ Output in `dist\`:
 - Undo/Redo: Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y); 100 parameter/stack edits, slider drags coalesced. History resets when opening a sequence and is suspended during export.
 
 - Projects: `.lbsp` v1 (UTF-8 YAML), Ctrl+Alt+O to open, Ctrl+Shift+S to save as. Relative media/LUT/config paths, full filter/color/stack/viewer state and range. Missing dependencies block opening; no Windows file association. Test: `python tools/test_projects.py build/Release/SequencePlayer.exe`. Build also needs `yaml-cpp` (already a dependency of OCIO in vcpkg).
+
+- Color grade: contrast/pivot, weighted shadows/highlights/blacks/whites in stops, saturation/vibrance, reset and bypass. Runs in the config's scene-linear working space before OCIO view, with working-space luminance weights; requires color management. Parameters are covered by Undo/Redo and .lbsp projects. Advanced curves/mixer/wheels remain future work.

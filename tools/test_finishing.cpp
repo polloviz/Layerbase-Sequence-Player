@@ -136,6 +136,46 @@ int main(int argc, char**) {
         f=FinishingSettings{}; f.sharpen=true;
         require(closeEnough(value(render(gray),32,32),0.25f),"finishing must follow OCIO exactly once");
         require(viewer.setProcessor(nullptr,err),"restore passthrough processor");
+        f=FinishingSettings{};
+        GradeSettings grade;grade.enabled=true;viewer.setGrade(grade);
+        require(render(gray)==base,"neutral grade must be an exact bypass");
+        grade.contrast=2;viewer.setGrade(grade);
+        require(closeEnough(value(render(solid(.18f,.18f,.18f)),32,32),.18f),"contrast must preserve pivot");
+        require(closeEnough(value(render(solid(.09f,.09f,.09f)),32,32),.045f),"contrast in linear light");
+        require(viewer.setProcessor(config->getProcessor(exponent)->getDefaultGPUProcessor(),err),"grade view setup");
+        require(closeEnough(value(render(solid(.3f,.3f,.3f)),32,32),.25f),"grade must run before nonlinear view");
+        auto inputScale=OCIO::MatrixTransform::Create();double scaleM[16]={2,0,0,0,0,2,0,0,0,0,2,0,0,0,0,1};inputScale->setMatrix(scaleM);
+        require(viewer.setProcessor(config->getProcessor(exponent)->getDefaultGPUProcessor(),err,config->getProcessor(inputScale)->getDefaultGPUProcessor()),"grade input conversion setup");
+        require(closeEnough(value(render(solid(.15f,.15f,.15f)),32,32),.25f),"input conversion must precede grade and view");
+        require(viewer.setProcessor(nullptr,err),"grade passthrough");
+        grade=GradeSettings{};grade.enabled=true;grade.saturation=0;viewer.setGrade(grade);
+        auto desaturated=render(solid(.6f,.2f,.1f,.25f));
+        require(closeEnough(value(desaturated,32,32,0),value(desaturated,32,32,2)),"saturation zero must be gray");
+        require(closeEnough(value(desaturated,32,32,3),.25f),"grade must preserve alpha");
+        ColorManager gradeColor;require(gradeColor.load(ColorManager::DefaultBuiltinUri()),"ACES config for working luminance");
+        const auto luma=gradeColor.workingLuma();
+        require(luma[0]>.25f&&luma[0]<.30f&&closeEnough(luma[0]+luma[1]+luma[2],1),"ACEScg must use its working primaries for luminance");
+        viewer.setGradeLuma(luma);
+        auto ap1=render(solid(.6f,.2f,.1f));
+        require(closeEnough(value(ap1,32,32),.6f*luma[0]+.2f*luma[1]+.1f*luma[2]),"grade must use the supplied working luminance");
+        viewer.setGradeLuma({.2126f,.7152f,.0722f});
+        grade.saturation=1;grade.vibrance=1;viewer.setGrade(grade);
+        require(render(gray)==base,"vibrance must preserve neutral gray");
+        auto vibrant=render(solid(.5f,.4f,.3f));grade.vibrance=0;viewer.setGrade(grade);
+        require(value(vibrant,32,32)>value(render(solid(.5f,.4f,.3f)),32,32),"vibrance must enrich low saturation colors");
+        for(int zone=0;zone<4;++zone) {
+            grade=GradeSettings{};grade.enabled=true;
+            float* control[]={&grade.shadows,&grade.highlights,&grade.blacks,&grade.whites};*control[zone]=1;
+            const float input=zone==0?.01125f:zone==1?.72f:zone==2?.0007f:8.f;
+            // Scale HDR after grading so integer readback does not hide the result.
+            double m[16]={.02,0,0,0,0,.02,0,0,0,0,.02,0,0,0,0,1};inputScale->setMatrix(m);
+            require(viewer.setProcessor(config->getProcessor(inputScale)->getDefaultGPUProcessor(),err),"tone test scale");
+            viewer.setGrade(grade);float changed=value(render(solid(input,input,input)),32,32);
+            grade.bypass=true;viewer.setGrade(grade);float original=value(render(solid(input,input,input)),32,32);
+            require(changed>original,"tone zone must brighten its range");
+        }
+        viewer.setGrade(GradeSettings{});require(viewer.setProcessor(nullptr,err),"reset grade pipeline");
+        f.sharpen=true;
         auto transparent=render(solid(8,4,2,0));
         require(value(transparent,22,22)==0 && value(transparent,22,22,3)==0,"fully transparent pixels must stay transparent");
         f=FinishingSettings{};

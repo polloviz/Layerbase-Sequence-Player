@@ -1,3 +1,4 @@
+#include "GradeShader.h"
 #include <GL/glew.h>
 #include "GLViewer.h"
 
@@ -18,7 +19,7 @@ static const char* kPassthrough = R"(
 vec4 OCIODisplay(vec4 c) { return c; }
 )";
 
-static const char* kFragmentMain = R"(
+static const std::string kFragmentMain = std::string(kGradeGLSL) + R"(
 in vec2 vUV;
 out vec4 fragColor;
 uniform sampler2D uImage;
@@ -84,7 +85,8 @@ void main() {
         fragColor = vec4(c, 1.0);
         return;
     }
-    vec4 c = OCIODisplay(vec4(src.rgb, 1.0));
+    vec3 linear = OCIOGradeInput(vec4(src.rgb, 1.0)).rgb;
+    vec4 c = OCIODisplay(vec4(ApplyGrade(linear), 1.0));
     if (uMatte == 2) c.rgb = mix(c.rgb * 0.3, c.rgb, a) + vec3(0.06, 0.12, 0.3) * a;
     if (uChannel == 1) c.rgb = c.rrr;
     else if (uChannel == 2) c.rgb = c.ggg;
@@ -206,7 +208,7 @@ bool GLViewer::init(std::string& err, void* dc, void* context)
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
     glBindVertexArray(0);
 
-    return buildOcioProgram(m_display, nullptr, "OCIODisplay", kPassthrough, kFragmentMain, err);
+    return buildOcioProgram(m_display, nullptr, "OCIODisplay", kPassthrough, kFragmentMain.c_str(), err);
 }
 
 void GLViewer::shutdown()
@@ -248,7 +250,7 @@ void GLViewer::releaseProgram(Program& p)
 }
 
 bool GLViewer::buildOcioProgram(Program& p, const OCIO::ConstGPUProcessorRcPtr& gpu, const char* function,
-                                const char* passthrough, const char* main, std::string& err)
+                                const char* passthrough, const char* main, std::string& err, const OCIO::ConstGPUProcessorRcPtr& gradeInput)
 {
     Program np;
     std::string colorText = passthrough;
@@ -261,13 +263,18 @@ bool GLViewer::buildOcioProgram(Program& p, const OCIO::ConstGPUProcessorRcPtr& 
             gpu->extractGpuShaderInfo(np.desc);
             colorText = np.desc->getShaderText();
         }
-        np.id = Link("#version 400 core\n" + colorText + main, err);
+        std::string preText="vec4 OCIOGradeInput(vec4 c) {return c;}\n";
+        if(gradeInput) {
+            np.preDesc=OCIO::GpuShaderDesc::CreateShaderDesc();
+            np.preDesc->setLanguage(OCIO::GPU_LANGUAGE_GLSL_4_0);
+            np.preDesc->setFunctionName("OCIOGradeInput");np.preDesc->setResourcePrefix("grade_input_");
+            gradeInput->extractGpuShaderInfo(np.preDesc);preText=np.preDesc->getShaderText();
+        }
+        np.id = Link("#version 400 core\n" + preText + colorText + main, err);
         if (!np.id) return false;
 
-        if (np.desc) {
-            // LUT textures. Unit 0 is the image.
-            const auto& desc = np.desc;
-            unsigned unit = 1;
+        unsigned unit=1; // Unit 0 is the image; both OCIO functions own unique resources.
+        for(const auto& desc : {np.preDesc,np.desc}) if(desc) {
             for (unsigned i = 0; i < desc->getNum3DTextures(); ++i, ++unit) {
                 const char *texName = nullptr, *sampler = nullptr;
                 unsigned edge = 0;
@@ -346,13 +353,13 @@ bool GLViewer::buildOcioProgram(Program& p, const OCIO::ConstGPUProcessorRcPtr& 
 }
 
 bool GLViewer::buildDisplay(Program& prog, const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err,
-                            OCIO::DynamicPropertyDoubleRcPtr& exposure, OCIO::DynamicPropertyDoubleRcPtr& gamma)
+                            OCIO::DynamicPropertyDoubleRcPtr& exposure, OCIO::DynamicPropertyDoubleRcPtr& gamma, const OCIO::ConstGPUProcessorRcPtr& gradeInput)
 {
     exposure.reset();
     gamma.reset();
-    if (!buildOcioProgram(prog, gpu, "OCIODisplay", kPassthrough, kFragmentMain, err)) {
+    if (!buildOcioProgram(prog, gpu, "OCIODisplay", kPassthrough, kFragmentMain.c_str(), err, gradeInput)) {
         std::string dummy;
-        buildOcioProgram(prog, nullptr, "OCIODisplay", kPassthrough, kFragmentMain, dummy);
+        buildOcioProgram(prog, nullptr, "OCIODisplay", kPassthrough, kFragmentMain.c_str(), dummy);
         return false;
     }
     if (const auto& desc = prog.desc) {
@@ -370,9 +377,9 @@ bool GLViewer::buildDisplay(Program& prog, const OCIO::ConstGPUProcessorRcPtr& g
     return true;
 }
 
-bool GLViewer::setProcessor(const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err)
+bool GLViewer::setProcessor(const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err, const OCIO::ConstGPUProcessorRcPtr& gradeInput)
 {
-    return buildDisplay(m_display, gpu, err, m_dynExposure, m_dynGamma);
+    return buildDisplay(m_display, gpu, err, m_dynExposure, m_dynGamma,gradeInput);
 }
 
 bool GLViewer::setProcessorB(const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err)
@@ -790,7 +797,7 @@ bool GLViewer::drawDisplay(const Program& p, float x0, float y0, float x1, float
 {
     // Data views and raw bad-pixel QC bypass creative finishing. B stays unchanged.
     if (&p == &m_display && m_finishing.active() && channel != ChannelMode::Alpha && matte != 1 && matte != 4 && check != 1) {
-        if (!m_finishDisplay.id && !buildOcioProgram(m_finishDisplay, nullptr, "OCIODisplay", kPassthrough, kFragmentMain, m_finishingError)) return false;
+        if (!m_finishDisplay.id && !buildOcioProgram(m_finishDisplay, nullptr, "OCIODisplay", kPassthrough, kFragmentMain.c_str(), m_finishingError)) return false;
         const unsigned finished = finishTexture(p, tex, matte, alphaMode, viewer);
         if (!finished) return false; // never silently export an unfinished frame
         const int finalAlpha = (alphaMode != 0 || matte == 3) ? (int)AlphaMode::Straight : 0;
@@ -830,6 +837,11 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform1i(p.locOutAlpha, !outAlpha ? 0 : m_premultOut ? 2 : 1);
     glUniform1i(p.locAlphaMode, alphaMode);
     glUniform1i(p.locCheck, check);
+    const bool grade=&p==&m_display && m_grade.active() && check!=1 && matte!=1 && matte!=4;
+    glUniform1i(glGetUniformLocation(p.id,"uGrade"),grade?1:0);
+    glUniform4f(glGetUniformLocation(p.id,"uGradeBasic"),m_grade.contrast,m_grade.pivot,m_grade.saturation,m_grade.vibrance);
+    glUniform4f(glGetUniformLocation(p.id,"uGradeTone"),m_grade.shadows,m_grade.highlights,m_grade.blacks,m_grade.whites);
+    glUniform3fv(glGetUniformLocation(p.id,"uGradeLuma"),1,m_gradeLuma.data());
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, tex);

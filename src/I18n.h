@@ -4,6 +4,20 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(GradeTitle, "Color grade", "Color grade") \
+    X(GradeEnable, "Enable grade", "Attiva grade") \
+    X(GradeControls, "Tone and color", "Tono e colore") \
+    X(GradeBypass, "Bypass grade", "Bypass grade") \
+    X(GradeDomain, "Scene-linear working space, before exposure/LUT/OCIO view. Global grade on A/final composite; B unchanged. Tone sliders are weighted exposure adjustments.", "Spazio di lavoro lineare, prima di esposizione/LUT/vista OCIO. Grade globale su A/composito finale; B invariato. I controlli tonali regolano l'esposizione delle rispettive zone.") \
+    X(GradeUnavailable, "Requires color management and a scene_linear role; grade is bypassed.", "Richiede color management e ruolo scene_linear; grade in bypass.") \
+    X(GradeContrast, "Contrast", "Contrasto") \
+    X(GradePivot, "Contrast pivot", "Pivot contrasto") \
+    X(GradeShadows, "Shadows", "Ombre") \
+    X(GradeHighlights, "Highlights", "Alte luci") \
+    X(GradeBlacks, "Blacks", "Neri") \
+    X(GradeWhites, "Whites", "Bianchi") \
+    X(GradeSaturation, "Saturation", "Saturazione") \
+    X(GradeVibrance, "Vibrance", "Vividezza") \
     X(OpenProject, "Open project...", "Apri progetto...") \
     X(SaveProject, "Save project as...", "Salva progetto come...") \
     X(ProjectSaved, "Project saved", "Progetto salvato") \

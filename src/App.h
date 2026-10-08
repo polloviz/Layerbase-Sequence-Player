@@ -400,6 +400,7 @@ private:
     bool m_colorManaged = true;
     OCIO::ConstGPUProcessorRcPtr m_prebuiltGpu;   // built during startup
     bool m_colorDirty = true;
+    bool m_gradePipeline = false;
     bool m_inputUserChosen = false;
     float m_exposure = 0.0f;
     float m_gamma = 1.0f;

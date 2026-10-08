@@ -3,6 +3,11 @@
 
 // Stable field names; unknown fields are ignored for forward-compatible additions.
 template<class T,class F> void VisitFilterFields(T& s,F f) {
+    f("grade.enabled",s.grade.enabled,0,1);f("grade.bypass",s.grade.bypass,0,1);
+    f("grade.contrast",s.grade.contrast,0.25,4);f("grade.pivot",s.grade.pivot,0.01,1);
+    f("grade.shadows",s.grade.shadows,-2,2);f("grade.highlights",s.grade.highlights,-2,2);
+    f("grade.blacks",s.grade.blacks,-2,2);f("grade.whites",s.grade.whites,-2,2);
+    f("grade.saturation",s.grade.saturation,0,2);f("grade.vibrance",s.grade.vibrance,-1,1);
     f("finishing.sharpen",s.finishing.sharpen,0,1);
     f("finishing.deband",s.finishing.deband,0,1);
     f("finishing.vignette",s.finishing.vignette,0,1);

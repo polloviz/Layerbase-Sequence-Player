@@ -55,6 +55,14 @@ void Settings::load()
         else if (k == "guideSafe") guideSafe = toInt(0) != 0;
         else if (k == "guideCenter") guideCenter = toInt(0) != 0;
         else if (k == "guideThirds") guideThirds = toInt(0) != 0;
+        else if (k == "grade.contrast") grade.contrast = toFloat(1, 0.25, 4);
+        else if (k == "grade.pivot") grade.pivot = toFloat(0.18f, 0.01f, 1);
+        else if (k == "grade.shadows") grade.shadows = toFloat(0, -2, 2);
+        else if (k == "grade.highlights") grade.highlights = toFloat(0, -2, 2);
+        else if (k == "grade.blacks") grade.blacks = toFloat(0, -2, 2);
+        else if (k == "grade.whites") grade.whites = toFloat(0, -2, 2);
+        else if (k == "grade.saturation") grade.saturation = toFloat(1, 0, 2);
+        else if (k == "grade.vibrance") grade.vibrance = toFloat(0, -1, 1);
         else if (k == "sharpenAmount") finishing.sharpenAmount = toFloat(finishing.sharpenAmount, 0.000f, 3.000f);
         else if (k == "sharpenRadius") finishing.sharpenRadius = toFloat(finishing.sharpenRadius, 0.500f, 10.000f);
         else if (k == "sharpenThreshold") finishing.sharpenThreshold = toFloat(finishing.sharpenThreshold, 0.000f, 0.200f);
@@ -210,6 +218,14 @@ void Settings::save() const
       << "\nbackgroundG=" << background.color[1] << "\nbackgroundB=" << background.color[2]
       << "\ncheckerSize=" << background.checkerSize << "\ncheckerDark=" << background.checkerDark
       << "\ncheckerLight=" << background.checkerLight << "\nbackgroundPath=" << backgroundPath << "\n";
+    o << "grade.contrast=" << grade.contrast << "\n";
+    o << "grade.pivot=" << grade.pivot << "\n";
+    o << "grade.shadows=" << grade.shadows << "\n";
+    o << "grade.highlights=" << grade.highlights << "\n";
+    o << "grade.blacks=" << grade.blacks << "\n";
+    o << "grade.whites=" << grade.whites << "\n";
+    o << "grade.saturation=" << grade.saturation << "\n";
+    o << "grade.vibrance=" << grade.vibrance << "\n";
     for (auto& r : recentConfigs) o << "recentConfig=" << r << "\n";
     for (auto& r : recentFiles) o << "recentFile=" << r << "\n";
     for (auto& r : recentLuts) o << "recentLut=" << r << "\n";

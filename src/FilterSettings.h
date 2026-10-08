@@ -1,9 +1,11 @@
 #pragma once
 #include "Finishing.h"
 #include "Defirefly.h"
+#include "Grade.h"
 
 // Serializable filter parameters, shared by preferences, edit history and projects.
 struct FilterSettings {
+    GradeSettings grade;
     FinishingSettings finishing;
     DefireflySettings defirefly;
     // Denoise filter (the on/off state is not saved)

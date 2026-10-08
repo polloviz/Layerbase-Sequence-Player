@@ -3,6 +3,7 @@
 #include "Image.h"
 #include "TextureUploader.h"
 #include "Finishing.h"
+#include "Grade.h"
 
 #include <string>
 #include <vector>
@@ -49,7 +50,9 @@ public:
     void prefetch(const std::vector<ImagePtr>& images);
 
     // Display transform (image or working space -> display); null = passthrough.
-    bool setProcessor(const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err);
+    bool setProcessor(const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err, const OCIO::ConstGPUProcessorRcPtr& gradeInput=nullptr);
+    void setGrade(const GradeSettings& settings) {m_grade=settings;}
+    void setGradeLuma(const std::array<float,3>& weights) {m_gradeLuma=weights;}
     // Input transforms of the composite layers; null = passthrough.
     bool setInputTransforms(const std::vector<OCIO::ConstGPUProcessorRcPtr>& procs, std::string& err);
     void setExposure(float stops);
@@ -94,6 +97,7 @@ private:
         std::vector<LutTex> luts;
         std::vector<Uniform> uniforms;
         OCIO::GpuShaderDescRcPtr desc;   // owns the dynamic properties the uniforms read
+        OCIO::GpuShaderDescRcPtr preDesc; // optional conversion to scene_linear before the grade
         int locRect = -1, locImage = -1, locImageB = -1;
         int locChannel = -1, locMatte = -1, locOutAlpha = -1, locAlphaMode = -1, locCheck = -1;   // display
         int locGain = -1, locOpacity = -1, locMode = -1, locStraight = -1; // composite layer
@@ -107,10 +111,10 @@ private:
     };
 
     bool buildOcioProgram(Program& p, const OCIO::ConstGPUProcessorRcPtr& gpu, const char* function,
-                          const char* passthrough, const char* main, std::string& err);
+                          const char* passthrough, const char* main, std::string& err, const OCIO::ConstGPUProcessorRcPtr& gradeInput=nullptr);
     static void releaseProgram(Program& p);
     bool buildDisplay(Program& p, const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err,
-                      OCIO::DynamicPropertyDoubleRcPtr& exposure, OCIO::DynamicPropertyDoubleRcPtr& gamma);
+                      OCIO::DynamicPropertyDoubleRcPtr& exposure, OCIO::DynamicPropertyDoubleRcPtr& gamma, const OCIO::ConstGPUProcessorRcPtr& gradeInput=nullptr);
     void bindOcio(const Program& p);     // LUT textures (units 1..) and uniforms
     // matte / alphaMode: the uMatte / uAlphaMode of kFragmentMain; check: CheckMode.
     bool drawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
@@ -138,6 +142,8 @@ private:
     unsigned m_finishFbo = 0, m_finishTex[2] = {};
     int m_finishW = 0, m_finishH = 0;
     FinishingSettings m_finishing;
+    GradeSettings m_grade;
+    std::array<float,3> m_gradeLuma={.2126f,.7152f,.0722f};
     int m_sourceFrame = 0;
     std::string m_finishingError;
     ViewerBackground m_background;

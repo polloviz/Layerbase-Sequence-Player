@@ -48,6 +48,8 @@ def main():
         ("repeat-proxy", "sharpen,deband,vignette,grain", 4, 1),
         ("fire", "defirefly", 1, 0),
         ("fire-preview", "defirefly,firepreview", 4, 0),
+        ("grade", "", 1, 0),
+        ("grade-proxy", "", 4, 0),
     ]:
         env = os.environ.copy()
         # The tool is independent of debug options inherited from a developer's shell.
@@ -55,6 +57,7 @@ def main():
             if key.startswith("SP_TEST_") or key in ("SP_LOG", "SP_DUMP"):
                 del env[key]
         env.update(SP_TEST_FINISH=filters, SP_TEST_BACKGROUND=str(background))
+        if label.startswith("grade"):env["SP_TEST_GRADE"]="1"
         movie = root / (label + ".mov")
         args = [str(app), str(root / "beauty.1001.png"), "--export", str(movie),
                 "--codec", "prores-4444", "--alpha", "--proxy", str(proxy)]
@@ -73,6 +76,9 @@ def main():
     assert original[6::8] == finished[6::8] and original[7::8] == finished[7::8], "Filters must preserve encoded alpha"
     assert results["fire"] != original, "Defirefly must correct an isolated bright pixel"
     assert results["fire"] == results["fire-preview"], "Defirefly preview must never enter an export"
+    assert results["grade"]!=original,"Grade must affect the encoded movie"
+    assert results["grade"]==results["grade-proxy"],"Grade must be independent of playback proxy"
+    assert results["grade"][6::8]==original[6::8] and results["grade"][7::8]==original[7::8],"Grade must preserve alpha"
     print("PASS: full-resolution export, animated grain, deterministic repeat, proxy, background exclusion, alpha")
 
 

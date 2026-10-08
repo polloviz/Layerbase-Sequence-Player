@@ -5,6 +5,29 @@
 #include <cstdlib>
 #include <filesystem>
 
+std::array<float,3> ColorManager::workingLuma() const
+{
+    // Derive D65 luminance from the actual working primaries. A custom config
+    // without interchange support supplies its own documented default coefficients.
+    double weights[3]={.2126,.7152,.0722};
+    if(!m_config)return {float(weights[0]),float(weights[1]),float(weights[2])};
+    m_config->getDefaultLumaCoefs(weights);
+    try {
+        OCIO::ConstProcessorRcPtr proc;
+        for(const char* name:{"Linear Rec.2020","lin_rec2020","Utility - Linear - Rec.2020","lin_rec2020_scene"})
+            if(hasColorSpace(name)){proc=m_config->getProcessor(workingSpace().c_str(),name);break;}
+        if(!proc) {
+            static const auto studio=OCIO::Config::CreateFromFile(DefaultBuiltinUri().c_str());
+            proc=OCIO::Config::GetProcessorFromConfigs(m_config,workingSpace().c_str(),studio,"Linear Rec.2020");
+        }
+        auto cpu=proc->getDefaultCPUProcessor();
+        for(int i=0;i<3;++i){float rgb[3]={};rgb[i]=1;cpu->applyRGB(rgb);weights[i]=.2627*rgb[0]+.6780*rgb[1]+.0593*rgb[2];}
+        const double total=weights[0]+weights[1]+weights[2];
+        if(std::isfinite(total)&&std::abs(total)>1e-6)for(auto& w:weights)w/=total;
+    } catch(const OCIO::Exception&) {}
+    return {float(weights[0]),float(weights[1]),float(weights[2])};
+}
+
 static std::string Between(const std::string& s, const std::string& start, char stop)
 {
     size_t a = s.find(start);

@@ -65,6 +65,7 @@ bool App::restoreEditState(const EditState& s)
     // by FrameCache, so unchanged layers survive an undo of a stack/filter edit.
     EditState a=old,b=s;
     a.filters.finishing=b.filters.finishing=FinishingSettings{};
+    a.filters.grade=b.filters.grade=GradeSettings{};
     a.config=b.config="";a.input=b.input="";a.display=b.display="";a.view=b.view="";a.look=b.look="";a.lut=b.lut="";
     a.exposure=b.exposure=0; a.gamma=b.gamma=1; a.alpha=b.alpha=-1;
     a.managed=b.managed=true;a.inputChosen=b.inputChosen=false;a.lutPosition=b.lutPosition=LutPosition::Display;

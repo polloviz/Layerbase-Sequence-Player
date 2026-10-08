@@ -8,7 +8,7 @@ La priorità è aggiungere strumenti di finitura e un color grade con profondit�
 
 - [ ] Color Grade avanzato.
 - [x] Sharpen controllato — prima versione globale GPU.
-- [x] Defirefly ? CPU, prima di proxy/denoise/Bloom.
+- [x] Defirefly — CPU, prima di proxy/denoise/Bloom.
 - [x] Vignettatura — GPU, ancorata al frame sorgente.
 - [x] Grana animata — GPU, seed e numero del frame sorgente.
 - [x] Debanding — prima versione globale GPU.
@@ -16,7 +16,7 @@ La priorità è aggiungere strumenti di finitura e un color grade con profondit�
 - [ ] Maschere comuni a tutti i filtri: Cryptomatte, alpha e luminanza di una sequenza.
 - [ ] Export di sequenze immagini.
 - [ ] Export di GIF, APNG e WebP animati.
-- [x] Undo/Redo ? parametri colore, filtri, maschere e stack; 100 azioni.
+- [x] Undo/Redo — parametri colore, filtri, maschere e stack; 100 azioni.
 - [ ] Deflicker.
 - [x] Salvataggio e apertura di progetti in un formato dedicato (.lbsp v1).
 - [ ] Coda di consegne multiple.
@@ -44,7 +44,7 @@ Non sono stati aggiunti passaggi GPU, letture dei media o buffer. La nuova dista
 
 ## Prossimi cinque interventi consigliati
 
-Blocco approvato e in corso, con un commit per intervento. Defirefly, Undo/Redo e progetti implementati; grade ed export immagini restano da completare. L'ordine privilegia prima la finitura mancante, poi la possibilità di annullare e conservare il lavoro. Progetto ed export sono interventi più ampi dei primi filtri: non vanno considerati cinque modifiche tutte altrettanto immediate. Le priorità e le specifiche complete delle altre feature, compreso il reframe, restano valide.
+Blocco approvato e in corso, con un commit per intervento. Defirefly, Undo/Redo e progetti implementati; primo modulo del grade implementato; export immagini resta da completare. L'ordine privilegia prima la finitura mancante, poi la possibilità di annullare e conservare il lavoro. Progetto ed export sono interventi più ampi dei primi filtri: non vanno considerati cinque modifiche tutte altrettanto immediate. Le priorità e le specifiche complete delle altre feature, compreso il reframe, restano valide.
 
 1. **Defirefly:** filtro sui valori HDR prima di denoise/Bloom, con soglia rispetto al vicinato, raggio, intensità e anteprima dei pixel interessati. Completa la pulizia dei render senza analisi temporali dell'intera sequenza.
 2. **Undo/Redo:** stato dei parametri colore, filtri e stack; un trascinamento corrisponde a una sola azione. Condividere un modello di stato con il successivo salvataggio progetto, senza copie dei frame nella cronologia.
@@ -517,14 +517,22 @@ La proposta HDR richiede uno studio del backend: [Microsoft documenta capacità 
 
 Ogni incremento deve riportare le modifiche ai tempi di avvio e apertura, a filtri spenti e attivi, insieme a coerenza di playback/export e consumo di memoria.
 
-## Undo/Redo implementato ? 8 ottobre 2026
+## Undo/Redo implementato — 8 ottobre 2026
 
-Cronologia di 100 azioni, Ctrl+Z e Ctrl+Shift+Z/Ctrl+Y, comandi nel menu. Un trascinamento produce una sola azione; nuove modifiche eliminano il ramo redo. Ripristina colore/LUT, filtri, guide/maschere e stack AOV, conservando soltanto parametri e riferimenti condivisi alle sorgenti. Nuova sequenza azzera la cronologia; export e apertura la sospendono. Test di coalescenza, limite, annullamento del trascinamento, invalidazione redo e stato filtri superati. Build Release e suite GPU/Defirefly superate. Hook `SP_TEST_HISTORY=1` verifica il ripristino effettivo di esposizione, filtri e stack nell?app. Nessuna copia di frame o inizializzazione di motori aggiuntivi all?avvio.
+Cronologia di 100 azioni, Ctrl+Z e Ctrl+Shift+Z/Ctrl+Y, comandi nel menu. Un trascinamento produce una sola azione; nuove modifiche eliminano il ramo redo. Ripristina colore/LUT, filtri, guide/maschere e stack AOV, conservando soltanto parametri e riferimenti condivisi alle sorgenti. Nuova sequenza azzera la cronologia; export e apertura la sospendono. Test di coalescenza, limite, annullamento del trascinamento, invalidazione redo e stato filtri superati. Build Release e suite GPU/Defirefly superate. Hook `SP_TEST_HISTORY=1` verifica il ripristino effettivo di esposizione, filtri e stack nell'app. Nessuna copia di frame o inizializzazione di motori aggiuntivi all'avvio.
 
-## Progetti implementati ? 8 ottobre 2026
+## Progetti implementati — 8 ottobre 2026
 
 Formato `.lbsp` v1, YAML UTF-8, menu Apri progetto/Salva progetto come e scorciatoie Ctrl+Alt+O/Ctrl+Shift+S. Apribile anche da riga di comando e trascinamento. Salva sorgenti e riferimenti esterni, parametri e attivazione filtri, OCIO/LUT, Cryptomatte, stack, confronto B, viewer/sfondo, frame, fps e range. Percorsi relativi quando sullo stesso volume. Salvataggio temporaneo seguito da sostituzione atomica; nessuna associazione Windows installata.
 
-Dipendenze, versione, parametri e spazi colore controllati prima di sostituire la sequenza; dipendenze mancanti bloccano l?apertura con un messaggio. Nessun download automatico. I frame vengono ritrovati dalla sequenza su disco: il progetto non incorpora i media o una copia congelata dell?elenco. Cronologia Undo/Redo azzerata alla riapertura. Test applicativo: roundtrip esatto di filtri/stack, trasferimento della cartella, versione/parametro non validi, dipendenza mancante, protezione da salvataggio sopra i media.
+Dipendenze, versione, parametri e spazi colore controllati prima di sostituire la sequenza; dipendenze mancanti bloccano l'apertura con un messaggio. Nessun download automatico. I frame vengono ritrovati dalla sequenza su disco: il progetto non incorpora i media o una copia congelata dell'elenco. Cronologia Undo/Redo azzerata alla riapertura. Test applicativo: roundtrip esatto di filtri/stack, trasferimento della cartella, versione/parametro non validi, dipendenza mancante, protezione da salvataggio sopra i media.
 
-Nessun progetto o dipendenza viene letto durante un avvio ordinario. Aprire un progetto comporta parsing, scansione delle sequenze e lettura degli header delle dipendenze, quindi pu? richiedere tempo su rete/cloud; il preflight ? sincrono in questa prima versione. Non ? ancora disponibile un?interfaccia di relink. Nessun nuovo benchmark a cache fredda: build Release e test funzionali superati.
+Nessun progetto o dipendenza viene letto durante un avvio ordinario. Aprire un progetto comporta parsing, scansione delle sequenze e lettura degli header delle dipendenze, quindi può richiedere tempo su rete/cloud; il preflight è sincrono in questa prima versione. Non è ancora disponibile un'interfaccia di relink. Nessun nuovo benchmark a cache fredda: build Release e test funzionali superati.
+
+## Primo modulo grade implementato - 8 ottobre 2026
+
+Contrasto con pivot, ombre/alte luci, neri/bianchi, saturazione e vibrance; attivazione, bypass e reset. Parametri nelle preferenze (inizialmente spento), nei progetti e in Undo/Redo. Opera sui valori RGB straight nello spazio scene_linear della config, prima di esposizione/LUT/vista OCIO, dopo il composito AOV. Richiede OCIO e ruolo scene_linear; altrimenti viene indicato il bypass. Alpha e B invariati. Le zone tonali sono moltiplicazioni di esposizione pesate in stop; non ricostruiscono valori gia tagliati nel file. Contrasto con potenza con segno, senza clamp HDR intermedio. Vibrance privilegia colori poco saturi; nessun riconoscimento specifico degli incarnati.
+
+Pesi di luminanza derivati dalla conversione OCIO dello spazio di lavoro a Rec.2020 lineare; per config personalizzate prive di conversione/interchange si usano i coefficienti predefiniti della config. Nessuna assunzione Rec.709 per ACEScg. Test GPU su pivot, ordine conversione/grade/vista, saturazione, vibrance, zone HDR, alpha e primarie ACEScg; test ProRes sul risultato effettivo e indipendenza dal proxy, roundtrip nel progetto.
+
+Uniformi aggiornate per i cursori, senza nuove decodifiche o buffer intermedi. Conversione/programma aggiuntivi preparati solo all'attivazione, nello shader della vista. Non eseguito un benchmark completo a cache fredda. **Il Color Grade avanzato resta incompleto:** curve, mixer, ruote e controlli locali/spaziali sono ancora da implementare.

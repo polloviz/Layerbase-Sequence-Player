@@ -174,6 +174,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         if(m_settings.defirefly.enabled) applyLoadPlan();
     }
     if (const wchar_t* test = _wgetenv(L"SP_TEST_BACKGROUND")) m_settings.background.mode = std::clamp(_wtoi(test), 0, 4);
+    if(_wgetenv(L"SP_TEST_GRADE")) {auto& g=m_settings.grade;g.enabled=true;g.contrast=1.2f;g.shadows=.4f;g.highlights=-.3f;g.saturation=1.15f;g.vibrance=.3f;}
     if (const wchar_t* d = _wgetenv(L"SP_TEST_DENOISE")) {
         m_settings.denoiseEngine = std::wstring(d).rfind(L"optix", 0) == 0 ? 1 : 0;
         m_settings.optixTemporal = std::wstring(d) == L"optix-temporal";
@@ -1039,7 +1040,10 @@ void App::updatePlayback()
 
 void App::rebuildColorIfNeeded()
 {
+    const bool gradeWanted=m_settings.grade.active() && m_colorManaged && !m_color.workingSpace().empty();
+    if(gradeWanted!=m_gradePipeline)m_colorDirty=true;
     if (!m_colorDirty) return;
+    m_gradePipeline=gradeWanted;
     m_colorDirty = false;
     std::string err;
     m_colorError.clear();
@@ -1073,13 +1077,20 @@ void App::rebuildColorIfNeeded()
         if (!m_colorError.empty()) showToast(std::string(tr(S::ConfigError)) + ": " + m_colorError, true);
         return;
     }
-    const auto gpu = stackActive() ? m_color.buildGpuProcessor(source)
+    OCIO::ConstGPUProcessorRcPtr gradeInput;
+    if(m_gradePipeline) {
+        m_viewer.setGradeLuma(m_color.workingLuma());
+        gradeInput=m_color.buildConversion(source,m_color.workingSpace());
+        if(!gradeInput)m_colorError=m_color.error();
+        source=m_color.workingSpace();m_prebuiltGpu.reset();
+    }
+    const auto gpu = stackActive() || m_gradePipeline ? m_color.buildGpuProcessor(source)
                    : m_prebuiltGpu ? std::exchange(m_prebuiltGpu, nullptr) : m_color.buildGpuProcessor();
     Log("GPU processor %s -> %s / %s: %s", source.c_str(), m_color.display.c_str(), m_color.view.c_str(), gpu ? "ok" : m_color.error().c_str());
     if (!gpu) {
         m_colorError = m_color.error();
         m_viewer.setProcessor(nullptr, err);
-    } else if (!m_viewer.setProcessor(gpu, err)) {
+    } else if (!m_viewer.setProcessor(gpu, err,gradeInput)) {
         m_colorError = err;
     }
     if (!m_colorError.empty()) showToast(std::string(tr(S::ConfigError)) + ": " + m_colorError, true);
@@ -1296,6 +1307,7 @@ void App::frame()
     wglMakeCurrent(m_hdc, m_glrc);
     if (m_refreshFirst > 0.0 && (Now() >= m_refreshDue || Now() - m_refreshFirst > 1.5)) refreshSequence();
     rebuildColorIfNeeded();
+    m_viewer.setGrade(m_gradePipeline?m_settings.grade:GradeSettings{});
     m_viewer.setExposure(m_exposure);
     m_viewer.setGamma(m_gamma);
     updatePlayback();

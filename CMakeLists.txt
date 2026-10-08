@@ -67,6 +67,8 @@ add_executable(SequencePlayer WIN32
     src/FrameUI.cpp
     src/GLViewer.cpp
     src/GLFinishing.cpp
+    src/Grade.h
+    src/GradeShader.h
     src/Finishing.h
     src/FinishingUI.cpp
     src/FilterWidgets.h
@@ -128,7 +130,7 @@ target_link_libraries(SequencePlayer PRIVATE
 option(SP_BUILD_GPU_TESTS "Build the finishing GPU integration tests (requires OpenGL 4.1)" OFF)
 if(SP_BUILD_GPU_TESTS)
     enable_testing()
-    add_executable(FinishingTests tools/test_finishing.cpp src/GLViewer.cpp src/GLFinishing.cpp src/TextureUploader.cpp)
+    add_executable(FinishingTests tools/test_finishing.cpp src/GLViewer.cpp src/GLFinishing.cpp src/TextureUploader.cpp src/ColorManager.cpp src/ColorAgx.cpp)
     target_include_directories(FinishingTests PRIVATE src)
     target_compile_definitions(FinishingTests PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
     target_compile_options(FinishingTests PRIVATE /utf-8)
