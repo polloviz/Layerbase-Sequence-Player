@@ -191,3 +191,5 @@ Output in `dist\`:
 [MIT](LICENSE.txt) © 2026 Layerbase Luxury Vision. Third-party components keep their own licenses: see [res/THIRD_PARTY_NOTICES.txt](res/THIRD_PARTY_NOTICES.txt) and [third_party/ffmpeg/FFMPEG_README.txt](third_party/ffmpeg/FFMPEG_README.txt) (FFmpeg is GPLv3 and runs as a separate program).
 
 - Undo/Redo: Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y); 100 parameter/stack edits, slider drags coalesced. History resets when opening a sequence and is suspended during export.
+
+- Projects: `.lbsp` v1 (UTF-8 YAML), Ctrl+Alt+O to open, Ctrl+Shift+S to save as. Relative media/LUT/config paths, full filter/color/stack/viewer state and range. Missing dependencies block opening; no Windows file association. Test: `python tools/test_projects.py build/Release/SequencePlayer.exe`. Build also needs `yaml-cpp` (already a dependency of OCIO in vcpkg).

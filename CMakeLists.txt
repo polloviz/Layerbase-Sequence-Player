@@ -19,6 +19,7 @@ find_package(OpenColorIO CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
 find_package(TIFF REQUIRED)
 find_package(GLEW REQUIRED)
+find_package(yaml-cpp CONFIG REQUIRED)
 find_path(STB_INCLUDE_DIRS "stb_image.h" REQUIRED)
 
 configure_file(src/Version.h.in ${CMAKE_BINARY_DIR}/generated/Version.h @ONLY)
@@ -72,6 +73,8 @@ add_executable(SequencePlayer WIN32
     src/FilterSettings.h
     src/EditHistory.h
     src/HistoryUI.cpp
+    src/ProjectUI.cpp
+    src/ProjectIO.cpp
     src/GLViewer.h
     src/I18n.cpp
     src/I18n.h
@@ -113,6 +116,7 @@ else()
     message(WARNING "OptiX headers not found (run tools/get_optix.ps1): building without the OptiX denoiser")
 endif()
 target_link_libraries(SequencePlayer PRIVATE
+    yaml-cpp::yaml-cpp
     OpenEXR::OpenEXR
     OpenColorIO::OpenColorIO
     imgui::imgui

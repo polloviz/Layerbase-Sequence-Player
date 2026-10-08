@@ -32,7 +32,7 @@ struct StartupOptions {
     std::wstring matteSeq;                                  // external Cryptomatte sequence
     std::wstring batchRoot, batchOutDir;                    // --batch: convert all sequences, then quit
     bool overwrite = false;
-    int proxy = 1;                        // playback resolution divisor (2 = half, 4 = quarter)
+    int proxy = 0;                        // 0 = unspecified; playback divisor (1, 2, 4)
     std::string aspect;                   // --aspect 2.39:1 (export framing), --bars
     bool aspectBars = false;
     std::string burnIn, burnText;         // --burn-in name,frame,timecode,date  --burn-text "..."
@@ -106,6 +106,10 @@ private:
     void trackEdits(bool dragging);
     void undoEdit(bool redo=false);
     EditHistory<EditState> m_editHistory;
+    void projectDialog(bool save);
+    bool saveProject(const std::wstring& path);
+    bool openProject(const std::wstring& path,bool wait=false);
+    std::wstring m_projectPath;
     // lifecycle
     bool createWindow();
     bool createGLContext();

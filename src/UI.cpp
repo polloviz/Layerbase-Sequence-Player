@@ -408,6 +408,8 @@ void App::drawMainMenu()
     ImGui::Separator();
     if (ImGui::MenuItem(tr(S::Open), "Ctrl+O")) defer([this] { openDialog(false); });
     if (ImGui::MenuItem(tr(S::OpenFolder), "Ctrl+Shift+O")) defer([this] { openDialog(true); });
+    if (ImGui::MenuItem(tr(S::OpenProject), "Ctrl+Alt+O",false,!m_exporter&&!m_batchRunning&&!m_opening)) defer([this] { projectDialog(false); });
+    if (ImGui::MenuItem(tr(S::SaveProject), "Ctrl+Shift+S",false,editable)) defer([this] { projectDialog(true); });
     if (ImGui::BeginMenu(tr(S::Recent))) {
         if (m_settings.recentFiles.empty()) ImGui::TextDisabled("%s", tr(S::NoRecent));
         std::string toOpen;
@@ -1228,7 +1230,7 @@ void App::drawReplaceConfirm()
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.29f, 0.56f, 1.0f, 0.9f));
         if (ImGui::Button(tr(S::OpenAnyway), ImVec2(bw, 0)) || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter)) {
             if (m_replaceDontAsk) m_settings.confirmReplace = false;
-            defer([this, path = std::move(m_pendingOpen)] { openPath(path); });
+            defer([this, path = std::move(m_pendingOpen)] { if(GetFileExtension(path)==L".lbsp")openProject(path);else openPath(path); });
             m_pendingOpen.clear();
             ImGui::CloseCurrentPopup();
         }

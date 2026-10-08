@@ -64,7 +64,8 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
 
     // Start decoding the first frames before any window/GL/OCIO work.
     // A slow drive opens it after the window is up; a command-line export waits for it.
-    if (!initialPath.empty()) {
+    const bool initialProject=GetFileExtension(initialPath)==L".lbsp";
+    if (!initialPath.empty() && !initialProject) {
         openPath(initialPath, true, [this, opts, fpsOverride, autoplay] {
             applyStartupLayers(opts);
             if (fpsOverride > 0) m_fps = fpsOverride;
@@ -114,6 +115,20 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     colorInit.wait();
     updateTitle();
     m_ready = true;
+    if(initialProject && !openProject(initialPath,true)) {
+        m_exitCode=1;
+        if(!opts.exportPath.empty() || _wgetenv(L"SP_TEST_PROJECT_SAVE")) PostMessageW(m_hwnd,WM_CLOSE,0,0);
+    }
+    if(initialProject && m_seq) {
+        applyStartupLayers(opts);
+        if(fpsOverride>0)m_fps=fpsOverride;
+        if(autoplay && frameCount()>1)setPlaying(1);
+        if(opts.proxy==1||opts.proxy==2||opts.proxy==4){m_proxy=opts.proxy;applyLoadPlan();}
+        if(!opts.config.empty())loadConfig(opts.config,false);
+        if(!opts.display.empty())m_color.display=opts.display;
+        if(!opts.view.empty())m_color.view=opts.view;
+        m_colorDirty=true;m_prebuiltGpu.reset();
+    }
     if (!opts.exportPath.empty()) {
         m_cliExport = opts;
         m_batchMode = true;
@@ -238,6 +253,11 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         }
     }
     m_editHistory.reset(captureEditState());
+    if(const auto* path=_wgetenv(L"SP_TEST_PROJECT_SAVE")) {
+        const bool ok=saveProject(path);Log("project integration: %s",ok?"PASS":"FAIL");
+        if(!ok)m_exitCode=1;
+        PostMessageW(m_hwnd,WM_CLOSE,0,0);
+    }
     if(_wgetenv(L"SP_TEST_HISTORY") && m_seq) {
         const auto before=captureEditState();
         m_exposure+=1; m_settings.finishing.vignette=!m_settings.finishing.vignette;
@@ -640,6 +660,7 @@ void App::pollOpen()
         return;
     }
     m_seq = std::make_shared<Sequence>(std::move(seq));
+    m_projectPath.clear();
     m_seqExt = GetFileExtension(m_seq->frames[0].path);
     m_stack.clear();      // stack layers belong to the previous shot
     m_stackSel = 0;
@@ -709,7 +730,7 @@ void App::requestOpen(const std::wstring& path)
         m_openReplace = true;
         return;
     }
-    openPath(path);
+    if(GetFileExtension(path)==L".lbsp")openProject(path);else openPath(path);
 }
 
 std::vector<const char*> App::workToLose() const
@@ -1082,11 +1103,12 @@ void App::handleShortcuts()
     if (ctrl && pressed(ImGuiKey_P)) { openCommandPalette(); return; }
     if (ctrl && pressed(ImGuiKey_Z)) { undoEdit(shift); return; }
     if (ctrl && pressed(ImGuiKey_Y)) { undoEdit(true); return; }
+    if (ctrl && io.KeyAlt && pressed(ImGuiKey_O)) {defer([this]{projectDialog(false);});return;}
     if (ctrl && pressed(ImGuiKey_O)) { defer([this, shift] { openDialog(shift); }); return; }
     if (ctrl && pressed(ImGuiKey_E)) { openExportDialog(); return; }
     if (ctrl && pressed(ImGuiKey_B)) { openBatchDialog(); return; }
     if (ctrl && pressed(ImGuiKey_C)) { defer([this] { copyFrame(); }); return; }
-    if (ctrl && pressed(ImGuiKey_S)) { defer([this] { saveFrameDialog(); }); return; }
+    if (ctrl && pressed(ImGuiKey_S)) { defer([this,shift] { if(shift)projectDialog(true);else saveFrameDialog(); }); return; }
     if (ctrl && shift && pressed(ImGuiKey_R)) { revealFrame(); return; }
     if (ctrl && pressed(ImGuiKey_I) && m_seq) {
         m_infoPanel = !m_infoPanel;

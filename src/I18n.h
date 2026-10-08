@@ -4,6 +4,10 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(OpenProject, "Open project...", "Apri progetto...") \
+    X(SaveProject, "Save project as...", "Salva progetto come...") \
+    X(ProjectSaved, "Project saved", "Progetto salvato") \
+    X(ProjectOpened, "Project opened", "Progetto aperto") \
     X(Undo, "Undo", "Annulla") \
     X(Redo, "Redo", "Ripeti") \
     X(DefireflyControls, "Defirefly controls", "Controlli Defirefly") \
