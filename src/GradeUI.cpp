@@ -74,7 +74,8 @@ void CurveEditor(GradeSettings& grade,int channel) {
 }
 void App::drawAdvancedGrade() {
     auto& g=m_settings.grade;
-    if(_wgetenv(L"SP_TEST_GRADE_UI"))ImGui::SetNextItemOpen(true,ImGuiCond_Once);
+    const auto* test=_wgetenv(L"SP_TEST_GRADE_UI");
+    if(test&&wcscmp(test,L"curves")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
     if(ImGui::TreeNode("##curves","%s",tr(S::GradeCurves))) {
         FilterCheckbox(tr(S::GradeCurvesEnable),&g.curvesEnabled);
         ImGui::TextWrapped("%s",tr(S::GradeCurveDomain));
@@ -90,6 +91,22 @@ void App::drawAdvancedGrade() {
             ImGui::TreePop();
         }
         if(ImGui::Button(tr(S::FinishReset))){g.curves={};g.curveTone={};g.curveSplit={-4,0,4};}
+        ImGui::TreePop();
+    }
+    if(test&&wcscmp(test,L"mixer")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
+    if(ImGui::TreeNode("##mixer","%s",tr(S::GradeMixer))) {
+        FilterCheckbox(tr(S::GradeMixerEnable),&g.mixerEnabled);
+        ImGui::TextWrapped("%s",tr(S::GradeMixerHint));
+        static int family=0;const char* names[]={tr(S::GradeRed),tr(S::GradeOrange),tr(S::GradeYellow),tr(S::GradeGreen),tr(S::GradeAqua),tr(S::GradeBlue),tr(S::GradePurple),tr(S::GradeMagenta)};
+        ImGui::SetNextItemWidth(-1);ImGui::Combo("##family",&family,names,8);
+        auto& band=g.mixer[family];
+        GradeSlider(S::GradeHue,band.hue,-60,60,"%+.1f deg");
+        GradeSlider(S::GradeSaturation,band.saturation,-100,100,"%+.1f%%");
+        GradeSlider(S::GradeLuminance,band.luminance,-2,2,"%+.2f EV");
+        GradeSlider(S::GradeHueWidth,band.width,5,120,"%.1f deg");
+        GradeSlider(S::FinishSoft,band.softness,.05f,1);
+        if(ImGui::Button(tr(S::GradeBandReset)))band=GradeMixerBand{};
+        if(ImGui::Button(tr(S::FinishReset)))g.mixer={};
         ImGui::TreePop();
     }
 }

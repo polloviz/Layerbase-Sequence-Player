@@ -23,5 +23,7 @@ int main(){try{
     filters.observe(s,true);s.grade.curves[0].points[1].y=.4f;filters.observe(s,false);
     check(filters.undo()==beforeGrade,"curve drag undo must restore all control points");
     check(filters.redo()==s,"curve drag redo must restore final position");
+    beforeGrade=s;s.grade.mixerEnabled=true;s.grade.mixer[7].hue=25;s.grade.mixer[0].softness=.8f;filters.observe(s,false);
+    check(filters.undo()==beforeGrade&&filters.redo()==s,"mixer undo/redo must retain all bands");
     puts("PASS history: coalescing, cancelled drag, redo invalidation, bound, filter state");return 0;
 }catch(const std::exception& e){fprintf(stderr,"FAIL %s\n",e.what());return 1;}}

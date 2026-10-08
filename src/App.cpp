@@ -183,6 +183,10 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
             g.curvesEnabled=true;g.curves[0].count=3;g.curves[0].points={{{0,0},{.25f,.3f},{1,1}}};
             g.curveTone={.1f,-.15f,.2f,-.1f};g.curveSplit={-5,.25f,5};
         }
+        if(wcsstr(advanced,L"mixer")) {
+            g.mixerEnabled=true;g.mixer[0].hue=15;g.mixer[0].saturation=-30;
+            g.mixer[3].hue=-20;g.mixer[3].luminance=.4f;g.mixer[3].width=70;g.mixer[3].softness=.7f;
+        }
     }
     if (const wchar_t* d = _wgetenv(L"SP_TEST_DENOISE")) {
         m_settings.denoiseEngine = std::wstring(d).rfind(L"optix", 0) == 0 ? 1 : 0;

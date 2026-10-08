@@ -849,6 +849,13 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform4f(glGetUniformLocation(p.id,"uGradeTone"),m_grade.shadows,m_grade.highlights,m_grade.blacks,m_grade.whites);
     glUniform3fv(glGetUniformLocation(p.id,"uGradeLuma"),1,m_gradeLuma.data());
     glUniform1i(glGetUniformLocation(p.id,"uGradeCurves"),m_grade.curvesEnabled?1:0);
+    glUniform1i(glGetUniformLocation(p.id,"uGradeMixer"),m_grade.mixerEnabled?1:0);
+    if(grade&&m_grade.mixerEnabled) {
+        float bands[32],softness[8];
+        for(int i=0;i<8;++i){const auto& b=m_grade.mixer[i];bands[4*i]=b.hue;bands[4*i+1]=b.saturation;bands[4*i+2]=b.luminance;bands[4*i+3]=b.width;softness[i]=b.softness;}
+        glUniform4fv(glGetUniformLocation(p.id,"uGradeMix[0]"),8,bands);
+        glUniform1fv(glGetUniformLocation(p.id,"uGradeMixSoft[0]"),8,softness);
+    }
     if(grade&&m_grade.curvesEnabled) {
     glUniform4iv(glGetUniformLocation(p.id,"uGradeCurveCount"),1,m_gradeCurves.counts.data());
     glUniform4fv(glGetUniformLocation(p.id,"uGradeCurveCoeff[0]"),32,m_gradeCurves.coefficients[0].data());

@@ -559,4 +559,11 @@ Curve master e R/G/B a punti (2..9), inserimento con doppio clic, trascinamento,
 
 Quattro zone parametriche in EV con tre confini regolabili, transizioni morbide e nessuna analisi per frame. Attivazione/reset modulo e reset singola curva, pannello filtri ampliato. Condivisione del motore tra viewer ed export lineare/display, Undo/Redo e progetti; campi aggiuntivi opzionali nel formato v1. Punti disordinati e confini non validi rifiutati all'apertura del progetto. Coefficienti ricostruiti solo quando cambiano i punti, uniformi nello shader esistente: nessuna texture o nuova lettura dei media. Build Release, test GPU su interpolazione/HDR/alpha, cronologia e roundtrip progetto superati; nessun nuovo benchmark a cache fredda.
 
-Color Mixer e ruote sono i prossimi moduli di questo incremento. Bilanciamento con contagocce, colore selettivo, texture/clarity e maschere comuni restano da implementare.
+Color Mixer implementato nel modulo successivo; ruote in lavorazione. Bilanciamento con contagocce, colore selettivo, texture/clarity e maschere comuni restano da implementare.
+
+
+## Color Mixer implementato - 8 ottobre 2026
+
+Otto famiglie (rosso, arancione, giallo, verde, acquamarina, blu, viola, magenta), con tinta +/-60 gradi, saturazione +/-100%, luminanza +/-2 EV, semiampiezza e morbidezza. Selezione circolare continua al confine rosso/magenta; intervalli sovrapposti con contributi additivi, limitati complessivamente a +/-60 gradi, +/-100% e +/-2 EV. Le famiglie neutre non attenuano quelle modificate e attraversare lo zero non causa salti. La tinta segue le componenti dello spazio RGB di lavoro, non un profilo percettivo fotografico universale.
+
+Tinta e saturazione preservano la luminanza OCIO mediante compensazione sul neutro; possono produrre componenti negative fuori gamut, mantenute in float. Guadagno luminoso in EV, protezione progressiva dei quasi neutri e bypass dei pixel con luminanza non positiva. Opera dopo le curve, prima della vista/LUT, sul composito finale. Attivazione/reset modulo e singola famiglia; stessi parametri per Undo/Redo, preferenze, progetti ed export. Nessun nuovo buffer, decodifica o analisi temporale. Test GPU su selezione, wrap, neutri, luminanza, alpha e HDR, con verifiche applicative su progetti/export. Nessun benchmark a cache fredda aggiuntivo.

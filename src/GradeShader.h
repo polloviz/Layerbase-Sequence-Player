@@ -11,6 +11,38 @@ uniform vec4 uGradeCurveCoeff[32];
 uniform vec2 uGradeCurveRange[32];
 uniform vec4 uGradeCurveTone;
 uniform vec3 uGradeCurveSplit;
+uniform int uGradeMixer;
+uniform vec4 uGradeMix[8]; // hue degrees, saturation percent, luminance stops, half-width degrees
+uniform float uGradeMixSoft[8];
+vec3 GradeHueRGB(float hue) {
+    return clamp(abs(fract(hue+vec3(0,2.0/3.0,1.0/3.0))*6.0-3.0)-1.0,0.0,1.0);
+}
+vec3 GradeMixer(vec3 c) {
+    float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),delta=hi-lo;
+    float y=dot(c,uGradeLuma);
+    if(delta<1e-8 || y<=0.0)return c;
+    float hue=hi==c.r ? (c.g-c.b)/delta : hi==c.g ? 2.0+(c.b-c.r)/delta : 4.0+(c.r-c.g)/delta;
+    hue=fract(hue/6.0+1.0);
+    const float centers[8]=float[8](0,30,60,120,180,240,270,300);
+    vec3 change=vec3(0);
+    for(int i=0;i<8;++i) {
+        if(all(equal(uGradeMix[i].xyz,vec3(0))))continue;
+        float distance=abs(hue*360.0-centers[i]);distance=min(distance,360.0-distance);
+        float width=uGradeMix[i].w;
+        float weight=1.0-smoothstep(width*(1.0-uGradeMixSoft[i]),width,distance);
+        change+=weight*uGradeMix[i].xyz;
+    }
+    // Additive, bounded parameter changes: crossing zero never renormalizes another band.
+    change=clamp(change,-vec3(60,100,2),vec3(60,100,2));
+    change*=smoothstep(.01,.05,delta/max(abs(hi),1e-8));
+    if(all(equal(change,vec3(0))))return c;
+    vec3 shifted=c;
+    if(change.x!=0.0) {
+        shifted=vec3(lo)+delta*GradeHueRGB(fract(hue+change.x/360.0+1.0));
+        shifted+=vec3(y-dot(shifted,uGradeLuma));
+    }
+    return (vec3(y)+(shifted-vec3(y))*max(0.0,1.0+change.y*.01))*exp2(change.z);
+}
 float GradeCurve(float v,int channel) {
     int count=uGradeCurveCount[channel];if(count==0)return v;
     float x=sign(v)*log2(1.0+abs(v)/.18)/8.0;
@@ -47,6 +79,7 @@ vec3 ApplyGrade(vec3 c) {
         vec3 blend=smoothstep(uGradeCurveSplit-vec3(1),uGradeCurveSplit+vec3(1),vec3(zone));
         c*=exp2(dot(uGradeCurveTone,vec4(1-blend.x,blend.x-blend.y,blend.y-blend.z,blend.z)));
     }
+    if(uGradeMixer!=0)c=GradeMixer(c);
     return c;
 }
 )";

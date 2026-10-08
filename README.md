@@ -216,3 +216,6 @@ Formats: `png16`, `tiff16`, `exr-half`, `exr-float`. Optional `--no-image-alpha`
 
 
 - Grade curves: master and RGB, 2..9 control points with monotone cubic interpolation. Double-click to add, drag to move, right-click an interior point to remove; numeric coordinates and per-curve reset. Scene-linear log coordinates: 0 = black, 0.125 = 18% gray, 1 = 45.9. Endpoint slopes extend the signed log domain beyond the editor; extreme exponents are capped at 120 to avoid float overflow. Four parametric EV zones with movable boundaries. Included in Undo/Redo, projects and both image export domains; identity curves bypass exactly. No additional GPU buffers or source reads.
+
+
+- Color Mixer: eight hue families with hue, saturation, luminance, half-width and softness; per-family/module reset. Runs after curves in working RGB. Circular hue selection, bounded additive overlapping bands, neutral protection and nonpositive-luminance bypass. Hue/saturation preserve working luminance; lightness uses EV gain. Out-of-gamut negative components remain float. Included in history, projects and display/linear exports without extra buffers or source reads.

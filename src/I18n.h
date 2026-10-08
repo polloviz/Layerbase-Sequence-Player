@@ -4,6 +4,21 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(GradeMixer, "Color Mixer", "Color Mixer") \
+    X(GradeMixerEnable, "Enable mixer", "Attiva mixer") \
+    X(GradeMixerHint, "Hue families of the working RGB space, with soft overlapping ranges. Hue/saturation preserve working luminance; luminance is an EV gain. Neutral and nonpositive-luminance pixels are protected.", "Famiglie di tinta nello spazio RGB di lavoro, con intervalli morbidi sovrapposti. Tinta/saturazione conservano la luminanza; il controllo luminanza agisce in EV. Neutri e luminanza non positiva sono protetti.") \
+    X(GradeRed, "Reds", "Rossi") \
+    X(GradeOrange, "Oranges", "Arancioni") \
+    X(GradeYellow, "Yellows", "Gialli") \
+    X(GradeGreen, "Greens", "Verdi") \
+    X(GradeAqua, "Aquas", "Acquamarina") \
+    X(GradeBlue, "Blues", "Blu") \
+    X(GradePurple, "Purples", "Viola") \
+    X(GradeMagenta, "Magentas", "Magenta") \
+    X(GradeHue, "Hue", "Tinta") \
+    X(GradeLuminance, "Luminance", "Luminanza") \
+    X(GradeHueWidth, "Hue half-width", "Semiampiezza tinta") \
+    X(GradeBandReset, "Reset this family", "Ripristina questa famiglia") \
     X(GradeCurves, "Curves", "Curve") \
     X(GradeCurvesEnable, "Enable curves", "Attiva curve") \
     X(GradeCurveHelp, "Double-click to add; drag to move; right-click to remove an interior point. Ctrl-click numeric sliders for precise values.", "Doppio clic per aggiungere; trascina per spostare; clic destro per eliminare un punto interno. Ctrl+clic sui cursori per valori precisi.") \

@@ -10,6 +10,11 @@ struct GradeCurve {
     std::array<GradeCurvePoint,9> points{{{0,0},{1,1}}};
     bool operator==(const GradeCurve&) const=default;
 };
+struct GradeMixerBand {
+    float hue=0,saturation=0,luminance=0; // degrees, percent, stops
+    float width=45,softness=.5f; // hue half-width in degrees; feather fraction
+    bool operator==(const GradeMixerBand&) const=default;
+};
 // RGB in the config's scene_linear role, before exposure/LUT/view. Alpha untouched.
 struct GradeSettings {
     bool enabled=false,bypass=false;
@@ -20,6 +25,8 @@ struct GradeSettings {
     std::array<GradeCurve,4> curves; // master, R, G, B; log2(1 + value/.18) / 8
     std::array<float,4> curveTone{}; // parametric zones, stops
     std::array<float,3> curveSplit{{-4,0,4}}; // boundaries relative to middle gray
+    bool mixerEnabled=false;
+    std::array<GradeMixerBand,8> mixer; // red, orange, yellow, green, aqua, blue, purple, magenta
     bool operator==(const GradeSettings&) const=default;
     bool active() const {return enabled&&!bypass;}
 };
@@ -43,4 +50,13 @@ template<class T,class F> void VisitGradeFields(T& g,F f) {
         f(("grade.curveTone"+std::to_string(c)).c_str(),g.curveTone[c],-2,2);
     }
     for(int i=0;i<3;++i)f(("grade.curveSplit"+std::to_string(i)).c_str(),g.curveSplit[i],-10,10);
+    f("grade.mixerEnabled",g.mixerEnabled,0,1);
+    for(int i=0;i<8;++i) {
+        const auto key="grade.mixer"+std::to_string(i);
+        f((key+".hue").c_str(),g.mixer[i].hue,-60,60);
+        f((key+".saturation").c_str(),g.mixer[i].saturation,-100,100);
+        f((key+".luminance").c_str(),g.mixer[i].luminance,-2,2);
+        f((key+".width").c_str(),g.mixer[i].width,5,120);
+        f((key+".softness").c_str(),g.mixer[i].softness,.05,1);
+    }
 }
