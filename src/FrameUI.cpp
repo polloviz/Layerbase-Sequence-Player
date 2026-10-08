@@ -42,6 +42,7 @@ bool App::grabFrame(std::vector<uint8_t>& out, int& width, int& height, bool six
     if (!img || !img->valid()) return false;
     width = img->width;
     height = img->height;
+    m_viewer.setFinishing(m_settings.finishing, m_seq->frames[m_index].number);
     // The viewer shows the playback frame again on the next redraw.
     if (stackActive()) {
         m_viewer.setComposite(compLayers(set), img->width, img->height, img->fullWidth(), img->fullHeight());

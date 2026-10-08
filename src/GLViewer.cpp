@@ -27,6 +27,23 @@ uniform int uMatte;     // 0 off, 1 ID colors, 2 overlay, 3 masked, 4 matte (mas
 uniform int uOutAlpha;  // 0 opaque, 1 alpha with straight color, 2 alpha with premultiplied color (export)
 uniform int uAlphaMode; // 0 opaque or mask in alpha, 1 straight color, 2 premultiplied color
 uniform int uCheck;     // viewer only: 0 off, 1 NaN/Inf/negative, 2 false color, 3 zebra
+uniform int uBackgroundMode;
+uniform vec3 uBackgroundColor;
+uniform vec3 uChecker; // size in screen pixels, dark, light
+uniform sampler2D uBackgroundImage;
+vec3 Background() {
+    if (uBackgroundMode == 1) return vec3(1.0);
+    if (uBackgroundMode == 2) return uBackgroundColor;
+    if (uBackgroundMode == 3) {
+        vec2 cell = floor(gl_FragCoord.xy / uChecker.x);
+        return vec3(mod(cell.x + cell.y, 2.0) < 1.0 ? uChecker.y : uChecker.z);
+    }
+    if (uBackgroundMode == 4) {
+        vec4 b = texture(uBackgroundImage, vUV);
+        return b.rgb * b.a;
+    }
+    return vec3(0.0);
+}
 const vec3 kLuma = vec3(0.2126, 0.7152, 0.0722);
 // Bands of display luminance: crushed, shadows, mid grey, highlights, clipped.
 vec3 FalseColor(float y) {
@@ -57,9 +74,9 @@ void main() {
         negative = any(lessThan(src.rgb, vec3(0.0)));
     }
     float a = src.a;
-    // Shown over black; with alpha the view runs on straight color (premultiplied after it).
-    if (uOutAlpha != 0) { if (uAlphaMode == 2 && a > 0.0) src.rgb /= a; }
-    else if (uAlphaMode == 1) src.rgb *= a;
+    // Transform straight RGB, then composite in the display domain. This avoids dark
+    // fringes and gives identical edges over black, white and the checkerboard.
+    if (uAlphaMode == 2) src.rgb = a > 0.0 ? src.rgb / a : vec3(0.0);
     if (uChannel == 4 || uMatte == 4) { fragColor = vec4(a, a, a, uOutAlpha != 0 ? a : 1.0); return; }
     if (uMatte == 1) {
         // False-color IDs are display values: no color transform; selection glows.
@@ -67,14 +84,14 @@ void main() {
         fragColor = vec4(c, 1.0);
         return;
     }
-    vec3 rgb = uMatte == 3 && uOutAlpha == 0 ? src.rgb * a : src.rgb;   // mask in scene-linear, before the view
-    vec4 c = OCIODisplay(vec4(rgb, 1.0));
+    vec4 c = OCIODisplay(vec4(src.rgb, 1.0));
     if (uMatte == 2) c.rgb = mix(c.rgb * 0.3, c.rgb, a) + vec3(0.06, 0.12, 0.3) * a;
     if (uChannel == 1) c.rgb = c.rrr;
     else if (uChannel == 2) c.rgb = c.ggg;
     else if (uChannel == 3) c.rgb = c.bbb;
     else if (uChannel == 5) c.rgb = vec3(dot(c.rgb, kLuma));
     if (uCheck != 0) c.rgb = Check(c.rgb, negative);
+    if (uOutAlpha == 0 && (uAlphaMode != 0 || uMatte == 3)) c.rgb = mix(Background(), c.rgb, clamp(a, 0.0, 1.0));
     fragColor = vec4(uOutAlpha == 2 ? c.rgb * a : c.rgb, uOutAlpha != 0 ? a : 1.0);
 }
 )";
@@ -194,6 +211,10 @@ bool GLViewer::init(std::string& err, void* dc, void* context)
 
 void GLViewer::shutdown()
 {
+    releaseFinishing();
+    if (m_backgroundTex) glDeleteTextures(1, &m_backgroundTex);
+    m_backgroundTex = 0;
+    m_backgroundImage.reset();
     m_uploader.stop();
     for (auto& t : m_pool) glDeleteTextures(1, &t.id);
     m_pool.clear();
@@ -657,7 +678,7 @@ void GLViewer::draw(int fbW, int fbH, int vx, int vy, int vw, int vh,
             const float x1 = x0 + w, y1 = y0 + h;
             const bool nearest = zoom >= 1.0f && texW == fullW;
             drawDisplay(m_display, x0 / fbW * 2 - 1, y0 / fbH * 2 - 1, x1 / fbW * 2 - 1, y1 / fbH * 2 - 1, nearest, channel, false, tex,
-                        sourceMatte(), sourceAlpha(), (int)m_check);
+                        sourceMatte(), sourceAlpha(), (int)m_check, true);
         }
     }
     glDisable(GL_SCISSOR_TEST);
@@ -682,7 +703,7 @@ void GLViewer::drawCompare(int fbW, int fbH, int vx, int vy, int vw, int vh, flo
         if (b && !readyB) return;   // B frame missing: the background shows
         const bool nearest = zoom >= 1.0f && (b ? m_imageB->width == m_imageB->fullWidth() && m_imageB->width == fullW : texW == fullW);
         drawDisplay(b ? m_displayB : m_display, r[0] / fbW * 2 - 1, r[1] / fbH * 2 - 1, r[2] / fbW * 2 - 1, r[3] / fbH * 2 - 1, nearest,
-                    channel, false, b ? texB : texA, b ? 0 : sourceMatte(), b ? (int)m_alphaB : sourceAlpha(), (int)m_check);
+                    channel, false, b ? texB : texA, b ? 0 : sourceMatte(), b ? (int)m_alphaB : sourceAlpha(), (int)m_check, true);
     };
     auto scissor = [&](float x0, float x1) {
         const int a = std::clamp((int)x0, vx, vx + vw), b = std::clamp((int)x1, vx, vx + vw);
@@ -764,8 +785,39 @@ int GLViewer::sourceAlpha() const
     return m_useComp ? (int)AlphaMode::Premultiplied : m_matte != MatteMode::Off ? 0 : (int)m_alpha;
 }
 
-void GLViewer::drawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
-                           unsigned tex, int matte, int alphaMode, int check)
+bool GLViewer::drawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
+                           unsigned tex, int matte, int alphaMode, int check, bool viewer)
+{
+    // Data views and raw bad-pixel QC bypass creative finishing. B stays unchanged.
+    if (&p == &m_display && m_finishing.active() && channel != ChannelMode::Alpha && matte != 1 && matte != 4 && check != 1) {
+        if (!m_finishDisplay.id && !buildOcioProgram(m_finishDisplay, nullptr, "OCIODisplay", kPassthrough, kFragmentMain, m_finishingError)) return false;
+        const unsigned finished = finishTexture(p, tex, matte, alphaMode, viewer);
+        if (!finished) return false; // never silently export an unfinished frame
+        const int finalAlpha = (alphaMode != 0 || matte == 3) ? (int)AlphaMode::Straight : 0;
+        drawRawDisplay(m_finishDisplay, x0, y0, x1, y1, nearest, channel, outAlpha, finished, 0, finalAlpha, check, viewer);
+    } else {
+        drawRawDisplay(p, x0, y0, x1, y1, nearest, channel, outAlpha, tex, matte, alphaMode, check, viewer);
+    }
+    return true;
+}
+
+void GLViewer::setBackground(const ViewerBackground& settings, const ImagePtr& reference)
+{
+    m_background = settings;
+    if (reference == m_backgroundImage) return;
+    m_backgroundImage = reference;
+    if (m_backgroundTex) glDeleteTextures(1, &m_backgroundTex);
+    m_backgroundTex = 0;
+    if (!reference || !reference->valid()) return;
+    glActiveTexture(GL_TEXTURE0);
+    m_backgroundTex = createTexture();
+    const bool u8 = reference->type == PixelType::U8, half = reference->type == PixelType::F16;
+    glTexImage2D(GL_TEXTURE_2D, 0, u8 ? GL_RGBA8 : half ? GL_RGBA16F : GL_RGBA16,
+                 reference->width, reference->height, 0, GL_RGBA, u8 ? GL_UNSIGNED_BYTE : half ? GL_HALF_FLOAT : GL_UNSIGNED_SHORT, reference->data.data());
+}
+
+void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
+                           unsigned tex, int matte, int alphaMode, int check, bool viewer)
 {
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -784,6 +836,20 @@ void GLViewer::drawDisplay(const Program& p, float x0, float y0, float x1, float
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
     bindOcio(p);
+    int bgMode = viewer ? m_background.mode : 0;
+    if (bgMode == 4 && !m_backgroundTex) bgMode = 3;
+    glUniform1i(glGetUniformLocation(p.id, "uBackgroundMode"), bgMode);
+    glUniform3fv(glGetUniformLocation(p.id, "uBackgroundColor"), 1, m_background.color);
+    glUniform3f(glGetUniformLocation(p.id, "uChecker"), m_background.checkerSize, m_background.checkerDark, m_background.checkerLight);
+    // Reserve a unit after all OCIO LUTs even when the reference is not used. Sampler
+    // types cannot share a unit (OCIO may have a 1D LUT on unit 1).
+    const int bgUnit = (int)p.luts.size() + 1;
+    glUniform1i(glGetUniformLocation(p.id, "uBackgroundImage"), bgUnit);
+    if (bgMode == 4) {
+        glActiveTexture(GL_TEXTURE0 + bgUnit);
+        glBindTexture(GL_TEXTURE_2D, m_backgroundTex);
+    }
+    glActiveTexture(GL_TEXTURE0);
 
     glBindVertexArray(m_vao);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -833,7 +899,10 @@ bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit
     glViewport(0, 0, w, h);
     glDisable(GL_SCISSOR_TEST);
     // Image top row lands in framebuffer row 0, so glReadPixels returns top-down rows.
-    drawDisplay(m_display, -1.0f, 1.0f, 1.0f, -1.0f, true, channel, withAlpha, tex, sourceMatte(), sourceAlpha(), 0);
+    if (!drawDisplay(m_display, -1.0f, 1.0f, 1.0f, -1.0f, true, channel, withAlpha, tex, sourceMatte(), sourceAlpha(), 0)) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        return false;
+    }
 
     const int comps = withAlpha ? 4 : 3;
     out.resize(size_t(w) * h * comps * (sixteenBit ? 2 : 1));
@@ -873,7 +942,10 @@ bool GLViewer::renderPreview(int maxW, std::vector<uint8_t>& rgba, int& w, int& 
     glBindFramebuffer(GL_FRAMEBUFFER, m_prevFbo);
     glViewport(0, 0, w, h);
     glDisable(GL_SCISSOR_TEST);
-    drawDisplay(m_display, -1.0f, 1.0f, 1.0f, -1.0f, false, ChannelMode::RGB, false, tex, sourceMatte(), sourceAlpha(), 0);
+    if (!drawDisplay(m_display, -1.0f, 1.0f, 1.0f, -1.0f, false, ChannelMode::RGB, false, tex, sourceMatte(), sourceAlpha(), 0)) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        return false;
+    }
     rgba.resize(size_t(w) * h * 4);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());

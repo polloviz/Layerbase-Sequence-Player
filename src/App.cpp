@@ -142,10 +142,20 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
             setDenoise(true);
         }
     }
-    // Debug: SP_TEST_OPEN=about|batch|settings|crypto|stack|filters|replace opens a dialog/panel at startup (with SP_DUMP for
+    // Debug: SP_TEST_OPEN=about|batch|settings|crypto|stack|filters|replace|commands opens a dialog/panel at startup (with SP_DUMP for
     // screenshots); SP_TEST_LUT=<file> loads a LUT; SP_TEST_DENOISE=oidn|optix|optix-temporal turns the denoise on;
     // SP_TEST_MOTION=<file>|estimate|none loads a motion vector AOV sequence / picks the temporal motion.
     if (const wchar_t* l = _wgetenv(L"SP_TEST_LUT")) setLut(ToUtf8(l));
+    // Opt-in integration checks; never persisted as enabled effects.
+    if (const wchar_t* test = _wgetenv(L"SP_TEST_FINISH")) {
+        const std::wstring names = test;
+        auto& f = m_settings.finishing;
+        f.sharpen = names.find(L"sharpen") != std::wstring::npos;
+        f.deband = names.find(L"deband") != std::wstring::npos;
+        f.vignette = names.find(L"vignette") != std::wstring::npos;
+        f.grain = names.find(L"grain") != std::wstring::npos;
+    }
+    if (const wchar_t* test = _wgetenv(L"SP_TEST_BACKGROUND")) m_settings.background.mode = std::clamp(_wtoi(test), 0, 4);
     if (const wchar_t* d = _wgetenv(L"SP_TEST_DENOISE")) {
         m_settings.denoiseEngine = std::wstring(d).rfind(L"optix", 0) == 0 ? 1 : 0;
         m_settings.optixTemporal = std::wstring(d) == L"optix-temporal";
@@ -163,6 +173,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     if (const wchar_t* t = _wgetenv(L"SP_TEST_OPEN")) {
         const std::wstring w = t;
         if (w == L"about") m_openAbout = true;
+        if (w == L"commands") openCommandPalette();
         if (w == L"replace" && m_seq) { m_pendingOpen = initialPath; m_openReplace = true; }
         if (w == L"crypto") m_cryptoPanel = true;
         if (w == L"stack") m_stackPanel = true;
@@ -637,6 +648,12 @@ void App::pollOpen()
     m_mvFiles.reset();
     m_mvLayers.clear();
     m_mvMissing = 0;
+    m_bloomMaskSeq.reset();   // and a bloom mask sequence or layer
+    m_bloomMaskFiles.reset();
+    m_bloomMaskMissing = 0;
+    m_bloomMaskLayer.clear();
+    m_bloomMaskStackId = -1;
+    if (m_bloomMaskSource != BloomMaskSource::Crypto) m_bloomMaskSource = BloomMaskSource::None;
     resetCompare();       // and the compared sequence
     m_badImage.reset();
     m_frameCheck.reset();
@@ -688,6 +705,7 @@ std::vector<const char*> App::workToLose() const
     if (!m_cryptoSel.empty()) w.push_back(tr(S::ReplaceCrypto));
     if (m_matteSeq) w.push_back(tr(S::ReplaceMatte));
     if (m_mvSeq) w.push_back(tr(S::ReplaceMotionAov));
+    if (m_bloomMaskSeq) w.push_back(tr(S::ReplaceBloomMask));
     if (m_alphaOverride >= 0) w.push_back(tr(S::ReplaceAlpha));
     if (compareActive()) w.push_back(tr(S::ReplaceCompare));
     return w;
@@ -900,6 +918,37 @@ int App::nextIndex(int from, int dir, bool& reverse) const
     return -1;
 }
 
+void App::bloomPreview()
+{
+    if (!bloomActive() || !m_seq || !m_shownSet || !m_shownSet->plan || m_shownSet->plan->layers.empty()) return;
+    const BloomSpecPtr spec = bloomSpec();
+    if (!spec) return;
+    if (!m_bloomPreview)
+        m_bloomPreview = std::make_unique<BloomPreview>([hwnd = m_hwnd] { PostMessageW(hwnd, WM_APP_FRAME_READY, 0, 0); });
+    m_bloomPreview->request(m_seq, m_index, m_shownSet->plan->layers[0], m_shownSet->plan->proxy, spec);
+}
+
+void App::applyBloomPreview()
+{
+    if (!m_bloomPreview) return;
+    const BloomPreview::Result r = m_bloomPreview->result();
+    if (!r.image) return;
+    if (r.index != m_index || !bloomActive() || m_exporter || m_batchRunning) {
+        m_bloomPreview->clear();
+        return;
+    }
+    // Until the decoded frame with the current settings is there, the preview stands in for it.
+    const FrameSetPtr cur = m_cache.get(m_index);
+    const BloomSpecPtr now = bloomSpec();
+    const bool current = cur && cur->plan && !cur->plan->layers.empty() && cur->plan->layers[0].bloom && now &&
+                         cur->plan->layers[0].bloom->key == now->key;
+    if (current) m_bloomPreview->clear();
+    else {
+        m_shown = r.image;
+        m_shownFrameNumber = m_seq->frames[r.index].number;
+    }
+}
+
 void App::updatePlayback()
 {
     const double now = Now();
@@ -1013,6 +1062,7 @@ void App::handleShortcuts()
     const bool ctrl = io.KeyCtrl, shift = io.KeyShift;
     auto pressed = [](ImGuiKey k, bool repeat = false) { return ImGui::IsKeyPressed(k, repeat); };
 
+    if (ctrl && pressed(ImGuiKey_P)) { openCommandPalette(); return; }
     if (ctrl && pressed(ImGuiKey_O)) { defer([this, shift] { openDialog(shift); }); return; }
     if (ctrl && pressed(ImGuiKey_E)) { openExportDialog(); return; }
     if (ctrl && pressed(ImGuiKey_B)) { openBatchDialog(); return; }
@@ -1086,7 +1136,7 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
 
     const ImVec2 m = io.MousePos;
     const bool inside = m.x >= vx && m.x < vx + vw && m.y >= vy && m.y < vy + vh;
-    const bool free = !io.WantCaptureMouse;
+    const bool free = !io.WantCaptureMouse && !m_paletteVisible;
     const int half = sbs ? (m.x >= vx + hw ? 1 : 0) : -1;
 
     // A/B wipe: dragging the line moves the split instead of panning.
@@ -1208,11 +1258,14 @@ void App::frame()
     m_viewer.setExposure(m_exposure);
     m_viewer.setGamma(m_gamma);
     updatePlayback();
+    applyBloomPreview();
     processBatch();
     processExport();
     const double viewerStart = Now();
     if (stackActive() && m_shown) m_viewer.setComposite(compLayers(m_shownSet), m_shown->width, m_shown->height, m_shown->fullWidth(), m_shown->fullHeight());
     else m_viewer.setImage(m_shown);
+    m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
+    m_viewer.setBackground(m_settings.background, m_backgroundReference);
     const ImagePtr imageB = compareImage(m_shownSet);
     m_viewer.setCompare(imageB, m_cmpMode, m_wipe, m_cmpSwap, m_diffGain, AutoAlphaMode(imageB));
     m_viewer.setCheck(m_check);
@@ -1238,6 +1291,9 @@ void App::frame()
     ImGui::NewFrame();
     handleShortcuts();
     drawUI();
+    // UI changes affect this draw, without invalidating or rereading decoded images.
+    m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
+    m_viewer.setBackground(m_settings.background, m_backgroundReference);
     ImGui::Render();
 
     RECT rc;

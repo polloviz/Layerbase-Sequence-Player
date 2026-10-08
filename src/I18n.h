@@ -4,6 +4,73 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(FinishEnable, "Enabled", "Attivo") \
+    X(FinishTitle, "Finishing", "Finitura") \
+    X(FinishDomain, "After OCIO/LUT, in display-referred float. Applies to the final composite; B stays unchanged.", "Dopo OCIO/LUT, in float riferito al display. Agisce sul composito finale; B resta invariato.") \
+    X(FinishBypass, "Bypass finishing", "Bypass finitura") \
+    X(FinishSharpen, "Sharpen", "Nitidezza") \
+    X(FinishDeband, "Debanding", "Debanding") \
+    X(FinishVignette, "Vignette", "Vignettatura") \
+    X(FinishGrain, "Film grain", "Grana") \
+    X(FinishAmount, "Amount", "Intensita") \
+    X(FinishRadius, "Radius (source px)", "Raggio (px sorgente)") \
+    X(FinishThreshold, "Threshold", "Soglia") \
+    X(FinishProtect, "Edge / texture protection", "Protezione bordi / texture") \
+    X(FinishPreview, "Preview (viewer only)", "Anteprima (solo viewer)") \
+    X(FinishNormal, "Result", "Risultato") \
+    X(FinishDetail, "Sharpen detail x4", "Dettaglio nitidezza x4") \
+    X(FinishDifference, "Deband difference x4", "Differenza debanding x4") \
+    X(FinishExposure, "Edge exposure (EV)", "Esposizione bordi (EV)") \
+    X(FinishVRadius, "Inner radius", "Raggio interno") \
+    X(FinishSoft, "Softness", "Morbidezza") \
+    X(FinishRound, "Roundness", "Rotondita") \
+    X(FinishRoundHint, "0: rectangle. 1: ellipse. Intermediate values round the corners.", "0: rettangolo. 1: ellisse. I valori intermedi arrotondano gli angoli.") \
+    X(FinishCenterX, "Center X", "Centro X") \
+    X(FinishCenterY, "Center Y", "Centro Y") \
+    X(FinishAnchor, "Anchored to the source frame, before any export crop.", "Ancorata al frame sorgente, prima del crop di export.") \
+    X(FinishSize, "Size (source px)", "Dimensione (px sorgente)") \
+    X(FinishRough, "Roughness", "Rugosita") \
+    X(FinishChroma, "Color grain", "Grana cromatica") \
+    X(FinishShadows, "Shadows", "Ombre") \
+    X(FinishHighlights, "Highlights", "Alte luci") \
+    X(FinishAnimated, "Animated (source frame)", "Animata (frame sorgente)") \
+    X(FinishSeed, "Seed", "Seed") \
+    X(FinishReset, "Reset parameters", "Ripristina parametri") \
+    X(FinishActive, "Finishing active", "Finitura attiva") \
+    X(FinishError, "Finishing unavailable", "Finitura non disponibile") \
+    X(BackgroundTitle, "Viewer background", "Sfondo del viewer") \
+    X(BackgroundBlack, "Black", "Nero") \
+    X(BackgroundWhite, "White", "Bianco") \
+    X(BackgroundColor, "Custom color", "Colore personalizzato") \
+    X(BackgroundChecker, "Checkerboard", "Scacchiera") \
+    X(BackgroundImage, "Reference image", "Immagine di riferimento") \
+    X(BackgroundLoad, "Load reference image...", "Carica immagine di riferimento...") \
+    X(BackgroundReload, "Reload saved reference", "Ricarica riferimento salvato") \
+    X(BackgroundClear, "Remove reference", "Rimuovi riferimento") \
+    X(BackgroundHint, "Display colors. Viewer only; captures, scopes and exports exclude this background. Reference images are stretched to the frame.", "Colori del display. Solo viewer; catture, scopes ed export escludono questo sfondo. Il riferimento viene adattato al frame.") \
+    X(BackgroundPending, "Reference not loaded; showing checkerboard.", "Riferimento non caricato; viene mostrata la scacchiera.") \
+    X(BackgroundFormat, "Use a display-ready PNG, JPEG or TIFF for the reference.", "Usa un PNG, JPEG o TIFF gia preparato per il display come riferimento.") \
+    X(BackgroundCell, "Checker size (screen px)", "Dimensione quadri (px schermo)") \
+    X(BackgroundDark, "Dark squares", "Quadri scuri") \
+    X(BackgroundLight, "Light squares", "Quadri chiari") \
+    X(CommandPalette,    "Command palette",                      "Palette comandi") \
+    X(CommandSearch,     "Search actions, EXR layers, recent sequences...", "Cerca azioni, layer EXR, sequenze recenti...") \
+    X(CommandHint,       "Up / Down  navigate     Enter  run     Esc  close", "Su / Giu  scegli     Invio  esegui     Esc  chiudi") \
+    X(CommandEmpty,      "No matches. Try export, color, layer or a file name.", "Nessun risultato. Prova export, colore, layer o un nome file.") \
+    X(CommandNeedsSeq,   "Open a sequence first",                 "Apri prima una sequenza") \
+    X(CommandNeedsFrame, "Wait for a readable frame",             "Attendi un frame leggibile") \
+    X(CommandActions,    "Actions",                              "Azioni") \
+    X(CommandCrypto,     "Cryptomatte",                          "Cryptomatte") \
+    X(CommandLayers,     "EXR layers",                           "Layer EXR") \
+    X(CommandRecent,     "Recent sequences",                     "Sequenze recenti") \
+    X(CommandReset,      "Reset exposure and gamma",             "Azzera esposizione e gamma") \
+    X(CommandFullscreen, "Toggle fullscreen",                    "Attiva / disattiva schermo intero") \
+    X(CommandInterface,  "Show / hide interface",                 "Mostra / nascondi interfaccia") \
+    X(Command100,        "View at 100%",                          "Vista al 100%") \
+    X(WelcomeTitle,      "Your next frame starts here.",          "Il prossimo frame parte da qui.") \
+    X(WelcomeSubtitle,   "Drop a render. Find your look. Press play.", "Trascina un render. Scegli il look. Premi play.") \
+    X(WelcomeRecent,     "PICK UP WHERE YOU LEFT OFF",            "RIPRENDI DA DOVE ERI RIMASTO") \
+    X(WelcomeTools,      "EXR / ACES / AgX / Cryptomatte",         "EXR / ACES / AgX / Cryptomatte") \
     X(Open,              "Open...",                               "Apri...") \
     X(OpenFolder,        "Open folder...",                        "Apri cartella...") \
     X(Recent,            "Recent",                                "Recenti") \
@@ -60,8 +127,8 @@ enum class Lang { English = 0, Italian = 1 };
     X(LoadError,         "Cannot load frame",                     "Impossibile caricare il frame") \
     X(ConfigError,       "OCIO error",                            "Errore OCIO") \
     X(Shortcuts,         "Shortcuts",                             "Scorciatoie") \
-    X(ShortcutsText,     "Space  play/pause\nJ / K / L  reverse / stop / forward\nLeft / Right  step\nHome / End  first / last\nI / O  in / out point,  U  clear\nF  fit,  1  100%,  wheel  zoom,  middle drag  pan\nR G B A  channels,  C  RGB\n[ ] or - +  exposure,  Backspace  reset\nTab  hide UI,  F11 / double click  fullscreen\nCtrl+C  copy frame,  Ctrl+S  save frame,  Ctrl+Shift+R  show in Explorer\nCtrl+E  export movie,  Ctrl+B  batch convert\nAlt+Up / Alt+Down  newer / older version\nW  compare mode,  X  swap A/B\nN  NaN check,  E  false color,  Z  zebra,  H  scopes,  Ctrl+I  metadata", \
-                                                                  "Spazio  play/pausa\nJ / K / L  indietro / stop / avanti\nSinistra / Destra  frame singolo\nHome / Fine  primo / ultimo\nI / O  punto in / out,  U  azzera\nF  adatta,  1  100%,  rotella  zoom,  tasto centrale  sposta\nR G B A  canali,  C  RGB\n[ ] oppure - +  esposizione,  Backspace  reset\nTab  nascondi UI,  F11 / doppio clic  schermo intero\nCtrl+C  copia frame,  Ctrl+S  salva frame,  Ctrl+Shift+R  mostra in Esplora risorse\nCtrl+E  esporta filmato,  Ctrl+B  conversione batch\nAlt+Su / Alt+Giù  versione successiva / precedente\nW  modalità confronto,  X  scambia A/B\nN  controllo NaN,  E  falsi colori,  Z  zebra,  H  scope,  Ctrl+I  metadati") \
+    X(ShortcutsText,     "Ctrl+P  command palette\nSpace  play/pause\nJ / K / L  reverse / stop / forward\nLeft / Right  step\nHome / End  first / last\nI / O  in / out point,  U  clear\nF  fit,  1  100%,  wheel  zoom,  middle drag  pan\nR G B A  channels,  C  RGB\n[ ] or - +  exposure,  Backspace  reset\nTab  hide UI,  F11 / double click  fullscreen\nCtrl+C  copy frame,  Ctrl+S  save frame,  Ctrl+Shift+R  show in Explorer\nCtrl+E  export movie,  Ctrl+B  batch convert\nAlt+Up / Alt+Down  newer / older version\nW  compare mode,  X  swap A/B\nN  NaN check,  E  false color,  Z  zebra,  H  scopes,  Ctrl+I  metadata", \
+                                                                  "Ctrl+P  palette comandi\nSpazio  play/pausa\nJ / K / L  indietro / stop / avanti\nSinistra / Destra  frame singolo\nHome / Fine  primo / ultimo\nI / O  punto in / out,  U  azzera\nF  adatta,  1  100%,  rotella  zoom,  tasto centrale  sposta\nR G B A  canali,  C  RGB\n[ ] oppure - +  esposizione,  Backspace  reset\nTab  nascondi UI,  F11 / doppio clic  schermo intero\nCtrl+C  copia frame,  Ctrl+S  salva frame,  Ctrl+Shift+R  mostra in Esplora risorse\nCtrl+E  esporta filmato,  Ctrl+B  conversione batch\nAlt+Su / Alt+Giù  versione successiva / precedente\nW  modalità confronto,  X  scambia A/B\nN  controllo NaN,  E  falsi colori,  Z  zebra,  H  scope,  Ctrl+I  metadati") \
     X(AboutText,         "Fast image sequence player with OpenColorIO, ACES 1.3 and ACES 2.0 support.", \
                                                                   "Player veloce di sequenze di immagini con supporto OpenColorIO, ACES 1.3 e ACES 2.0.") \
     X(InOut,             "In/Out",                                "In/Out") \
@@ -394,7 +461,70 @@ enum class Lang { English = 0, Italian = 1 };
     X(DenoiseStrengthHint, "Mix with the original frame: below 100% some grain and fine detail come back.", "Miscela con il frame originale: sotto il 100% tornano un po' di grana e di dettaglio fine.") \
     X(ReplaceMotionAov, "Motion vector AOV sequence", "Sequenza AOV motion vector") \
     X(BatchDenoise,     "Denoise every sequence", "Ripulisci ogni sequenza") \
-    X(BatchDenoiseHint, "With the engine and guides of the Filters panel.", "Con motore e guide del pannello Filtri.")
+    X(BatchDenoiseHint, "With the engine and guides of the Filters panel.", "Con motore e guide del pannello Filtri.") \
+    X(Bloom,            "Layerbase Bloom&Glare", "Layerbase Bloom&Glare") \
+    X(BloomHint,        "Bloom and star glare from the bright parts of the image, in scene-linear light. While a slider moves the current frame updates at once (at reduced size); on release every frame is processed at full resolution, then plays from the cache. Exports include it. Ctrl+click a slider to type a value beyond its range.", "Bloom e glare a stella dalle parti luminose dell'immagine, in luce lineare di scena. Mentre muovi un cursore il frame corrente si aggiorna subito (a dimensione ridotta); al rilascio ogni frame viene elaborato a piena risoluzione e poi riprodotto dalla cache. Gli export lo includono. Ctrl+clic su un cursore per scrivere un valore oltre il suo intervallo.") \
+    X(BloomIntensityHint, "How much of the light above the threshold is spread back onto the image.", "Quanta della luce sopra la soglia viene diffusa di nuovo sull'immagine.") \
+    X(BloomSoftKneeHint, "Fades the threshold in: 0 = hard cut, 1 = a soft start as wide as the threshold.", "Ammorbidisce la soglia: 0 = taglio netto, 1 = ingresso graduale ampio quanto la soglia.") \
+    X(BloomSizeHint,    "Spread of glow and rays, relative to the long side of the image: the look does not change with the resolution.", "Estensione di alone e raggi, relativa al lato lungo dell'immagine: l'aspetto non cambia con la risoluzione.") \
+    X(BloomCoreHint,    "Tight glow right around the highlights.", "Alone stretto attorno alle alte luci.") \
+    X(BloomHaloHint,    "Wide, soft glow.", "Alone ampio e morbido.") \
+    X(BloomGlareHint,   "A star of diffraction rays, as from the aperture blades of a lens.", "Una stella di raggi di diffrazione, come quelli delle lamelle del diaframma di un obiettivo.") \
+    X(BloomGlareOwn,    "Own threshold", "Soglia propria") \
+    X(BloomGlareOwnHint, "Rays only from the strongest sources, while everything above the bloom threshold still glows: diffraction spikes show on very bright points. Costs a second convolution.", "Raggi solo dalle sorgenti più forti, mentre tutto ciò che supera la soglia del bloom continua ad avere l'alone: le stelle di diffrazione si vedono sui punti molto luminosi. Richiede una seconda convoluzione.") \
+    X(BloomSharpnessHint, "Higher values make thinner rays.", "Valori più alti rendono i raggi più sottili.") \
+    X(BloomTaperHint,   "Positive: the rays narrow outward. Negative: they widen.", "Positivo: i raggi si assottigliano verso l'esterno. Negativo: si allargano.") \
+    X(BloomShort,       "Bloom&Glare", "Bloom&Glare") \
+    X(BloomStackHint,   "In the stack each layer has its own Bloom&Glare switch, in the Layers panel; the settings here are shared. The live preview of the sliders works on a single sequence.", "Nello stack ogni layer ha il suo interruttore Bloom&Glare, nel pannello Layer; le impostazioni qui sono condivise. L'anteprima dal vivo dei cursori funziona su una sequenza singola.") \
+    X(BloomMask,        "Mask", "Maschera") \
+    X(BloomMaskHint,    "Limits where the light makes bloom and / or rays: white lets it through, black stops it. It scales the light before the threshold. A frame without its mask lets nothing through where the mask applies.", "Limita dove la luce produce bloom e / o raggi: il bianco la lascia passare, il nero la ferma. Scala la luce prima della soglia. Un frame senza la sua maschera non lascia passare nulla dove la maschera si applica.") \
+    X(BloomMaskSource,  "Source", "Sorgente") \
+    X(BloomMaskNone,    "None", "Nessuna") \
+    X(BloomMaskLayer,   "Layer", "Layer") \
+    X(BloomMaskSequence, "Sequence", "Sequenza") \
+    X(BloomMaskCrypto,  "Cryptomatte selection", "Selezione Cryptomatte") \
+    X(BloomMaskPickLayer, "Choose a layer", "Scegli un layer") \
+    X(BloomMaskLoad,    "Load mask sequence...", "Carica sequenza maschera...") \
+    X(BloomMaskLoaded,  "Mask sequence loaded", "Sequenza maschera caricata") \
+    X(BloomMaskRemove,  "Remove", "Rimuovi") \
+    X(BloomMaskMissing, "frames without a mask", "frame senza maschera") \
+    X(BloomMaskNoCrypto, "Select objects in the Cryptomatte panel: until then nothing passes.", "Seleziona gli oggetti nel pannello Cryptomatte: fino ad allora non passa nulla.") \
+    X(BloomMaskChannel, "Channel", "Canale") \
+    X(BloomChLuminance, "Luminance", "Luminanza") \
+    X(BloomChAlpha,     "Alpha", "Alfa") \
+    X(BloomChRed,       "Red", "Rosso") \
+    X(BloomChGreen,     "Green", "Verde") \
+    X(BloomChBlue,      "Blue", "Blu") \
+    X(BloomMaskInvert,  "Invert", "Inverti") \
+    X(BloomMaskTarget,  "Limits", "Limita") \
+    X(BloomTargetBoth,  "Bloom and glare", "Bloom e glare") \
+    X(BloomTargetBloom, "Bloom only", "Solo bloom") \
+    X(BloomTargetGlare, "Glare only", "Solo glare") \
+    X(BloomMaskTargetHint, "Limiting only one of the two costs a second convolution.", "Limitarne solo uno dei due richiede una seconda convoluzione.") \
+    X(ReplaceBloomMask, "Bloom mask sequence", "Sequenza maschera del bloom") \
+    X(BloomNotInstalled, "The Layerbase Bloom&Glare plugin is not installed.", "Il plugin Layerbase Bloom&Glare non è installato.") \
+    X(BloomGet,         "Get Layerbase Bloom&Glare...", "Ottieni Layerbase Bloom&Glare...") \
+    X(BloomIntensity,   "Intensity", "Intensità") \
+    X(BloomThreshold,   "Threshold", "Soglia") \
+    X(BloomThresholdHint, "Brightness (scene-linear) where the bloom starts. Values above 1 are the highlights of an HDR render.", "Luminosità (lineare di scena) da cui parte il bloom. I valori sopra 1 sono le alte luci di un render HDR.") \
+    X(BloomSoftKnee,    "Soft knee", "Morbidezza") \
+    X(BloomSize,        "Size", "Dimensione") \
+    X(BloomCore,        "Core", "Nucleo") \
+    X(BloomHalo,        "Halo", "Alone") \
+    X(BloomGlare,       "Glare (star)", "Glare (stella)") \
+    X(BloomRays,        "Rays", "Raggi") \
+    X(BloomGlareStrength, "Strength", "Forza") \
+    X(BloomSharpness,   "Sharpness", "Nitidezza") \
+    X(BloomTaper,       "Taper", "Rastremazione") \
+    X(BloomRotation,    "Rotation", "Rotazione") \
+    X(BloomGrid,        "Grid", "Griglia") \
+    X(BloomGridHint,    "Resolution of the convolution: 2048 keeps the rays sharp on 4K frames; 4096 needs much more GPU memory.", "Risoluzione della convoluzione: 2048 mantiene netti i raggi sui frame 4K; 4096 richiede molta più memoria GPU.") \
+    X(BloomPadding,     "Edge margin", "Margine bordi") \
+    X(BloomPaddingHint, "Room around the image for the light: without it, light leaving one edge comes back on the opposite one.", "Spazio intorno all'immagine per la luce: senza, la luce che esce da un bordo rientra da quello opposto.") \
+    X(BloomOutput,      "Output", "Uscita") \
+    X(BloomOutputImage, "Image + bloom", "Immagine + bloom") \
+    X(BloomOutputOnly,  "Bloom only", "Solo bloom") \
+    X(BloomReset,       "Reset", "Ripristina")
 
 enum class S {
 #define X(id, en, it) id,

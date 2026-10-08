@@ -1,4 +1,5 @@
 #pragma once
+#include "Bloom.h"
 #include "Denoise.h"
 #include "ExrLayers.h"
 #include "Image.h"
@@ -20,6 +21,7 @@ struct LayerLoad {
     std::shared_ptr<const std::vector<std::wstring>> files;
     LoadOptionsPtr opts;
     DenoiseSpecPtr denoise;   // filter applied after decoding (its guides come from the same file); in `key`
+    BloomSpecPtr bloom;       // Layerbase Bloom&Glare, applied after the denoise; in `key`
 };
 struct LoadPlan {
     std::vector<LayerLoad> layers;
@@ -40,6 +42,12 @@ using FrameSetPtr = std::shared_ptr<const FrameSet>;
 
 // Decodes the layers of frame `index` that are still null (on the calling thread).
 void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vector<ImagePtr>& images);
+
+// The mask image of a bloom on `layer` for frame `index` (null = none for this frame): the alpha
+// of `own` (the Cryptomatte coverage), an EXR layer of `path`, another layer of `plan` as in
+// `decoded`, or the file of a mask sequence.
+ImagePtr LoadBloomMask(const BloomMask& m, int index, const std::wstring& path, const LayerLoad& layer, const ImagePtr& own,
+                       const LoadPlan& plan, const std::vector<ImagePtr>& decoded);
 
 // Background multi-threaded frame decoder with a memory-bounded cache.
 // Frames are decoded in "look-ahead order" starting at the playhead in the

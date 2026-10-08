@@ -4,6 +4,7 @@
 #include "I18n.h"
 #include "ImageIO.h"
 #include "Platform.h"
+#include "FilterWidgets.h"
 
 #include <imgui.h>
 
@@ -75,19 +76,45 @@ void App::applyLoadPlan()
             view.key += "|" + d->key;
             view.denoise = std::move(d);
         }
+        if (BloomSpecPtr b = bloomSpec()) {
+            view.key += "|" + b->key;
+            view.bloom = std::move(b);
+        }
         plan->layers.push_back(std::move(view));
         if (compareActive()) plan->layers.push_back({ m_cmpKey, m_cmpFiles, m_cmpOpts });   // B, decoded with A
     } else {
         static const std::vector<ExrLayer> kNoLayers;
+        std::vector<LayerLoad> loads;
         for (StackLayer& s : m_stack) {
             LayerLoad load{ s.key, s.files, LayerOptions(SelectedExrLayer(s)) };
             if (s.denoise) {   // guides come from the layer's own file
                 load.denoise = makeDenoiseSpec(s.exrLayers ? *s.exrLayers : kNoLayers);
                 load.key += "|" + load.denoise->key;
             }
-            s.loadKey = load.key;
-            if (std::none_of(plan->layers.begin(), plan->layers.end(), [&](const LayerLoad& l) { return l.key == load.key; }))
-                plan->layers.push_back(std::move(load));
+            loads.push_back(std::move(load));
+        }
+        // Bloom: a layer may use another one as its mask, by that layer's final key. The mask
+        // layer's own bloom (if any) has no mask, so the keys do not depend on each other.
+        auto addBloom = [&](size_t i, const std::string& maskKey, bool maskAllowed) {
+            if (!m_stack[i].bloom) return;
+            const StackLayer& s = m_stack[i];
+            if (BloomSpecPtr b = makeBloomSpec(s.exrLayers ? *s.exrLayers : kNoLayers, maskKey, maskAllowed)) {
+                loads[i].key += "|" + b->key;
+                loads[i].bloom = std::move(b);
+            }
+        };
+        int maskIndex = -1;
+        if (m_bloomMaskSource == BloomMaskSource::Layer)
+            for (size_t i = 0; i < m_stack.size(); ++i)
+                if (m_stack[i].id == m_bloomMaskStackId) maskIndex = (int)i;
+        if (maskIndex >= 0) addBloom(maskIndex, std::string(), false);
+        const std::string maskKey = maskIndex >= 0 ? loads[maskIndex].key : std::string();
+        for (size_t i = 0; i < m_stack.size(); ++i)
+            if ((int)i != maskIndex) addBloom(i, maskKey, true);
+        for (size_t i = 0; i < m_stack.size(); ++i) {
+            m_stack[i].loadKey = loads[i].key;
+            if (std::none_of(plan->layers.begin(), plan->layers.end(), [&](const LayerLoad& l) { return l.key == loads[i].key; }))
+                plan->layers.push_back(std::move(loads[i]));
         }
     }
     m_cache.setPlan(plan);
@@ -96,6 +123,7 @@ void App::applyLoadPlan()
 void App::showFrame(const FrameSetPtr& set)
 {
     m_shownSet = set;
+    if (m_seq && m_index >= 0 && m_index < frameCount()) m_shownFrameNumber = m_seq->frames[m_index].number;
     m_shown = baseImage(set);
     m_viewer.setMatteMode(stackActive() ? MatteMode::Off : m_matte);
     m_viewer.setAlphaMode(alphaModeFor(m_shown));
@@ -152,6 +180,7 @@ void App::stackBegin()
     }
     base.isFloat = IsFloatFormat(m_seqExt);
     base.denoise = m_denoise;   // the view's denoise carries over to its layer
+    base.bloom = m_bloom;       // and so does its bloom
     base.input = m_color.input;
     base.inputAuto = !m_inputUserChosen;
     base.blend = BlendMode::Normal;
@@ -453,7 +482,7 @@ void App::drawStackPanel(float x, float y, float w, float h)
             ImGui::EndDragDropTarget();
         }
 
-        const std::string blendText = l.denoise ? std::string("DN \xC2\xB7 ") + BlendName(l.blend) : std::string(BlendName(l.blend));
+        const std::string blendText = std::string(l.denoise ? "DN \xC2\xB7 " : "") + (l.bloom ? "BL \xC2\xB7 " : "") + BlendName(l.blend);
         const char* blend = blendText.c_str();
         const ImVec2 bs = ImGui::CalcTextSize(blend);
         const float textY = (r0.y + r1.y - bs.y) * 0.5f;
@@ -533,13 +562,24 @@ void App::drawStackPanel(float x, float y, float w, float h)
 
     row(tr(S::Denoise));
     bool dn = l.denoise;
-    if (ImGui::Checkbox("##layerdenoise", &dn)) stackSetDenoise(sel, dn);
+    if (FilterCheckbox("##layerdenoise", &dn)) stackSetDenoise(sel, dn);
     ImGui::SameLine();
     if (ImGui::SmallButton(tr(S::Filters))) {   // engine and guides
         m_filterPanel = true;
         m_stackPanel = false;
     }
     ImGui::SetItemTooltip("%s", tr(S::DenoiseLayerHint));
+
+    row(tr(S::BloomShort));
+    bool bl = l.bloom;
+    ImGui::BeginDisabled(!BloomPluginPresent() && !bl);
+    if (FilterCheckbox("##layerbloom", &bl)) stackSetBloom(sel, bl);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::SmallButton((std::string(tr(S::Filters)) + "##bloomfilters").c_str())) {   // its settings and mask
+        m_filterPanel = true;
+        m_stackPanel = false;
+    }
 
     ImGui::Spacing();
     const float bw = (ImGui::GetContentRegionAvail().x - st.ItemSpacing.x * 2) / 3.0f;

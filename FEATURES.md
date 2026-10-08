@@ -47,6 +47,8 @@ PNG (8/16-bit), JPEG, TGA, BMP, HDR, PSD.
 
 ## 3. Professional color management (OpenColorIO 2.5 on the GPU)
 
+- **Finishing:** sharpen with threshold and halo protection, edge-aware debanding, adjustable vignette, and fixed or animated grain. Controls, reset, bypass and detail/difference previews are in **Filters → Finishing**. GPU float processing follows OCIO/LUT and applies to the image or final AOV composite, including captures and movie/batch export; alpha is preserved and grain is reproducible per source frame. Parameters are remembered, effects start disabled. Per-filter masks and project saving are separate roadmap work.
+- **Alpha verification backgrounds:** black, white, custom color, adjustable checkerboard or a display-ready reference image, from the main menu. These backgrounds stay out of exports and captures; straight and premultiplied edges are composited after color management.
 - **ACES 2.0** (default) and **ACES 1.3** built in, plus every config shipped with OpenColorIO.
 - **Custom config.ocio files**: load your studio or project config and use its color spaces, displays, views,
   looks and file rules. Recent configs stay in the menu.
@@ -67,6 +69,7 @@ and without color mistakes in your previews.
 
 ## 4. Playback and review
 
+- **Command palette (Ctrl+P)**: find an action, EXR layer or recent sequence by typing its name. Italian and English keywords work in either interface language, including abbreviations and text without accents. Use Up/Down and Enter to run the result, or Esc to close. A new welcome screen gives direct access to opening files, folders and your latest sequences.
 - Default frame rate **30 fps**, presets from 12 to 120 fps or a custom value; actual fps shown during playback.
 - Loop, play once, ping-pong, reverse playback, frame-by-frame stepping.
 - **In/Out points** with the buttons next to the playback controls (or I / O). Clear them by clicking the In/Out label or pressing U.
@@ -213,6 +216,7 @@ without going through compositing.
 
 | Key | Action |
 |---|---|
+| Ctrl+P | search actions, EXR layers and recent sequences |
 | Space | play / pause |
 | J / K / L | reverse / stop / forward |
 | ← / → | previous / next frame |

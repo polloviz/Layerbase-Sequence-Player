@@ -1,4 +1,5 @@
 #pragma once
+#include "BloomPreview.h"
 #include "BurnIn.h"
 #include "ColorManager.h"
 #include "DirWatcher.h"
@@ -61,6 +62,7 @@ struct StackLayer {
     float exposure = 0.0f;                                   // stops
     bool visible = true;
     bool denoise = false;                                    // with the engine set in the Filters panel
+    bool bloom = false;                                      // Layerbase Bloom&Glare, settings of the Filters panel
     std::string loadKey;                                     // key of the decoded (filtered) pixels; "" = key
 };
 
@@ -218,6 +220,29 @@ private:
     void drawFilterPanel(float x, float y, float w, float h);
     void drawGuideCombo(const char* id, GuideKind kind, float width);
     void drawDenoiseDownload();                    // modal: what is downloaded, where, progress
+    // Layerbase Bloom&Glare plugin (FilterUI.cpp): on the viewed sequence or on single stack
+    // layers, after the denoise.
+    bool bloomActive() const { return m_bloom && !stackActive(); }
+    bool bloomInUse() const;                       // the view or a stack layer
+    BloomSpecPtr bloomSpec() const;                // the view's bloom for the decode plan; null = off
+    // The settings of the panel for a layer: `layers` are the EXR layers of its file (an EXR mask
+    // layer is picked among them), `stackMaskKey` the plan key of the stack layer used as a mask.
+    BloomSpecPtr makeBloomSpec(const std::vector<ExrLayer>& layers, const std::string& stackMaskKey, bool maskAllowed) const;
+    bool requireBloomPlugin();                     // loads it; false (and the reason shown) when it cannot
+    void setBloom(bool on);                        // loads the plugin on first use
+    void stackSetBloom(int index, bool on);
+    void loadBloomMaskDialog();
+    bool loadBloomMaskSequence(const std::wstring& path);
+    void clearBloomMaskSequence();
+    void drawBloomMask(float fieldX);
+    void bloomSettingsChanged();
+    void bloomPreview();                           // while a slider moves: this frame, right away
+    void applyBloomPreview();                      // shows the preview until the decoded frame is current
+    void drawBloomSection();
+    void drawDenoiseSection();
+    void drawFinishingSection();
+    void drawBackgroundMenu();
+    void loadBackground(const std::wstring& path);
     ImagePtr stackImage(const FrameSetPtr& set, const StackLayer& s) const;   // filtered, else as decoded
 
     // Where the image is on screen (screen pixels, y down), as GLViewer::draw places it.
@@ -246,6 +271,8 @@ private:
     void drawEmptyState(float vx, float vy, float vw, float vh);
     void drawOverlays(float vx, float vy, float vw, float vh);
     void drawMainMenu();
+    void openCommandPalette();
+    void drawCommandPalette();
     void drawSettings();
     void drawAbout();
     void drawConfigCombo(float width);
@@ -321,6 +348,9 @@ private:
     double m_actualFps = 0.0;
     ImagePtr m_shown;                 // the image, or the canvas-setting layer of the stack
     FrameSetPtr m_shownSet;
+    int m_shownFrameNumber = 0;
+    ImagePtr m_backgroundReference;
+    FinishingSettings m_exportFinishSettings; // immutable for the active export
     std::vector<uint8_t> m_cacheMask;
     double m_lastMaskUpdate = 0.0;
     double m_viewerMsMax = 0.0;       // slowest viewer update + draw since the last playback log
@@ -421,6 +451,19 @@ private:
     std::function<void()> m_afterOidnInstall;   // what asked for the download (filter on, batch start)
     bool m_batchDenoiseSaved = false;           // the view's denoise state while a batch overrides it
     std::string m_oidnRemoveError;
+    bool m_bloom = false;                       // not saved, like the denoise
+    std::string m_bloomLoadError;
+    std::unique_ptr<BloomPreview> m_bloomPreview;   // created on the first slider drag
+    // Bloom mask. Not saved: it belongs to the opened shot.
+    BloomMaskSource m_bloomMaskSource = BloomMaskSource::None;
+    std::string m_bloomMaskLayer;                   // Layer, single view: EXR layer label
+    int m_bloomMaskStackId = -1;                    // Layer, stack: StackLayer::id
+    std::shared_ptr<const Sequence> m_bloomMaskSeq; // Sequence
+    std::shared_ptr<const std::vector<std::wstring>> m_bloomMaskFiles;   // its file per frame of the opened one
+    int m_bloomMaskMissing = 0;
+    int m_bloomMaskChannel = 0;                     // BloomMaskChannel
+    bool m_bloomMaskInvert = false;
+    int m_bloomMaskTarget = LBG_MASK_BOTH;
 
     // Metadata panel
     bool m_infoPanel = false;
@@ -488,6 +531,9 @@ private:
     bool m_openReplace = false, m_replaceDontAsk = false;
     bool m_openSettings = false;
     bool m_openAbout = false;
+    bool m_openPalette = false, m_paletteVisible = false;
+    char m_paletteQuery[128] = {};
+    int m_paletteSelection = 0;
     int m_aboutPage = 0;              // 0 info, 1 license, 2 third-party
     unsigned m_logoTex = 0;
     std::string m_licenseText, m_noticesText;

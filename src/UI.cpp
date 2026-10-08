@@ -163,6 +163,7 @@ void App::drawUI()
     drawOverlays(vx, vy, vw, vh);
     pollUpdateCheck();
     drawUpdateBanner();
+    drawCommandPalette();
 }
 
 void App::drawTopBar()
@@ -400,6 +401,8 @@ void App::drawDisplayViewCombos(float wDisplay, float wView, float wLook)
 void App::drawMainMenu()
 {
     if (!ImGui::BeginPopup("MainMenu")) return;
+    if (ImGui::MenuItem(tr(S::CommandPalette), "Ctrl+P")) openCommandPalette();
+    ImGui::Separator();
     if (ImGui::MenuItem(tr(S::Open), "Ctrl+O")) defer([this] { openDialog(false); });
     if (ImGui::MenuItem(tr(S::OpenFolder), "Ctrl+Shift+O")) defer([this] { openDialog(true); });
     if (ImGui::BeginMenu(tr(S::Recent))) {
@@ -434,6 +437,7 @@ void App::drawMainMenu()
         if (m_infoPanel) m_cryptoPanel = m_stackPanel = false;
     }
     if (ImGui::MenuItem(tr(S::Scopes), "H", m_scopesOpen, m_seq != nullptr)) m_scopesOpen = !m_scopesOpen;
+    drawBackgroundMenu();
     if (ImGui::MenuItem(tr(S::FrameReport), nullptr, false, m_seq != nullptr)) m_reportOpen = true;
     ImGui::Separator();
     if (ImGui::MenuItem(tr(S::LoadCustomConfig))) defer([this] { loadCustomConfigDialog(); });
@@ -682,7 +686,7 @@ void App::drawTransport()
         ImGui::SetItemTooltip("%s  (Ctrl+I)", tr(S::Metadata));
         ImGui::SameLine();
 
-        const bool filtersOn = m_filterPanel || denoiseInUse();
+        const bool filtersOn = m_filterPanel || denoiseInUse() || bloomInUse();
         if (filtersOn) ImGui::PushStyleColor(ImGuiCol_Button, onColor);
         if (ImGui::Button(tr(S::Filters))) {
             m_filterPanel = !m_filterPanel;
@@ -788,31 +792,86 @@ void App::drawEmptyState(float vx, float vy, float vw, float vh)
 {
     const float s = m_dpiScale;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    const ImVec2 c(vx + vw * 0.5f, vy + vh * 0.5f - 20 * s);
+    const ImVec2 c(vx + vw * .5f, vy + vh * .5f);
+    dl->PushClipRect(ImVec2(vx, vy), ImVec2(vx + vw, vy + vh), true);
+    // A quiet blue horizon, drawn only while no sequence is open.
+    dl->AddRectFilledMultiColor(ImVec2(vx, vy), ImVec2(vx + vw, vy + vh),
+        IM_COL32(22, 27, 39, 255), IM_COL32(24, 28, 40, 255),
+        IM_COL32(25, 25, 29, 255), IM_COL32(25, 25, 29, 255));
+    for (int i = 0; i < 3; ++i)
+        dl->AddCircle(ImVec2(c.x, c.y - 70 * s), (190 + 85 * i) * s, IM_COL32(85, 130, 195, 9), 96, s);
+    dl->PopClipRect();
 
-    // Film frame glyph
-    const float w = 84 * s, h = 60 * s, r = 8 * s;
-    const ImU32 col = IM_COL32(255, 255, 255, 40);
-    dl->AddRect(ImVec2(c.x - w / 2, c.y - h / 2 - 30 * s), ImVec2(c.x + w / 2, c.y + h / 2 - 30 * s), col, r, 0, 2 * s);
-    for (int i = 0; i < 5; ++i) {
-        const float x = c.x - w / 2 + 12 * s + i * (w - 24 * s) / 4;
-        dl->AddRectFilled(ImVec2(x - 3 * s, c.y - h / 2 - 30 * s + 7 * s), ImVec2(x + 3 * s, c.y - h / 2 - 30 * s + 13 * s), col, 1.5f * s);
-        dl->AddRectFilled(ImVec2(x - 3 * s, c.y + h / 2 - 30 * s - 13 * s), ImVec2(x + 3 * s, c.y + h / 2 - 30 * s - 7 * s), col, 1.5f * s);
+    const float width = std::min(640 * s, vw - 40 * s);
+    const bool recents = !m_settings.recentFiles.empty();
+    const float height = std::min((recents ? 500 : 350) * s, vh - 48 * s);
+    ImGui::SetNextWindowPos(ImVec2(c.x - width * .5f, c.y - height * .5f - 8 * s));
+    ImGui::SetNextWindowSize(ImVec2(width, height));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20 * s, 12 * s));
+    ImGui::Begin("##welcome", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PopStyleVar();
+    auto centered = [](const char* text, const ImVec4& color) {
+        ImGui::SetCursorPosX(std::max(ImGui::GetStyle().WindowPadding.x,
+                                    (ImGui::GetWindowWidth() - ImGui::CalcTextSize(text).x) * .5f));
+        ImGui::TextColored(color, "%s", text);
+    };
+    const ImVec4 dim(.50f, .56f, .66f, 1), text(.92f, .94f, .98f, 1), blue(.40f, .65f, 1, 1);
+    ImDrawList* card = ImGui::GetWindowDrawList();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float cx = c.x, cy = p.y + 42 * s;
+    card->AddRect(ImVec2(cx - 29 * s, cy - 36 * s), ImVec2(cx + 43 * s, cy + 21 * s), IM_COL32(74, 143, 255, 45), 10 * s, 0, s);
+    card->AddRectFilled(ImVec2(cx - 36 * s, cy - 29 * s), ImVec2(cx + 36 * s, cy + 29 * s), IM_COL32(33, 52, 82, 255), 10 * s);
+    card->AddRect(ImVec2(cx - 36 * s, cy - 29 * s), ImVec2(cx + 36 * s, cy + 29 * s), IM_COL32(91, 156, 255, 145), 10 * s, 0, s);
+    card->AddTriangleFilled(ImVec2(cx - 7 * s, cy - 10 * s), ImVec2(cx - 7 * s, cy + 10 * s),
+                            ImVec2(cx + 12 * s, cy), IM_COL32(120, 182, 255, 255));
+    ImGui::Dummy(ImVec2(0, 94 * s));
+    centered("LAYERBASE  SEQUENCE PLAYER", blue);
+    ImGui::Dummy(ImVec2(0, 8 * s));
+    ImGui::PushFont(m_fontUI, (vw < 620 * s ? 23 : 30) * s);
+    centered(tr(S::WelcomeTitle), text);
+    ImGui::PopFont();
+    ImGui::Dummy(ImVec2(0, 2 * s));
+    centered(m_opening ? tr(S::Opening) : tr(S::WelcomeSubtitle), dim);
+    ImGui::Dummy(ImVec2(0, 18 * s));
+    ImGui::BeginDisabled(m_opening != nullptr);
+    const float buttonW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2) / 3;
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(.22f, .43f, .76f, 1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(.28f, .52f, .89f, 1));
+    if (ImGui::Button(tr(S::Open), ImVec2(buttonW, 42 * s))) defer([this] { openDialog(false); });
+    ImGui::SetItemTooltip("Ctrl+O");
+    ImGui::PopStyleColor(2);
+    ImGui::SameLine();
+    if (ImGui::Button(tr(S::OpenFolder), ImVec2(buttonW, 42 * s))) defer([this] { openDialog(true); });
+    ImGui::SetItemTooltip("Ctrl+Shift+O");
+    ImGui::SameLine();
+    if (ImGui::Button(tr(S::CommandPalette), ImVec2(buttonW, 42 * s))) openCommandPalette();
+    ImGui::SetItemTooltip("Ctrl+P");
+    ImGui::Dummy(ImVec2(0, 7 * s));
+    centered(tr(S::WelcomeTools), dim);
+
+    if (recents) {
+        ImGui::Dummy(ImVec2(0, 20 * s));
+        ImGui::TextDisabled("%s", tr(S::WelcomeRecent));
+        ImGui::Separator();
+        for (int i = 0; i < std::min(3, (int)m_settings.recentFiles.size()); ++i) {
+            const auto& path = m_settings.recentFiles[i];
+            const std::string name = ToUtf8(GetFileName(FromUtf8(path)));
+            ImGui::PushID(i);
+            const ImVec2 row = ImGui::GetCursorScreenPos();
+            const float rowW = ImGui::GetContentRegionAvail().x;
+            if (ImGui::Selectable("##recent", false, 0, ImVec2(rowW, 32 * s)))
+                defer([this, path] { requestOpen(FromUtf8(path)); });
+            ImGui::SetItemTooltip("%s", path.c_str());
+            card->PushClipRect(row, ImVec2(row.x + rowW - 24 * s, row.y + 32 * s), true);
+            card->AddText(ImVec2(row.x + 8 * s, row.y + 7 * s), kText, name.c_str());
+            card->PopClipRect();
+            card->AddText(ImVec2(row.x + rowW - 16 * s, row.y + 7 * s), kAccent, ">");
+            ImGui::PopID();
+        }
     }
-    dl->AddTriangleFilled(ImVec2(c.x - 8 * s, c.y - 30 * s - 10 * s), ImVec2(c.x - 8 * s, c.y - 30 * s + 10 * s),
-                          ImVec2(c.x + 11 * s, c.y - 30 * s), IM_COL32(74, 143, 255, 160));
-
-    // An open still running (a cloud file downloading): the toast says what is going on.
-    const char* l1 = m_opening ? "" : tr(S::DropHint);
-    const char* l2 = m_opening ? "" : tr(S::DropHint2);
-    const float fs = ImGui::GetFontSize();
-    ImVec2 t1 = ImGui::CalcTextSize(l1);
-    dl->AddText(nullptr, fs * 1.25f, ImVec2(c.x - t1.x * 1.25f * 0.5f, c.y + 18 * s), kText, l1);
-    ImVec2 t2 = ImGui::CalcTextSize(l2);
-    dl->AddText(ImVec2(c.x - t2.x * 0.5f, c.y + 18 * s + fs * 1.25f + 8 * s), kTextDim, l2);
-    char formats[256] = "EXR  DPX  TIFF  PNG  JPEG  TGA  BMP  HDR  PSD";
-    ImVec2 t3 = ImGui::CalcTextSize(formats);
-    dl->AddText(ImVec2(c.x - t3.x * 0.5f, c.y + 18 * s + fs * 2.25f + 22 * s), IM_COL32(255, 255, 255, 50), formats);
+    ImGui::EndDisabled();
+    ImGui::End();
     const std::string by = std::string(tr(S::CreatedBy)) + " " + APP_PUBLISHER;
     const ImVec2 t4 = ImGui::CalcTextSize(by.c_str());
     dl->AddText(ImVec2(c.x - t4.x * 0.5f, vy + vh - t4.y - 16 * s), IM_COL32(255, 255, 255, 60), by.c_str());
@@ -858,6 +917,14 @@ void App::drawOverlays(float vx, float vy, float vw, float vh)
         x += badge(ImVec2(x, y), buf, kText) + 6 * s;
     }
     if (!m_colorManaged) x += badge(ImVec2(x, y), "OCIO OFF", IM_COL32(255, 180, 90, 255)) + 6 * s;
+    if (m_seq && m_settings.finishing.active()) {
+        const auto& f = m_settings.finishing;
+        const char* status = f.preview == 1 && f.sharpen ? tr(S::FinishDetail) :
+                             f.preview == 2 && f.deband ? tr(S::FinishDifference) : tr(S::FinishActive);
+        x += badge(ImVec2(x, y), status, kAccent) + 6 * s;
+    }
+    if (!m_viewer.finishingError().empty())
+        x += badge(ImVec2(x, y), tr(S::FinishError), kError) + 6 * s;
     if (m_seq && m_planProxy > 1) x += badge(ImVec2(x, y), m_planProxy == 2 ? "PROXY 1:2" : "PROXY 1:4", kText) + 6 * s;
     if (m_seq && denoiseInUse()) {
         // Until its denoised version is ready the previous image stays up: "..." says so.
@@ -868,6 +935,12 @@ void App::drawOverlays(float vx, float vy, float vw, float vh)
                          : m_settings.optixTemporal ? "DENOISE OPTIX TEMPORAL" : "DENOISE OPTIX";
         if (!shownDenoised) text += " \xE2\x80\xA6";
         x += badge(ImVec2(x, y), text.c_str(), shownDenoised ? kAccent : kTextDim) + 6 * s;
+    }
+    if (m_seq && bloomInUse()) {
+        const bool shownBloom = m_shownSet && m_shownSet->plan && m_shownSet == m_cache.get(m_index) &&
+                                std::any_of(m_shownSet->plan->layers.begin(), m_shownSet->plan->layers.end(),
+                                            [](const LayerLoad& l) { return l.bloom != nullptr; });
+        x += badge(ImVec2(x, y), shownBloom ? "BLOOM&GLARE" : "BLOOM&GLARE \xE2\x80\xA6", shownBloom ? kAccent : kTextDim) + 6 * s;
     }
     if (m_seq && m_check == CheckMode::FalseColor) x += badge(ImVec2(x, y), "FALSE COLOR", kText) + 6 * s;
     if (m_seq && m_check == CheckMode::Zebra) x += badge(ImVec2(x, y), "ZEBRA", kText) + 6 * s;

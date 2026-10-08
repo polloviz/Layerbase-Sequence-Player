@@ -1,0 +1,213 @@
+﻿// Real OpenGL tests: no mocked shader math. Runs in a hidden Win32 window.
+#include <GL/glew.h>
+#include <windows.h>
+#include <Imath/half.h>
+#include "GLViewer.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <chrono>
+#include <stdexcept>
+#include <vector>
+
+void Log(const char*, ...) {} // TextureUploader diagnostic sink for this standalone test.
+static int checks = 0;
+static void require(bool ok, const char* msg) {
+    if (!ok) throw std::runtime_error(msg);
+    ++checks;
+}
+static ImagePtr makeImage(const std::function<void(int, int, float*)>& pixel, int w = 64, int h = 64) {
+    auto im = std::make_shared<Image>();
+    im->width = w; im->height = h; im->type = PixelType::F16; im->hasAlpha = true;
+    im->data.resize(size_t(w) * h * 8);
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        float c[4]; pixel(x, y, c);
+        for (int k = 0; k < 4; ++k) {
+            const uint16_t b = Imath::half(c[k]).bits();
+            std::memcpy(im->data.data() + ((size_t(y)*w+x)*4+k)*2, &b, 2);
+        }
+    }
+    return im;
+}
+static ImagePtr solid(float r, float g, float b, float a = 1) {
+    return makeImage([=](int, int, float* c) { c[0]=r; c[1]=g; c[2]=b; c[3]=a; });
+}
+static float value(const std::vector<uint8_t>& px, int x, int y, int channel = 0, int w = 64) {
+    uint16_t v; std::memcpy(&v, px.data() + ((size_t(y)*w+x)*4+channel)*2, 2); return v/65535.f;
+}
+static bool closeEnough(float a, float b, float e = 0.002f) { return std::abs(a-b) <= e; }
+
+int main(int argc, char**) {
+    const HINSTANCE inst = GetModuleHandleW(nullptr);
+    WNDCLASSW wc{}; wc.style=CS_OWNDC; wc.lpfnWndProc=DefWindowProcW; wc.hInstance=inst; wc.lpszClassName=L"SPFinishingTests";
+    RegisterClassW(&wc);
+    HWND win=CreateWindowW(wc.lpszClassName,L"",WS_POPUP,0,0,64,64,nullptr,nullptr,inst,nullptr);
+    HDC dc=GetDC(win);
+    PIXELFORMATDESCRIPTOR pfd{}; pfd.nSize=sizeof(pfd); pfd.nVersion=1;
+    pfd.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER; pfd.iPixelType=PFD_TYPE_RGBA; pfd.cColorBits=32;
+    SetPixelFormat(dc,ChoosePixelFormat(dc,&pfd),&pfd);
+    HGLRC rc=wglCreateContext(dc); wglMakeCurrent(dc,rc); glewInit();
+    while(glGetError()!=GL_NO_ERROR) {}
+    GLViewer viewer;
+    int code=0;
+    try {
+        std::string err; require(viewer.init(err,dc,rc),err.c_str());
+        std::printf("GPU: %s\n",glGetString(GL_RENDERER));
+        FinishingSettings f;
+        auto render = [&](ImagePtr image, int frame = 1001, AlphaMode alpha = AlphaMode::Straight, ChannelMode channel = ChannelMode::RGB) {
+            viewer.setFinishing(f,frame); viewer.setAlphaMode(alpha);
+            std::vector<uint8_t> pixels;
+            require(viewer.renderToMemory(image,channel,true,true,pixels),viewer.finishingError().c_str());
+            require(glGetError()==GL_NO_ERROR,"OpenGL error after render");
+            return pixels;
+        };
+        auto gray=solid(0.5f,0.5f,0.5f,0.5f);
+        const auto base=render(gray);
+        f.sharpen=f.deband=f.vignette=f.grain=true;
+        f.sharpenAmount=f.debandAmount=f.vignetteAmount=f.grainAmount=0;
+        require(render(gray)==base,"zero amount must be an exact bypass");
+        f=FinishingSettings{}; f.sharpen=f.deband=true;
+        require(render(gray)==base,"spatial filters must preserve a flat field");
+        f.grain=true; f.grainAmount=0.15f;
+        const auto grain=render(gray,1001);
+        require(grain!=base,"grain must affect RGB");
+        require(render(gray,1002)!=grain,"animated grain must vary with source frame");
+        require(render(gray,1001)==grain,"random seeks must reproduce the same grain");
+        require(closeEnough(value(grain,12,20,3),0.5f),"grain must preserve alpha");
+        require(value(grain,12,20,0)==value(grain,12,20,1),"monochrome grain must be achromatic");
+        f.grainAnimated=false;
+        require(render(gray,1001)==render(gray,9999),"fixed grain must ignore frame number");
+        const auto fixed=render(gray); f.grainSeed=712;
+        require(render(gray)!=fixed,"grain seed must affect the result");
+        f.grainChroma=1; const auto chroma=render(gray);
+        require(value(chroma,12,20,0)!=value(chroma,12,20,1),"color grain must vary per component");
+        f.bypass=true; require(render(gray)==base,"bypass must restore exact input");
+        f=FinishingSettings{}; f.vignette=true; f.vignetteAmount=-2;
+        f.vignetteRadius=0.4f; f.vignetteSoftness=0.8f;
+        f.vignetteRoundness=0;
+        const auto rectangle=render(gray);
+        require(closeEnough(value(rectangle,55,55),value(rectangle,55,32)),"zero roundness must have straight rectangular contours");
+        f.vignetteRoundness=0.5f; const auto rounded=render(gray);
+        f.vignetteRoundness=1; const auto ellipse=render(gray);
+        require(value(rectangle,55,55)>value(rounded,55,55) && value(rounded,55,55)>value(ellipse,55,55),"roundness must progressively round the corners, including square images");
+        require(closeEnough(value(rectangle,55,32),value(ellipse,55,32)),"roundness must preserve the radius on the horizontal axis");
+        for (const auto dimensions : {std::pair<int,int>{128,64}, {64,128}}) {
+            auto nonSquare=makeImage([](int,int,float* c){ c[0]=c[1]=c[2]=0.5f; c[3]=0.5f; },dimensions.first,dimensions.second);
+            f.vignetteRoundness=0; const auto rectWide=render(nonSquare);
+            f.vignetteRoundness=1; const auto ellipseWide=render(nonSquare);
+            const int x=dimensions.first*7/8, y=dimensions.second*7/8;
+            require(value(rectWide,x,y,0,dimensions.first)>value(ellipseWide,x,y,0,dimensions.first),"roundness must affect landscape and portrait images");
+            require(closeEnough(value(ellipseWide,x,y,3,dimensions.first),0.5f),"vignette shape must preserve alpha");
+        }
+        f.vignetteRadius=0.65f; f.vignetteSoftness=0.5f;
+        auto vignette=render(gray);
+        require(closeEnough(value(vignette,32,32),0.5f),"vignette must preserve center");
+        require(value(vignette,0,0)<0.2f,"vignette must darken corners");
+        f.vignetteX=f.vignetteY=0;
+        require(closeEnough(value(render(gray),0,0),0.5f),"vignette center must be movable");
+        f.vignetteX=f.vignetteY=0.5f;
+        auto hdr=render(solid(4,2,1));
+        require(closeEnough(value(hdr,0,0),1) && closeEnough(value(hdr,0,0,1),0.5f),"HDR must remain float before finishing");
+        f=FinishingSettings{}; f.grain=true; f.vignette=true;
+        auto straight=render(solid(0.6f,0.4f,0.2f,0.5f));
+        auto premult=render(solid(0.3f,0.2f,0.1f,0.5f),1001,AlphaMode::Premultiplied);
+        require(straight==premult,"straight and premultiplied alpha must agree");
+        viewer.setPremultipliedOutput(true);
+        auto premultOut=render(solid(0.6f,0.4f,0.2f,0.5f));
+        require(closeEnough(value(premultOut,22,22),value(straight,22,22)*0.5f),"premultiplied export must multiply after finishing");
+        viewer.setPremultipliedOutput(false);
+        require(closeEnough(value(render(gray,1001,AlphaMode::Straight,ChannelMode::Alpha),0,0),0.5f),"alpha inspection must bypass finishing");
+        // The same finishing pipeline must run on the final AOV composite.
+        auto compImage=solid(0.6f,0.4f,0.2f,0.5f);
+        const auto single=render(compImage);
+        require(viewer.setInputTransforms({nullptr},err),"composite input shader");
+        CompLayer layer; layer.image=compImage; layer.transform=0; layer.straight=true;
+        viewer.setComposite({layer},64,64,64,64);
+        std::vector<uint8_t> composite;
+        require(viewer.renderCompositeToMemory(ChannelMode::RGB,true,true,composite),"composite finishing render");
+        require(composite==single,"single image and equivalent AOV composite must agree");
+        // A nonlinear view must transform straight RGB before display compositing.
+        auto config=OCIO::Config::CreateRaw();
+        auto exponent=OCIO::ExponentTransform::Create();
+        const double exponents[4]={2,2,2,1}; exponent->setValue(exponents);
+        require(viewer.setProcessor(config->getProcessor(exponent)->getDefaultGPUProcessor(),err),"nonlinear color processor");
+        f=FinishingSettings{}; f.sharpen=true;
+        require(closeEnough(value(render(gray),32,32),0.25f),"finishing must follow OCIO exactly once");
+        require(viewer.setProcessor(nullptr,err),"restore passthrough processor");
+        auto transparent=render(solid(8,4,2,0));
+        require(value(transparent,22,22)==0 && value(transparent,22,22,3)==0,"fully transparent pixels must stay transparent");
+        f=FinishingSettings{};
+        auto edge=makeImage([](int x,int,float* c){ c[0]=c[1]=c[2]=x<32?0.2f:0.8f; c[3]=1; });
+        auto edgeBase=render(edge); f.sharpen=true; f.sharpenProtect=0;
+        auto sharp=render(edge);
+        require(value(sharp,32,32)>value(edgeBase,32,32),"sharpen must increase edge contrast");
+        f.sharpenProtect=1; sharp=render(edge);
+        require(closeEnough(value(sharp,32,32),value(edgeBase,32,32)),"edge protection must limit overshoot");
+        f=FinishingSettings{}; f.deband=true;
+        require(render(edge)==edgeBase,"deband must preserve a strong edge");
+        auto ramp=makeImage([](int x,int,float* c){ c[0]=c[1]=c[2]=0.4f+float(x/8)*0.008f; c[3]=1; });
+        f.deband=false; auto rampBase=render(ramp); f.deband=true; auto smooth=render(ramp);
+        require(value(smooth,8,32)-value(smooth,7,32)<value(rampBase,8,32)-value(rampBase,7,32),"deband must reduce gradient steps");
+        f.preview=2; require(render(ramp)==smooth,"difference preview must not leak into exports");
+        f=FinishingSettings{};
+        ViewerBackground bg; bg.mode=1; viewer.setBackground(bg,nullptr);
+        require(render(gray)==base,"background must not leak into exports");
+        viewer.setImage(gray); viewer.setAlphaMode(AlphaMode::Straight);
+        unsigned target, fb; glGenTextures(1,&target); glBindTexture(GL_TEXTURE_2D,target);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16,64,64,0,GL_RGBA,GL_UNSIGNED_SHORT,nullptr);
+        glGenFramebuffers(1,&fb); glBindFramebuffer(GL_FRAMEBUFFER,fb);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,target,0);
+        auto screen = [&] {
+            glBindFramebuffer(GL_FRAMEBUFFER,fb);
+            viewer.draw(64,64,0,0,64,64,1,0,0,ChannelMode::RGB);
+            std::vector<uint8_t> pixels(64*64*8);
+            glReadPixels(0,0,64,64,GL_RGBA,GL_UNSIGNED_SHORT,pixels.data());
+            require(glGetError()==GL_NO_ERROR,"OpenGL error in viewer");
+            return pixels;
+        };
+        require(closeEnough(value(screen(),32,32),0.75f),"white background must composite in display space");
+        bg.mode=3; viewer.setBackground(bg,nullptr); auto checker=screen();
+        require(!closeEnough(value(checker,4,4),value(checker,20,4)),"checkerboard must alternate");
+        bg.mode=2; bg.color[0]=1; bg.color[1]=bg.color[2]=0; viewer.setBackground(bg,nullptr);
+        auto color=screen(); require(closeEnough(value(color,32,32),0.75f)&&closeEnough(value(color,32,32,1),0.25f),"custom background color");
+        bg.mode=4; viewer.setBackground(bg,solid(0,1,0)); auto reference=screen();
+        require(closeEnough(value(reference,32,32,1),0.75f),"reference image background");
+        f.grain=true; viewer.setFinishing(f,1001);
+        auto finishedScreen=screen(); require(finishedScreen!=reference,"finishing must render into the original viewer framebuffer");
+        require(viewer.setProcessorB(nullptr,err),"comparison B shader");
+        viewer.setCompare(solid(0.25f,0.25f,0.25f),CompareMode::Toggle,0.5f,true,1,AlphaMode::Straight);
+        auto bScreen=screen();
+        require(closeEnough(value(bScreen,10,10),0.25f) && value(bScreen,10,10)==value(bScreen,24,24),"comparison B must exclude A finishing");
+        viewer.releaseCompare();
+        viewer.setBackground(bg,nullptr);
+        glBindFramebuffer(GL_FRAMEBUFFER,0); glDeleteFramebuffers(1,&fb); glDeleteTextures(1,&target);
+        if (argc > 1) {
+            // Includes GPU processing and synchronous RGBA16 readback, not decode/encode.
+            for (const auto size : {std::pair<int,int>{1920,1080}, {3840,2160}}) {
+                auto large=makeImage([](int x,int y,float* c) {
+                    c[0]=float(x%512)/512; c[1]=float(y%512)/512; c[2]=0.4f; c[3]=1;
+                },size.first,size.second);
+                for (int effect=0;effect<6;++effect) {
+                    f=FinishingSettings{}; viewer.setFinishing(f,0); // release resources before activation
+                    f.sharpen=effect==1||effect==5; f.deband=effect==2||effect==5;
+                    f.vignette=effect==3||effect==5; f.grain=effect==4||effect==5;
+                    std::vector<double> times;
+                    for (int frame=0;frame<6;++frame) {
+                        const auto start=std::chrono::steady_clock::now();
+                        auto pixels=render(large,frame);
+                        times.push_back(std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count());
+                    }
+                    const double first=times[0]; std::sort(times.begin()+1,times.end());
+                    const char* labels[]={"off","sharpen","deband","vignette","grain","all"};
+                    std::printf("BENCH %dx%d %-8s first %.2f ms warm median %.2f ms\n",size.first,size.second,labels[effect],first,times[3]);
+                }
+            }
+        }
+        std::printf("PASS: %d GPU checks\n",checks);
+    } catch(const std::exception& e) { std::fprintf(stderr,"FAIL after %d checks: %s\n",checks,e.what()); code=1; }
+    viewer.shutdown(); wglMakeCurrent(nullptr,nullptr); wglDeleteContext(rc); ReleaseDC(win,dc); DestroyWindow(win);
+    return code;
+}
+

@@ -29,9 +29,15 @@ add_executable(SequencePlayer WIN32
     src/App.h
     src/AboutUI.cpp
     src/BatchUI.cpp
+    src/Bloom.cpp
+    src/Bloom.h
+    src/BloomPreview.cpp
+    src/BloomPreview.h
     src/BurnIn.cpp
     src/BurnIn.h
     src/CompareUI.cpp
+    src/CommandUI.cpp
+    src/CommandSearch.h
     src/DirWatcher.cpp
     src/DirWatcher.h
     src/InfoUI.cpp
@@ -57,6 +63,10 @@ add_executable(SequencePlayer WIN32
     src/FrameCache.h
     src/FrameUI.cpp
     src/GLViewer.cpp
+    src/GLFinishing.cpp
+    src/Finishing.h
+    src/FinishingUI.cpp
+    src/FilterWidgets.h
     src/GLViewer.h
     src/I18n.cpp
     src/I18n.h
@@ -79,7 +89,8 @@ add_executable(SequencePlayer WIN32
     res/app.manifest
 )
 
-target_include_directories(SequencePlayer PRIVATE src ${CMAKE_BINARY_DIR}/generated ${STB_INCLUDE_DIRS})
+# Layerbase Bloom&Glare: only the plugin's C interface; the DLL is loaded at run time when present.
+target_include_directories(SequencePlayer PRIVATE src ${CMAKE_BINARY_DIR}/generated ${STB_INCLUDE_DIRS} third_party/layerbase_bloom)
 target_compile_definitions(SequencePlayer PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 target_compile_options(SequencePlayer PRIVATE /utf-8 /W3 /MP $<$<CONFIG:Release>:/O2 /GL>)
 target_link_options(SequencePlayer PRIVATE $<$<CONFIG:Release>:/LTCG /OPT:REF /OPT:ICF>)
@@ -104,3 +115,14 @@ target_link_libraries(SequencePlayer PRIVATE
     GLEW::GLEW
     opengl32 dwmapi shlwapi shell32 ole32 uuid comctl32 delayimp
 )
+
+option(SP_BUILD_GPU_TESTS "Build the finishing GPU integration tests (requires OpenGL 4.1)" OFF)
+if(SP_BUILD_GPU_TESTS)
+    enable_testing()
+    add_executable(FinishingTests tools/test_finishing.cpp src/GLViewer.cpp src/GLFinishing.cpp src/TextureUploader.cpp)
+    target_include_directories(FinishingTests PRIVATE src)
+    target_compile_definitions(FinishingTests PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_compile_options(FinishingTests PRIVATE /utf-8)
+    target_link_libraries(FinishingTests PRIVATE OpenColorIO::OpenColorIO Imath::Imath GLEW::GLEW opengl32)
+    add_test(NAME finishing_gpu COMMAND FinishingTests)
+endif()

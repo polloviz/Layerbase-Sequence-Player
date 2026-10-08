@@ -43,6 +43,12 @@ struct DenoiseSpec {
 };
 using DenoiseSpecPtr = std::shared_ptr<const DenoiseSpec>;
 
+// Pixels as packed float RGB in linear light, and back, for the filters: integer formats hold
+// sRGB values and are decoded / encoded; non-finite and negative values become 0. The result is
+// a copy of `src` (type, alpha, metadata) with the RGB of `rgb` and `label` in its description.
+std::vector<float> ImageToLinearRgb(const Image& img);
+ImagePtr ImageFromLinearRgb(const Image& src, const std::vector<float>& rgb, const std::string& label);
+
 // One frame to denoise. Guides of another size are ignored.
 struct DenoiseInput {
     ImagePtr color, albedo, normal, flow;

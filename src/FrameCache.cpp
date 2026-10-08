@@ -143,6 +143,7 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
                 images[k] = Downscale(images[k], plan.proxy);
                 for (ImagePtr& g : guides[k]) g = Downscale(g, plan.proxy);
             }
+    const std::vector<ImagePtr> unfiltered = images;   // bloom masks from layers read these
     // Filters run last, on the frame as it is shown (a proxy frame denoises much faster).
     for (const auto& [path, layers] : byFile)
         for (size_t k : layers)
@@ -157,6 +158,40 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
                 in.frame = streams[k].empty() ? -1 : index;
                 images[k] = DenoiseImage(in, *plan.layers[k].denoise);
             }
+    // Bloom last: it spreads the light of the clean frame. A mask from another layer reads that
+    // layer as decoded, before its own filters.
+    for (const auto& [path, layers] : byFile)
+        for (size_t k : layers) {
+            const BloomSpecPtr& b = plan.layers[k].bloom;
+            if (!b || !images[k] || !images[k]->valid()) continue;
+            const ImagePtr mask = b->mask.source == BloomMaskSource::None
+                                      ? nullptr
+                                      : LoadBloomMask(b->mask, index, path, plan.layers[k], unfiltered[k], plan, unfiltered);
+            images[k] = BloomImage(images[k], *b, mask);
+        }
+}
+
+ImagePtr LoadBloomMask(const BloomMask& m, int index, const std::wstring& path, const LayerLoad& layer, const ImagePtr& own,
+                       const LoadPlan& plan, const std::vector<ImagePtr>& decoded)
+{
+    switch (m.source) {
+    case BloomMaskSource::Crypto:   // the coverage of the selected IDs is in the alpha of the frame
+        return layer.opts && layer.opts->cryptoActive() ? own : nullptr;
+    case BloomMaskSource::Layer:
+        if (!m.stackKey.empty()) {
+            for (size_t j = 0; j < plan.layers.size() && j < decoded.size(); ++j)
+                if (plan.layers[j].key == m.stackKey) return decoded[j];
+            return nullptr;
+        }
+        if (m.layer && GetFileExtension(path) == L".exr") return LoadExrLayers(path, { m.layer.get() })[0];
+        return nullptr;
+    case BloomMaskSource::Sequence:
+        if (m.files && index >= 0 && index < (int)m.files->size() && !(*m.files)[index].empty())
+            return LoadImageFile((*m.files)[index]);
+        return nullptr;
+    default:
+        return nullptr;
+    }
 }
 
 FrameCache::FrameCache()

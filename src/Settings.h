@@ -1,4 +1,5 @@
 #pragma once
+#include "Finishing.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -25,6 +26,9 @@ struct Settings {
     // Viewer guides
     int guideAspect = 0;                     // AspectRatio index; 0 = none
     bool guideSafe = false, guideCenter = false, guideThirds = false;
+    FinishingSettings finishing;               // parameters only; effects start disabled
+    ViewerBackground background;
+    std::string backgroundPath;                // reference is loaded on explicit request only
     // Denoise filter (the on/off state is not saved)
     int denoiseEngine = 0;                   // DenoiseEngine: 0 Open Image Denoise, 1 OptiX
     int oidnDevice = 0;                      // OidnDevice: 0 auto, 1 CPU, 2 GPU
@@ -34,6 +38,18 @@ struct Settings {
     bool denoiseAntiGhost = true;            // temporal: no trails where the previous frame does not match
     int denoiseStrength = 100;               // percent: 0 = the original frame
     bool batchDenoise = false;               // batch conversion denoises every sequence
+    // Layerbase Bloom&Glare plugin (the on/off state is not saved)
+    float bloomIntensity = 2.0f, bloomThreshold = 1.0f, bloomSoftKnee = 0.47f;
+    float bloomSize = 0.5f, bloomCore = 17.95f, bloomHalo = 1.6f;
+    bool bloomGlare = true;
+    int bloomRays = 6;
+    float bloomGlareStrength = 12.0f, bloomSharpness = 10.3f, bloomTaper = 4.0f, bloomRotation = 51.0f;
+    bool bloomGlareOwn = false;              // the rays have a threshold of their own
+    float bloomGlareThreshold = 4.0f;
+    int bloomGrid = 1024;                    // proxy grid: 512 .. 4096
+    float bloomPadding = 0.1f;               // empty margin around the image in the grid
+    int bloomBackend = 0;                    // LBG_BACKEND_*: 0 auto, 1 CPU, 2 GPU
+    int bloomOutput = 0;                     // 0 image + bloom, 1 bloom only
 
     // Movie export
     int exportCodec = 0, exportQuality = 0, exportScale = 100;

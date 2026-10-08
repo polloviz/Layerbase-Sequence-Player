@@ -1,0 +1,201 @@
+// Layerbase Bloom&Glare filter: loads the plugin on first use and runs it on decoded frames.
+#include "Bloom.h"
+#include "Denoise.h"
+#include "Platform.h"
+
+#include <windows.h>
+#include <half.h>
+
+#include <algorithm>
+#include <cmath>
+#include <mutex>
+
+const wchar_t* const kBloomStoreUrl = L"https://layerbase.it";
+
+namespace {
+
+// The plugin's entry points, resolved once. The DLL is never unloaded: a frame may still be in it.
+struct Plugin {
+    decltype(&lbgApiVersion) apiVersion = nullptr;
+    decltype(&lbgProcess) process = nullptr;
+    decltype(&lbgProcessMasked) processMasked = nullptr;
+    decltype(&lbgSetBackend) setBackend = nullptr;
+    decltype(&lbgGetStatus) getStatus = nullptr;
+    decltype(&lbgWarmup) warmup = nullptr;
+    decltype(&lbgRelease) release = nullptr;
+};
+
+std::mutex g_mutex;          // loading and g_error
+Plugin g_plugin;
+bool g_loaded = false;
+std::string g_error;
+
+template <class F>
+bool Resolve(HMODULE lib, F& fn, const char* name)
+{
+    fn = reinterpret_cast<F>(GetProcAddress(lib, name));
+    return fn != nullptr;
+}
+
+const Plugin* Loaded()
+{
+    std::lock_guard lock(g_mutex);
+    return g_loaded ? &g_plugin : nullptr;
+}
+
+// One channel of a mask image as floats 0..1 (integer formats as stored: a matte is not color).
+std::vector<float> MaskPlane(const Image& m, BloomMaskChannel channel, bool invert)
+{
+    const size_t n = size_t(m.width) * m.height;
+    std::vector<float> out(n);
+    auto value = [&](size_t i, const float px[4]) {
+        float v;
+        switch (channel) {
+        case BloomMaskChannel::Alpha: v = m.hasAlpha ? px[3] : 1.0f; break;
+        case BloomMaskChannel::Red: v = px[0]; break;
+        case BloomMaskChannel::Green: v = px[1]; break;
+        case BloomMaskChannel::Blue: v = px[2]; break;
+        default: v = 0.2126f * px[0] + 0.7152f * px[1] + 0.0722f * px[2]; break;
+        }
+        v = std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 0.0f;
+        out[i] = invert ? 1.0f - v : v;
+    };
+    float px[4];
+    switch (m.type) {
+    case PixelType::F16: {
+        const half* p = reinterpret_cast<const half*>(m.data.data());
+        for (size_t i = 0; i < n; ++i) {
+            for (int c = 0; c < 4; ++c) px[c] = float(p[i * 4 + c]);
+            value(i, px);
+        }
+        break;
+    }
+    case PixelType::U8: {
+        const uint8_t* p = m.data.data();
+        for (size_t i = 0; i < n; ++i) {
+            for (int c = 0; c < 4; ++c) px[c] = p[i * 4 + c] / 255.0f;
+            value(i, px);
+        }
+        break;
+    }
+    case PixelType::U16: {
+        const uint16_t* p = reinterpret_cast<const uint16_t*>(m.data.data());
+        for (size_t i = 0; i < n; ++i) {
+            for (int c = 0; c < 4; ++c) px[c] = p[i * 4 + c] / 65535.0f;
+            value(i, px);
+        }
+        break;
+    }
+    }
+    return out;
+}
+
+}  // namespace
+
+std::wstring BloomPluginPath() { return GetParentDir(GetExePath()) + L"\\LayerbaseBloom.dll"; }
+
+bool BloomPluginPresent() { return GetFileAttributesW(BloomPluginPath().c_str()) != INVALID_FILE_ATTRIBUTES; }
+
+bool BloomPluginLoaded() { return Loaded() != nullptr; }
+
+bool LoadBloomPlugin(std::string& err)
+{
+    std::lock_guard lock(g_mutex);
+    if (g_loaded) return true;
+    if (!BloomPluginPresent()) {
+        err = "LayerbaseBloom.dll not found";
+        return false;
+    }
+    // Full path and only its own folder plus the system ones: no DLL is picked up from the
+    // current directory.
+    HMODULE lib = LoadLibraryExW(BloomPluginPath().c_str(), nullptr,
+                                 LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!lib) {
+        err = "LayerbaseBloom.dll cannot be loaded (error " + std::to_string(GetLastError()) + ")";
+        return false;
+    }
+    Plugin p;
+    if (!Resolve(lib, p.apiVersion, "lbgApiVersion") || p.apiVersion() != LBG_API_VERSION) {
+        FreeLibrary(lib);
+        err = "LayerbaseBloom.dll is for another version of the player";
+        return false;
+    }
+    if (!Resolve(lib, p.process, "lbgProcess") || !Resolve(lib, p.processMasked, "lbgProcessMasked") ||
+        !Resolve(lib, p.setBackend, "lbgSetBackend") ||
+        !Resolve(lib, p.getStatus, "lbgGetStatus") || !Resolve(lib, p.warmup, "lbgWarmup") ||
+        !Resolve(lib, p.release, "lbgRelease")) {
+        FreeLibrary(lib);
+        err = "LayerbaseBloom.dll is incomplete";
+        return false;
+    }
+    g_plugin = p;
+    g_loaded = true;
+    Log("bloom: plugin loaded");
+    return true;
+}
+
+ImagePtr BloomImage(const ImagePtr& img, const BloomSpec& spec, const ImagePtr& mask)
+{
+    if (!img || !img->valid()) return img;
+    const Plugin* p = Loaded();
+    if (!p) return img;
+    const std::vector<float> rgb = ImageToLinearRgb(*img);
+    std::vector<float> out(rgb.size());
+    char err[256] = {};
+    bool ok;
+    if (spec.mask.source != BloomMaskSource::None) {
+        // No mask for this frame: a black one, so nothing shows where the mask applies.
+        int mw = 1, mh = 1;
+        std::vector<float> plane(1, spec.mask.invert ? 1.0f : 0.0f);
+        if (mask && mask->valid()) {
+            plane = MaskPlane(*mask, spec.mask.channel, spec.mask.invert);
+            mw = mask->width;
+            mh = mask->height;
+        }
+        ok = p->processMasked(rgb.data(), out.data(), img->width, img->height, 3, plane.data(), mw, mh, &spec.params, err,
+                              (int32_t)sizeof(err));
+    } else {
+        ok = p->process(rgb.data(), out.data(), img->width, img->height, 3, &spec.params, err, (int32_t)sizeof(err));
+    }
+    if (!ok) {
+        std::lock_guard lock(g_mutex);
+        g_error = err;
+        return img;
+    }
+    {
+        std::lock_guard lock(g_mutex);
+        g_error.clear();
+    }
+    return ImageFromLinearRgb(*img, out, "Bloom&Glare");
+}
+
+void BloomSetBackend(int backend)
+{
+    if (const Plugin* p = Loaded()) p->setBackend(backend);
+}
+
+void BloomWarmup(const BloomSpec& spec)
+{
+    if (const Plugin* p = Loaded()) p->warmup(&spec.params);
+}
+
+void ReleaseBloom()
+{
+    if (const Plugin* p = Loaded()) p->release();
+}
+
+BloomStatus GetBloomStatus()
+{
+    BloomStatus s;
+    if (const Plugin* p = Loaded()) {
+        LbgStatus st{};
+        p->getStatus(&st);
+        s.device = st.device;
+        s.gpuError = st.gpuError;
+        s.lastMs = st.lastMs;
+        s.frames = st.frames;
+    }
+    std::lock_guard lock(g_mutex);
+    s.error = g_error;
+    return s;
+}

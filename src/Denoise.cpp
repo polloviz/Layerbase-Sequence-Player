@@ -614,3 +614,10 @@ bool NvidiaDriverPresent()
     static const bool present = FileExists(SystemDir() + L"\\nvcuda.dll");
     return present;
 }
+
+std::vector<float> ImageToLinearRgb(const Image& img) { return ToRgb(img, Plane::Color); }
+
+ImagePtr ImageFromLinearRgb(const Image& src, const std::vector<float>& rgb, const std::string& label)
+{
+    return FromRgb(src, rgb, label);
+}

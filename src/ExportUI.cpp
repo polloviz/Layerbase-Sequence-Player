@@ -93,6 +93,7 @@ void App::openExportDialog()
 
 void App::startExport()
 {
+    m_exportFinishSettings = m_settings.finishing;
     deriveColorTags(m_exportOpt);
     m_settings.exportCodec = (int)m_exportOpt.codec;
     m_settings.exportQuality = (int)m_exportOpt.quality;
@@ -211,6 +212,7 @@ void App::processExport()
             return;
         }
         bool rendered;
+        m_viewer.setFinishing(m_exportFinishSettings, m_seq->frames[m_exportNext].number);
         if (stackActive()) {
             m_viewer.setComposite(compLayers(set), img->width, img->height, img->fullWidth(), img->fullHeight());
             rendered = m_viewer.renderCompositeToMemory(m_channel, m_exporter->is16Bit(), m_exporter->hasAlpha(), buf);

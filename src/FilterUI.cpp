@@ -3,6 +3,7 @@
 #include "App.h"
 #include "I18n.h"
 #include "Platform.h"
+#include "FilterWidgets.h"
 
 #include <windows.h>
 #include <imgui.h>
@@ -10,6 +11,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
+#include <cmath>
 #include <cstdio>
 
 namespace {
@@ -24,13 +26,6 @@ void Label(const char* text)
 {
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("%s", text);
-}
-
-void Hint(const char* text)
-{
-    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    ImGui::TextWrapped("%s", text);
-    ImGui::PopStyleColor();
 }
 
 const ImVec4 kAccentButton(0.29f, 0.56f, 1.0f, 0.75f);
@@ -284,6 +279,80 @@ void App::rematchMotionSequence()
     m_mvFiles = files;
 }
 
+namespace {
+
+// Room kept at the right of every row for the info mark, so the fields line up.
+float InfoSpace() { return ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x; }
+
+// An "i" in a circle at the right edge of the row; its text shows while the mouse is over it.
+void Info(const char* text)
+{
+    const float size = ImGui::GetFrameHeight();
+    ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - size);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(size, size));
+    const bool hover = ImGui::IsItemHovered();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 c(std::floor(p.x + size * 0.5f) + 0.5f, std::floor(p.y + size * 0.5f) + 0.5f);
+    const ImU32 col = ImGui::GetColorU32(hover ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+    dl->AddCircle(c, ImGui::GetFontSize() * 0.42f, col, 0, std::max(1.0f, ImGui::GetFontSize() * 0.07f));
+    const ImVec2 ts = ImGui::CalcTextSize("i");
+    dl->AddText(ImVec2(c.x - ts.x * 0.5f, c.y - ts.y * 0.5f), col, "i");
+    if (hover) {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
+        ImGui::TextUnformatted(text);
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+
+// A filter as a fold-out section, like an effect in the After Effects panel: arrow, on / off
+// switch (none when `on` is null), name and info mark. Returns whether it is open; `toggled` is
+// set when the switch was clicked.
+bool Section(const char* id, const char* name, bool* on, bool enabled, const char* info, bool& toggled)
+{
+    toggled = false;
+    ImGui::PushID(id);
+    const float x = ImGui::GetCursorPosX();
+    ImGui::SetNextItemAllowOverlap();
+    const bool open = ImGui::CollapsingHeader("##fold", ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap);
+    ImGui::SameLine(x + ImGui::GetTreeNodeToLabelSpacing());
+    if (on) {
+        ImGui::BeginDisabled(!enabled);
+        toggled = FilterCheckbox(name, on);
+        ImGui::EndDisabled();
+    } else {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(name);
+    }
+    if (info) Info(info);
+    ImGui::PopID();
+    return open;
+}
+
+// A group of parameters inside a filter, folded with its own arrow (and an optional switch).
+bool SubSection(const char* id, const char* name, bool* on, const char* info, bool& toggled, bool openFirst)
+{
+    toggled = false;
+    ImGui::PushID(id);
+    const float x = ImGui::GetCursorPosX();
+    ImGui::SetNextItemAllowOverlap();
+    const ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_AllowOverlap |
+                                     ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_FramePadding |
+                                     (openFirst ? ImGuiTreeNodeFlags_DefaultOpen : 0);
+    const bool open = on ? ImGui::TreeNodeEx("##fold", flags) : ImGui::TreeNodeEx("##fold", flags, "%s", name);
+    if (on) {
+        ImGui::SameLine(x + ImGui::GetTreeNodeToLabelSpacing());
+        toggled = FilterCheckbox(name, on);
+    }
+    if (info) Info(info);
+    ImGui::PopID();
+    return open;
+}
+
+}  // namespace
+
 void App::drawFilterPanel(float x, float y, float w, float h)
 {
     const float s = m_dpiScale;
@@ -297,50 +366,66 @@ void App::drawFilterPanel(float x, float y, float w, float h)
     ImGui::TextUnformatted(tr(S::Filters));
     ImGui::SameLine(ImGui::GetContentRegionAvail().x + ImGui::GetStyle().WindowPadding.x - ImGui::GetFrameHeight() * 0.6f);
     if (ImGui::SmallButton("x")) m_filterPanel = false;
-    ImGui::Separator();
     ImGui::Spacing();
 
-    // --- Denoise ---
+    drawFinishingSection();
+    ImGui::Spacing();
+    drawDenoiseSection();
+    ImGui::Spacing();
+    drawBloomSection();
+    ImGui::End();
+}
+
+void App::drawDenoiseSection()
+{
+    const float s = m_dpiScale;
     const DenoiseEngine engine = (DenoiseEngine)m_settings.denoiseEngine;
     const bool oidnReady = OidnInstalled();
     const bool optixUsable = OptixBuiltIn() && NvidiaDriverPresent();
-    if (stackActive()) {
-        // In the stack each layer has its own switch; the engine below is shared.
-        ImGui::TextUnformatted(tr(S::Denoise));
-        Hint(tr(S::DenoiseStackHint));
-    } else {
-        bool on = m_denoise;
-        if (ImGui::Checkbox(tr(S::Denoise), &on)) setDenoise(on);
-        Hint(tr(S::DenoiseHint));
-    }
-    ImGui::Spacing();
+    const bool temporal = engine == DenoiseEngine::Optix && m_settings.optixTemporal;
 
-    const float fieldW = ImGui::GetContentRegionAvail().x;
-    Label(tr(S::DenoiseEngine));
+    // In the stack each layer has its own switch; the settings here are shared.
+    bool on = m_denoise, toggled = false;
+    const bool open = Section("denoise", tr(S::Denoise), stackActive() ? nullptr : &on, true,
+                              tr(stackActive() ? S::DenoiseStackHint : S::DenoiseHint), toggled);
+    if (toggled) setDenoise(on);
+    if (!open) return;
+    ImGui::Indent(6 * s);
+
+    const char* labels[] = { tr(S::DenoiseEngine), tr(S::DenoiseDevice), tr(S::Quality), tr(S::DenoiseStrength) };
+    float labelW = 0;
+    for (const char* l : labels) labelW = std::max(labelW, ImGui::CalcTextSize(l).x);
+    const float fieldX = ImGui::GetCursorPosX() + labelW + 10 * s;
+    auto row = [&](const char* label) {
+        Label(label);
+        ImGui::SameLine(fieldX);
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - InfoSpace());
+    };
+
     auto setEngine = [&](DenoiseEngine e) {
         m_settings.denoiseEngine = (int)e;
         if (denoiseInUse()) ReleaseDenoisers();
         denoiseSettingsChanged();
     };
+    Label(tr(S::DenoiseEngine));
+    ImGui::SameLine(fieldX);
     if (ImGui::RadioButton(tr(S::EngineOidn), engine == DenoiseEngine::Oidn) && engine != DenoiseEngine::Oidn) setEngine(DenoiseEngine::Oidn);
+    ImGui::SetCursorPosX(fieldX);
     ImGui::BeginDisabled(!optixUsable && engine != DenoiseEngine::Optix);
     if (ImGui::RadioButton(tr(S::EngineOptix), engine == DenoiseEngine::Optix) && engine != DenoiseEngine::Optix) setEngine(DenoiseEngine::Optix);
     ImGui::EndDisabled();
-    ImGui::Spacing();
+    Info(tr(S::OptixInfo));
 
     if (engine == DenoiseEngine::Oidn) {
         const char* devices[] = { tr(S::DeviceAuto), tr(S::DeviceCpu), tr(S::DeviceGpu) };
         const char* qualities[] = { tr(S::DnQualityHigh), tr(S::DnQualityBalanced), tr(S::DnQualityFast) };
-        Label(tr(S::DenoiseDevice));
-        ImGui::SetNextItemWidth(fieldW);
+        row(tr(S::DenoiseDevice));
         if (ImGui::Combo("##oidndevice", &m_settings.oidnDevice, devices, 3)) {
             if (denoiseInUse()) ReleaseDenoisers();
             denoiseSettingsChanged();
         }
-        Label(tr(S::Quality));
-        ImGui::SetNextItemWidth(fieldW);
+        row(tr(S::Quality));
         if (ImGui::Combo("##oidnquality", &m_settings.oidnQuality, qualities, 3)) denoiseSettingsChanged();
-        ImGui::Spacing();
         if (!oidnReady) {
             ImGui::PushStyleColor(ImGuiCol_Text, kWarn);
             ImGui::TextWrapped("%s", tr(S::OidnNotInstalled));
@@ -350,62 +435,54 @@ void App::drawFilterPanel(float x, float y, float w, float h)
                 m_openDenoiseDownload = true;
             }
         } else {
-            ImGui::TextDisabled("Open Image Denoise %s \xC2\xB7 %s", kOidnVersion, tr(S::InstalledIn));
-            Hint(ToUtf8(OidnDir()).c_str());
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextDisabled("Open Image Denoise %s", kOidnVersion);
             if (!OidnLoaded()) {
+                ImGui::SameLine();
                 if (ImGui::SmallButton(tr(S::RemoveLibraries))) {
                     m_oidnRemoveError.clear();
                     if (!RemoveOidn(m_oidnRemoveError)) Log("denoise: remove failed: %s", m_oidnRemoveError.c_str());
                 }
                 ImGui::SetItemTooltip("%s", tr(S::RemoveLibrariesHint));
             }
+            const std::string where = std::string(tr(S::InstalledIn)) + ":\n" + ToUtf8(OidnDir());
+            Info(where.c_str());
             if (!m_oidnRemoveError.empty()) ImGui::TextColored(kErr, "%s", m_oidnRemoveError.c_str());
         }
     } else {
-        Hint(tr(S::OptixInfo));
         if (!OptixBuiltIn()) ImGui::TextColored(kWarn, "%s", tr(S::OptixNotBuilt));
         else if (!NvidiaDriverPresent()) ImGui::TextColored(kWarn, "%s", tr(S::OptixNoDriver));
-        ImGui::Spacing();
         if (ImGui::Checkbox(tr(S::OptixTemporal), &m_settings.optixTemporal)) denoiseSettingsChanged();
-        Hint(tr(S::OptixTemporalHint));
+        Info(tr(S::OptixTemporalHint));
     }
-    ImGui::Spacing();
-    Label(tr(S::DenoiseStrength));
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    row(tr(S::DenoiseStrength));
     ImGui::SliderInt("##dnstrength", &m_settings.denoiseStrength, 0, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp);
     if (ImGui::IsItemDeactivatedAfterEdit()) denoiseSettingsChanged();   // every frame is denoised again: on release only
-    ImGui::SetItemTooltip("%s", tr(S::DenoiseStrengthHint));
+    Info(tr(S::DenoiseStrengthHint));
 
     // Guides
-    const bool temporal = engine == DenoiseEngine::Optix && m_settings.optixTemporal;
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-    ImGui::TextUnformatted(tr(S::DenoiseGuides));
-    if (hasLayers()) {
-        const float labelW = std::max(ImGui::CalcTextSize(tr(S::GuideAlbedo)).x, ImGui::CalcTextSize(tr(S::GuideNormal)).x) + 10 * s;
+    bool unused = false;
+    const S guidesInfo = !hasLayers() ? S::GuidesNoLayers : temporal ? S::GuidesTemporalHint : S::GuidesHint;
+    if (SubSection("guides", tr(S::DenoiseGuides), nullptr, tr(guidesInfo), unused, false) && hasLayers()) {
+        ImGui::Indent(6 * s);
+        const float guideX = ImGui::GetCursorPosX() +
+                             std::max(ImGui::CalcTextSize(tr(S::GuideAlbedo)).x, ImGui::CalcTextSize(tr(S::GuideNormal)).x) + 10 * s;
         auto guideRow = [&](const char* label, const char* id, GuideKind kind, bool enabled) {
             Label(label);
-            ImGui::SameLine(labelW + ImGui::GetStyle().WindowPadding.x);
+            ImGui::SameLine(guideX);
             ImGui::BeginDisabled(!enabled);
-            drawGuideCombo(id, kind, ImGui::GetContentRegionAvail().x);
+            drawGuideCombo(id, kind, ImGui::GetContentRegionAvail().x - InfoSpace());
             ImGui::EndDisabled();
         };
         guideRow(tr(S::GuideAlbedo), "##galbedo", GuideKind::Albedo, true);
         if (!temporal) guideRow(tr(S::GuideNormal), "##gnormal", GuideKind::Normal, denoiseGuide(GuideKind::Albedo, m_exrInfo.layers) >= 0);
-        Hint(tr(temporal ? S::GuidesTemporalHint : S::GuidesHint));
-    } else {
-        Hint(tr(S::GuidesNoLayers));
+        ImGui::Unindent(6 * s);
     }
 
     // Motion (temporal): the motion vector AOV of the file or of a sequence of its own, else estimated.
-    if (temporal) {
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-        ImGui::TextUnformatted(tr(S::MotionAov));
-        drawGuideCombo("##gflow", GuideKind::Flow, ImGui::GetContentRegionAvail().x);
+    if (temporal && SubSection("motion", tr(S::MotionAov), nullptr, tr(S::MotionAovHint), unused, true)) {
+        ImGui::Indent(6 * s);
+        drawGuideCombo("##gflow", GuideKind::Flow, ImGui::GetContentRegionAvail().x - InfoSpace());
         if (m_mvSeq) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(ToUtf8(m_mvSeq->displayName()).c_str());
@@ -414,28 +491,24 @@ void App::drawFilterPanel(float x, float y, float w, float h)
             if (ImGui::SmallButton(tr(S::RemoveMotionAov))) clearMotionSequence();
             if (m_mvMissing > 0) ImGui::TextColored(kWarn, "%d %s", m_mvMissing, tr(S::MotionAovMissing));
         }
-        if (ImGui::Button(tr(S::LoadMotionAov), ImVec2(-FLT_MIN, 0))) defer([this] { loadMotionDialog(); });
+        if (ImGui::Button(tr(S::LoadMotionAov), ImVec2(ImGui::GetContentRegionAvail().x - InfoSpace(), 0))) defer([this] { loadMotionDialog(); });
         if (denoiseGuide(GuideKind::Flow, m_exrInfo.layers) >= 0) {
             if (ImGui::Checkbox(tr(S::FlowInvert), &m_settings.flowInvert)) denoiseSettingsChanged();
             ImGui::SameLine();
             if (ImGui::Checkbox(tr(S::FlowFlipY), &m_settings.flowFlipY)) denoiseSettingsChanged();
         }
-        Hint(tr(S::MotionAovHint));
-        ImGui::Spacing();
         if (ImGui::Checkbox(tr(S::AntiGhost), &m_settings.denoiseAntiGhost)) denoiseSettingsChanged();
-        Hint(tr(S::AntiGhostHint));
+        Info(tr(S::AntiGhostHint));
+        ImGui::Unindent(6 * s);
     }
 
     // Status
     if (denoiseInUse()) {
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
         const DenoiseStatus st = GetDenoiseStatus();
         if (!st.device.empty()) {
-            Label(tr(S::DenoiseDevice));
-            ImGui::SameLine();
-            ImGui::TextUnformatted(st.device.c_str());
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextDisabled("%s", st.device.c_str());
+            if (!temporal) Info(tr(S::DenoiseFlicker));
         }
         if (st.frames > 0) ImGui::TextDisabled("%.0f %s", st.lastMs, tr(S::MsPerFrame));
         if (temporal && st.frames > 0) {
@@ -456,12 +529,429 @@ void App::drawFilterPanel(float x, float y, float w, float h)
             ImGui::TextWrapped("%s", st.error.c_str());
             ImGui::PopStyleColor();
         }
-        if (!temporal) {
-            ImGui::Spacing();
-            Hint(tr(S::DenoiseFlicker));
+    }
+    ImGui::Unindent(6 * s);
+}
+
+// ---------------------------------------------------------------------------
+// Layerbase Bloom&Glare: a separate plugin, loaded the first time the filter is switched on.
+
+BloomSpecPtr App::bloomSpec() const
+{
+    return bloomActive() ? makeBloomSpec(m_exrInfo.layers, std::string(), true) : nullptr;
+}
+
+bool App::bloomInUse() const
+{
+    if (!stackActive()) return m_bloom;
+    return std::any_of(m_stack.begin(), m_stack.end(), [](const StackLayer& l) { return l.bloom; });
+}
+
+BloomSpecPtr App::makeBloomSpec(const std::vector<ExrLayer>& layers, const std::string& stackMaskKey, bool maskAllowed) const
+{
+    if (!BloomPluginLoaded()) return nullptr;
+    const Settings& st = m_settings;
+    auto b = std::make_shared<BloomSpec>();
+    LbgParams& p = b->params;
+    p.structSize = sizeof(LbgParams);
+    p.intensity = st.bloomIntensity;
+    p.kernelGain = 1.0f;   // the panel's intensity is the whole multiplier
+    p.threshold = st.bloomThreshold;
+    p.softKnee = st.bloomSoftKnee;
+    p.kernelScale = st.bloomSize;
+    p.coreStrength = st.bloomCore;
+    p.haloStrength = st.bloomHalo;
+    p.glare = st.bloomGlare ? 1 : 0;
+    p.starRays = st.bloomRays;
+    p.glareStrength = st.bloomGlareStrength;
+    p.starSharpness = st.bloomSharpness;
+    p.rayTaper = st.bloomTaper;
+    p.starRotationDeg = st.bloomRotation;
+    p.proxySize = st.bloomGrid;
+    p.padding = st.bloomPadding;
+    p.output = st.bloomOutput;
+    p.glareThreshold = st.bloomGlare && st.bloomGlareOwn ? st.bloomGlareThreshold : -1.0f;
+    char key[320];
+    std::snprintf(key, sizeof(key), "bl:%g,%g,%g,%g,%g,%g,%d,%d,%g,%g,%g,%g,%g,%d,%g,%d", p.intensity, p.threshold, p.softKnee,
+                  p.kernelScale, p.coreStrength, p.haloStrength, p.glare, p.glare ? p.starRays : 0, p.glareStrength,
+                  p.starSharpness, p.rayTaper, p.starRotationDeg, p.glareThreshold, p.proxySize, p.padding, p.output);
+    b->key = key;
+
+    // Mask: the source must exist for this layer, else there is none (and no mask key).
+    BloomMask& m = b->mask;
+    if (maskAllowed) {
+        switch (m_bloomMaskSource) {
+        case BloomMaskSource::Layer:
+            if (stackActive()) {
+                if (!stackMaskKey.empty()) {
+                    m.source = BloomMaskSource::Layer;
+                    m.stackKey = stackMaskKey;
+                    b->key += "|m:s" + stackMaskKey;
+                }
+            } else {
+                for (const ExrLayer& l : layers)
+                    if (!m_bloomMaskLayer.empty() && l.label == m_bloomMaskLayer) {
+                        auto o = std::make_shared<LoadOptions>();
+                        o->part = l.part;
+                        o->channels = l.channels;
+                        m.source = BloomMaskSource::Layer;
+                        m.layer = o;
+                        b->key += "|m:l" + l.label;
+                    }
+            }
+            break;
+        case BloomMaskSource::Sequence:
+            if (m_bloomMaskSeq && m_bloomMaskFiles) {
+                m.source = BloomMaskSource::Sequence;
+                m.files = m_bloomMaskFiles;
+                b->key += "|m:q" + ToUtf8(ToLower(m_bloomMaskSeq->directory + L"\\" + m_bloomMaskSeq->displayName()));
+            }
+            break;
+        case BloomMaskSource::Crypto:   // the selection is in the view's own key already
+            if (!stackActive()) {
+                m.source = BloomMaskSource::Crypto;
+                b->key += "|m:c";
+            }
+            break;
+        default:
+            break;
         }
     }
-    ImGui::End();
+    if (m.source != BloomMaskSource::None) {
+        m.channel = m.source == BloomMaskSource::Crypto ? BloomMaskChannel::Alpha : (BloomMaskChannel)m_bloomMaskChannel;
+        m.invert = m_bloomMaskInvert;
+        p.maskTarget = m_bloomMaskTarget;
+        b->key += "," + std::to_string((int)m.channel) + (m.invert ? "i" : "") + "," + std::to_string(p.maskTarget);
+    } else {
+        p.maskTarget = LBG_MASK_BOTH;
+    }
+    return b;
+}
+
+bool App::requireBloomPlugin()
+{
+    if (BloomPluginLoaded()) return true;
+    m_bloomLoadError.clear();
+    if (!LoadBloomPlugin(m_bloomLoadError)) {
+        Log("bloom: %s", m_bloomLoadError.c_str());
+        return false;
+    }
+    BloomSetBackend(m_settings.bloomBackend);
+    return true;
+}
+
+void App::setBloom(bool on)
+{
+    if (on == m_bloom) return;
+    if (on && !requireBloomPlugin()) return;
+    m_bloom = on;
+    if (BloomSpecPtr b = bloomSpec()) BloomWarmup(*b);   // GPU and kernel ready while the frame decodes
+    applyLoadPlan();
+    if (!bloomInUse()) ReleaseBloom();
+}
+
+void App::stackSetBloom(int index, bool on)
+{
+    if (index < 0 || index >= (int)m_stack.size() || m_stack[index].bloom == on) return;
+    if (on && !requireBloomPlugin()) return;
+    m_stack[index].bloom = on;
+    if (on) {
+        static const std::vector<ExrLayer> kNoLayers;
+        if (BloomSpecPtr b = makeBloomSpec(kNoLayers, std::string(), false)) BloomWarmup(*b);
+    }
+    applyLoadPlan();
+    if (!bloomInUse()) ReleaseBloom();
+}
+
+void App::bloomSettingsChanged()
+{
+    if (bloomInUse()) applyLoadPlan();
+}
+
+// ---------------------------------------------------------------------------
+// Bloom mask from a sequence of its own
+
+void App::loadBloomMaskDialog()
+{
+    const std::wstring path = ShowOpenFileDialog(m_hwnd, false, FromUtf8(tr(S::BloomMaskLoad)).c_str());
+    if (!path.empty()) loadBloomMaskSequence(path);
+}
+
+bool App::loadBloomMaskSequence(const std::wstring& path)
+{
+    if (!m_seq) return false;
+    Sequence seq = DetectSequence(path);
+    if (seq.empty()) return false;
+    m_bloomMaskSeq = std::make_shared<const Sequence>(std::move(seq));
+    auto files = std::make_shared<const std::vector<std::wstring>>(MatchFrames(*m_seq, *m_bloomMaskSeq));
+    m_bloomMaskMissing = (int)std::count(files->begin(), files->end(), std::wstring());
+    m_bloomMaskFiles = files;
+    m_bloomMaskSource = BloomMaskSource::Sequence;
+    bloomSettingsChanged();
+    showToast(std::string(tr(S::BloomMaskLoaded)) + ": " + ToUtf8(m_bloomMaskSeq->displayName()), m_bloomMaskMissing > 0);
+    return true;
+}
+
+void App::clearBloomMaskSequence()
+{
+    if (!m_bloomMaskSeq) return;
+    m_bloomMaskSeq.reset();
+    m_bloomMaskFiles.reset();
+    m_bloomMaskMissing = 0;
+    bloomSettingsChanged();
+}
+
+void App::drawBloomMask(float fieldX)
+{
+    auto row = [&](const char* label) {
+        Label(label);
+        ImGui::SameLine(fieldX);
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - InfoSpace());
+    };
+    // Source
+    const char* sources[] = { tr(S::BloomMaskNone), tr(S::BloomMaskLayer), tr(S::BloomMaskSequence), tr(S::BloomMaskCrypto) };
+    int source = (int)m_bloomMaskSource;
+    row(tr(S::BloomMaskSource));
+    if (ImGui::BeginCombo("##blmsource", sources[source])) {
+        for (int i = 0; i < 4; ++i) {
+            // Cryptomatte selections belong to the single view (the stack has none).
+            const bool enabled = i != (int)BloomMaskSource::Crypto || (!stackActive() && hasCrypto());
+            if (ImGui::Selectable(sources[i], i == source, enabled ? 0 : ImGuiSelectableFlags_Disabled) && i != source) {
+                m_bloomMaskSource = (BloomMaskSource)i;
+                bloomSettingsChanged();
+            }
+        }
+        ImGui::EndCombo();
+    }
+
+    switch (m_bloomMaskSource) {
+    case BloomMaskSource::Layer: {
+        // Stack: another layer of the stack. Single view: a layer of the same EXR.
+        std::string preview = tr(S::BloomMaskPickLayer);
+        if (stackActive()) {
+            for (const StackLayer& l : m_stack)
+                if (l.id == m_bloomMaskStackId) preview = l.name;
+        } else if (!m_bloomMaskLayer.empty()) {
+            preview = m_bloomMaskLayer;
+        }
+        row(tr(S::BloomMaskLayer));
+        if (ImGui::BeginCombo("##blmlayer", preview.c_str(), ImGuiComboFlags_HeightLarge)) {
+            if (stackActive()) {
+                for (const StackLayer& l : m_stack) {
+                    ImGui::PushID(l.id);
+                    if (ImGui::Selectable(l.name.c_str(), l.id == m_bloomMaskStackId)) {
+                        m_bloomMaskStackId = l.id;
+                        bloomSettingsChanged();
+                    }
+                    ImGui::PopID();
+                }
+            } else {
+                for (const ExrLayer& l : m_exrInfo.layers)
+                    if (ImGui::Selectable(l.label.c_str(), l.label == m_bloomMaskLayer)) {
+                        m_bloomMaskLayer = l.label;
+                        bloomSettingsChanged();
+                    }
+            }
+            ImGui::EndCombo();
+        }
+        break;
+    }
+    case BloomMaskSource::Sequence:
+        if (m_bloomMaskSeq) {
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(ToUtf8(m_bloomMaskSeq->displayName()).c_str());
+            ImGui::SetItemTooltip("%s", ToUtf8(m_bloomMaskSeq->directory).c_str());
+            ImGui::SameLine();
+            if (ImGui::SmallButton(tr(S::BloomMaskRemove))) clearBloomMaskSequence();
+            if (m_bloomMaskMissing > 0) ImGui::TextColored(kWarn, "%d %s", m_bloomMaskMissing, tr(S::BloomMaskMissing));
+        }
+        if (ImGui::Button(tr(S::BloomMaskLoad), ImVec2(ImGui::GetContentRegionAvail().x - InfoSpace(), 0))) defer([this] { loadBloomMaskDialog(); });
+        break;
+    case BloomMaskSource::Crypto:
+        if (!m_loadOpts || !m_loadOpts->cryptoActive()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, kWarn);
+            ImGui::TextWrapped("%s", tr(S::BloomMaskNoCrypto));
+            ImGui::PopStyleColor();
+        }
+        break;
+    default:
+        break;
+    }
+    if (m_bloomMaskSource == BloomMaskSource::None) return;
+
+    const char* channels[] = { tr(S::BloomChLuminance), tr(S::BloomChAlpha), tr(S::BloomChRed), tr(S::BloomChGreen), tr(S::BloomChBlue) };
+    ImGui::BeginDisabled(m_bloomMaskSource == BloomMaskSource::Crypto);   // the coverage is the alpha
+    row(tr(S::BloomMaskChannel));
+    int channel = m_bloomMaskSource == BloomMaskSource::Crypto ? (int)BloomMaskChannel::Alpha : m_bloomMaskChannel;
+    if (ImGui::Combo("##blmchannel", &channel, channels, 5)) {
+        m_bloomMaskChannel = channel;
+        bloomSettingsChanged();
+    }
+    ImGui::EndDisabled();
+    if (ImGui::Checkbox(tr(S::BloomMaskInvert), &m_bloomMaskInvert)) bloomSettingsChanged();
+    const char* targets[] = { tr(S::BloomTargetBoth), tr(S::BloomTargetBloom), tr(S::BloomTargetGlare) };
+    int target = std::clamp(m_bloomMaskTarget - LBG_MASK_BOTH, 0, 2);
+    row(tr(S::BloomMaskTarget));
+    if (ImGui::Combo("##blmtarget", &target, targets, 3)) {
+        m_bloomMaskTarget = LBG_MASK_BOTH + target;
+        bloomSettingsChanged();
+    }
+    Info(tr(S::BloomMaskTargetHint));
+}
+
+void App::drawBloomSection()
+{
+    const float s = m_dpiScale;
+    const bool present = BloomPluginPresent();
+    // In the stack each layer has its own switch (Layers panel); the settings here are shared.
+    bool on = m_bloom, toggled = false;
+    const bool open = Section("bloom", tr(S::Bloom), stackActive() ? nullptr : &on, present,
+                              tr(stackActive() ? S::BloomStackHint : S::BloomHint), toggled);
+    if (toggled) setBloom(on);
+    if (!open) return;
+    ImGui::Indent(6 * s);
+    if (!present) {
+        ImGui::TextColored(kWarn, "%s", tr(S::BloomNotInstalled));
+        ImGui::PushStyleColor(ImGuiCol_Button, kAccentButton);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kAccentButtonHover);
+        if (ImGui::Button(tr(S::BloomGet), ImVec2(-FLT_MIN, 0))) OpenUrl(kBloomStoreUrl);
+        ImGui::PopStyleColor(2);
+        ImGui::Unindent(6 * s);
+        return;
+    }
+    if (!m_bloomLoadError.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, kErr);
+        ImGui::TextWrapped("%s", m_bloomLoadError.c_str());
+        ImGui::PopStyleColor();
+    }
+
+    Settings& st = m_settings;
+    const char* labels[] = { tr(S::BloomIntensity), tr(S::BloomThreshold), tr(S::BloomSoftKnee), tr(S::BloomSize),
+                             tr(S::BloomCore), tr(S::BloomHalo), tr(S::BloomRays), tr(S::BloomGlareStrength),
+                             tr(S::BloomSharpness), tr(S::BloomTaper), tr(S::BloomRotation), tr(S::BloomGrid),
+                             tr(S::BloomPadding), tr(S::DenoiseDevice), tr(S::BloomOutput), tr(S::BloomMaskSource),
+                             tr(S::BloomMaskLayer), tr(S::BloomMaskChannel), tr(S::BloomMaskTarget) };
+    float labelW = 0;
+    for (const char* l : labels) labelW = std::max(labelW, ImGui::CalcTextSize(l).x);
+    // Sub-sections are indented once more: their fields start further right, at the same place.
+    const float fieldX = ImGui::GetCursorPosX() + 6 * s + labelW + 10 * s;
+    auto row = [&](const char* label) {
+        Label(label);
+        ImGui::SameLine(fieldX);
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - InfoSpace());
+    };
+    // The current frame follows the slider at once; every frame is redone on release. Ctrl+click
+    // types a value, which may go past the slider range (not below `minimum`).
+    auto slider = [&](const char* label, const char* id, float* v, float lo, float hi, const char* fmt, bool log,
+                      float minimum, float maximum, const char* info) {
+        row(label);
+        if (ImGui::SliderFloat(id, v, lo, hi, fmt, log ? ImGuiSliderFlags_Logarithmic : 0)) {
+            *v = std::clamp(*v, minimum, maximum);
+            if (ImGui::IsItemActive()) bloomPreview();
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) bloomSettingsChanged();
+        if (info) Info(info);
+    };
+    constexpr float kBig = 100000.0f;
+
+    slider(tr(S::BloomIntensity), "##blint", &st.bloomIntensity, 0.0f, 50.0f, "%.2f", true, 0.0f, kBig, tr(S::BloomIntensityHint));
+    slider(tr(S::BloomThreshold), "##blthr", &st.bloomThreshold, 0.0f, 100.0f, "%.2f", true, 0.0f, kBig, tr(S::BloomThresholdHint));
+    slider(tr(S::BloomSoftKnee), "##blknee", &st.bloomSoftKnee, 0.0f, 1.0f, "%.2f", false, 0.0f, 1.0f, tr(S::BloomSoftKneeHint));
+    slider(tr(S::BloomSize), "##blsize", &st.bloomSize, 0.1f, 10.0f, "%.2f", true, 0.1f, 100.0f, tr(S::BloomSizeHint));
+    slider(tr(S::BloomCore), "##blcore", &st.bloomCore, 0.0f, 200.0f, "%.1f", true, 0.0f, kBig, tr(S::BloomCoreHint));
+    slider(tr(S::BloomHalo), "##blhalo", &st.bloomHalo, 0.0f, 50.0f, "%.2f", true, 0.0f, kBig, tr(S::BloomHaloHint));
+
+    // Glare
+    bool glareToggled = false;
+    if (SubSection("glare", tr(S::BloomGlare), &st.bloomGlare, tr(S::BloomGlareHint), glareToggled, true)) {
+        ImGui::Indent(6 * s);
+        ImGui::BeginDisabled(!st.bloomGlare);
+        row(tr(S::BloomRays));
+        if (ImGui::SliderInt("##blrays", &st.bloomRays, 1, 20, "%d", ImGuiSliderFlags_AlwaysClamp) && ImGui::IsItemActive()) bloomPreview();
+        if (ImGui::IsItemDeactivatedAfterEdit()) bloomSettingsChanged();
+        slider(tr(S::BloomGlareStrength), "##blgstr", &st.bloomGlareStrength, 0.0f, 200.0f, "%.1f", true, 0.0f, kBig, nullptr);
+        slider(tr(S::BloomSharpness), "##blsharp", &st.bloomSharpness, 0.1f, 100.0f, "%.1f", true, 0.01f, 1000.0f, tr(S::BloomSharpnessHint));
+        slider(tr(S::BloomTaper), "##bltaper", &st.bloomTaper, -5.0f, 20.0f, "%.1f", false, -100.0f, 100.0f, tr(S::BloomTaperHint));
+        slider(tr(S::BloomRotation), "##blrot", &st.bloomRotation, 0.0f, 360.0f, "%.0f\xC2\xB0", false, -360.0f, 360.0f, nullptr);
+        if (ImGui::Checkbox(tr(S::BloomGlareOwn), &st.bloomGlareOwn)) bloomSettingsChanged();
+        Info(tr(S::BloomGlareOwnHint));
+        if (st.bloomGlareOwn)
+            slider(tr(S::BloomThreshold), "##blgthr", &st.bloomGlareThreshold, 0.0f, 100.0f, "%.2f", true, 0.0f, kBig, nullptr);
+        ImGui::EndDisabled();
+        ImGui::Unindent(6 * s);
+    }
+    if (glareToggled) bloomSettingsChanged();
+
+    // Mask
+    bool unused = false;
+    if (SubSection("mask", tr(S::BloomMask), nullptr, tr(S::BloomMaskHint), unused, false)) {
+        ImGui::Indent(6 * s);
+        drawBloomMask(fieldX);
+        ImGui::Unindent(6 * s);
+    }
+
+    // Quality
+    if (SubSection("quality", tr(S::Quality), nullptr, nullptr, unused, false)) {
+        ImGui::Indent(6 * s);
+        const int grids[] = { 512, 1024, 2048, 4096 };
+        const char* gridNames[] = { "512", "1024", "2048", "4096" };
+        int gi = 1;
+        for (int i = 0; i < 4; ++i)
+            if (grids[i] == st.bloomGrid) gi = i;
+        row(tr(S::BloomGrid));
+        if (ImGui::Combo("##blgrid", &gi, gridNames, 4)) {
+            st.bloomGrid = grids[gi];
+            bloomSettingsChanged();
+        }
+        Info(tr(S::BloomGridHint));
+        slider(tr(S::BloomPadding), "##blpad", &st.bloomPadding, 0.0f, 0.75f, "%.2f", false, 0.0f, 0.75f, tr(S::BloomPaddingHint));
+        const char* devices[] = { tr(S::DeviceAuto), tr(S::DeviceCpu), tr(S::DeviceGpu) };
+        row(tr(S::DenoiseDevice));
+        if (ImGui::Combo("##bldevice", &st.bloomBackend, devices, 3)) {
+            // Same result on either: the frames already done stay.
+            if (st.bloomBackend == LBG_BACKEND_CPU) ReleaseBloom();
+            BloomSetBackend(st.bloomBackend);
+        }
+        const char* outputs[] = { tr(S::BloomOutputImage), tr(S::BloomOutputOnly) };
+        row(tr(S::BloomOutput));
+        if (ImGui::Combo("##bloutput", &st.bloomOutput, outputs, 2)) bloomSettingsChanged();
+        ImGui::Unindent(6 * s);
+    }
+
+    if (ImGui::SmallButton(tr(S::BloomReset))) {
+        const Settings d;
+        st.bloomIntensity = d.bloomIntensity;
+        st.bloomThreshold = d.bloomThreshold;
+        st.bloomSoftKnee = d.bloomSoftKnee;
+        st.bloomSize = d.bloomSize;
+        st.bloomCore = d.bloomCore;
+        st.bloomHalo = d.bloomHalo;
+        st.bloomGlare = d.bloomGlare;
+        st.bloomRays = d.bloomRays;
+        st.bloomGlareStrength = d.bloomGlareStrength;
+        st.bloomSharpness = d.bloomSharpness;
+        st.bloomTaper = d.bloomTaper;
+        st.bloomRotation = d.bloomRotation;
+        st.bloomGlareOwn = d.bloomGlareOwn;
+        st.bloomGlareThreshold = d.bloomGlareThreshold;
+        st.bloomGrid = d.bloomGrid;
+        st.bloomPadding = d.bloomPadding;
+        st.bloomOutput = d.bloomOutput;
+        bloomSettingsChanged();
+    }
+
+    if (bloomInUse()) {
+        const BloomStatus bs = GetBloomStatus();
+        if (!bs.device.empty()) ImGui::TextDisabled("%s", bs.device.c_str());
+        if (bs.frames > 0) ImGui::TextDisabled("%.0f %s", bs.lastMs, tr(S::MsPerFrame));
+        if (!bs.gpuError.empty() && st.bloomBackend != LBG_BACKEND_CPU) ImGui::TextColored(kWarn, "GPU: %s", bs.gpuError.c_str());
+        if (!bs.error.empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, kErr);
+            ImGui::TextWrapped("%s", bs.error.c_str());
+            ImGui::PopStyleColor();
+        }
+    }
+    ImGui::Unindent(6 * s);
 }
 
 // ---------------------------------------------------------------------------

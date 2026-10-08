@@ -2,6 +2,7 @@
 #include "ColorManager.h"
 #include "Image.h"
 #include "TextureUploader.h"
+#include "Finishing.h"
 
 #include <string>
 #include <vector>
@@ -59,6 +60,9 @@ public:
     // Renders with alpha write premultiplied instead of straight color.
     void setPremultipliedOutput(bool on) { m_premultOut = on; }
     void setCheck(CheckMode m) { m_check = m; }
+    void setFinishing(const FinishingSettings& settings, int sourceFrame);
+    void setBackground(const ViewerBackground& settings, const ImagePtr& reference);
+    const std::string& finishingError() const { return m_finishingError; }
 
     // A/B compare with the single image: b (null = off) goes through its own display
     // transform. wipe: split position across the image (0..1); swap: B on the left / shown.
@@ -109,8 +113,12 @@ private:
                       OCIO::DynamicPropertyDoubleRcPtr& exposure, OCIO::DynamicPropertyDoubleRcPtr& gamma);
     void bindOcio(const Program& p);     // LUT textures (units 1..) and uniforms
     // matte / alphaMode: the uMatte / uAlphaMode of kFragmentMain; check: CheckMode.
-    void drawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
-                     unsigned tex, int matte, int alphaMode, int check);
+    bool drawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
+                     unsigned tex, int matte, int alphaMode, int check, bool viewer = false);
+    void drawRawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
+                        unsigned tex, int matte, int alphaMode, int check, bool viewer);
+    unsigned finishTexture(const Program& p, unsigned tex, int matte, int alphaMode, bool viewer);
+    void releaseFinishing();
     int sourceMatte() const;             // the single image's or the composite's
     int sourceAlpha() const;
     void drawCompare(int fbW, int fbH, int vx, int vy, int vw, int vh, float zoom, float panX, float panY, ChannelMode channel,
@@ -126,6 +134,15 @@ private:
 
     unsigned m_vao = 0, m_vbo = 0;
     Program m_display;
+    Program m_finishProgram, m_finishDisplay;
+    unsigned m_finishFbo = 0, m_finishTex[2] = {};
+    int m_finishW = 0, m_finishH = 0;
+    FinishingSettings m_finishing;
+    int m_sourceFrame = 0;
+    std::string m_finishingError;
+    ViewerBackground m_background;
+    ImagePtr m_backgroundImage;
+    unsigned m_backgroundTex = 0;
     unsigned m_fbo = 0, m_fboTex = 0;
     int m_fboW = 0, m_fboH = 0;
     bool m_fbo16 = false;
