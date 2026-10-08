@@ -148,7 +148,8 @@ void App::drawUI()
     if (m_cryptoPanel || m_stackPanel) m_infoPanel = false;   // one side panel at a time
     if (m_cryptoPanel || m_stackPanel || m_infoPanel) m_filterPanel = false;   // its button closes the others
     const bool panel = m_uiVisible && m_seq && (m_cryptoPanel || m_stackPanel || m_infoPanel || m_filterPanel);
-    m_panelW = panel ? std::round((m_stackPanel || m_filterPanel ? 330 : m_cryptoPanel ? 310 : 360) * m_dpiScale) : 0.0f;
+    m_panelW = panel ? std::round((m_filterPanel ? 420 : m_stackPanel ? 330 : m_cryptoPanel ? 310 : 360) * m_dpiScale) : 0.0f;
+    if(m_filterPanel)m_panelW=std::min(m_panelW,std::max(250.f,vp->Size.x*.65f));
     if (m_panelW > 0) {
         const float px = vp->Pos.x + vp->Size.x - m_panelW, py = vp->Pos.y + m_topBarH;
         if (m_stackPanel) drawStackPanel(px, py, m_panelW, vh);

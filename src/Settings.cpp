@@ -1,5 +1,8 @@
 #include "Settings.h"
 #include "Platform.h"
+#include "GradeMath.h"
+#include <type_traits>
+#include <iomanip>
 
 #include <algorithm>
 #include <cmath>
@@ -55,14 +58,13 @@ void Settings::load()
         else if (k == "guideSafe") guideSafe = toInt(0) != 0;
         else if (k == "guideCenter") guideCenter = toInt(0) != 0;
         else if (k == "guideThirds") guideThirds = toInt(0) != 0;
-        else if (k == "grade.contrast") grade.contrast = toFloat(1, 0.25, 4);
-        else if (k == "grade.pivot") grade.pivot = toFloat(0.18f, 0.01f, 1);
-        else if (k == "grade.shadows") grade.shadows = toFloat(0, -2, 2);
-        else if (k == "grade.highlights") grade.highlights = toFloat(0, -2, 2);
-        else if (k == "grade.blacks") grade.blacks = toFloat(0, -2, 2);
-        else if (k == "grade.whites") grade.whites = toFloat(0, -2, 2);
-        else if (k == "grade.saturation") grade.saturation = toFloat(1, 0, 2);
-        else if (k == "grade.vibrance") grade.vibrance = toFloat(0, -1, 1);
+        else if (k.rfind("grade.",0)==0) {
+            VisitGradeFields(grade,[&](const char* name,auto& value,double lo,double hi) {
+                if(k!=name || k=="grade.enabled" || k=="grade.bypass")return;
+                using T=std::remove_reference_t<decltype(value)>;
+                value=static_cast<T>(toFloat(float(value),float(lo),float(hi)));
+            });
+        }
         else if (k == "sharpenAmount") finishing.sharpenAmount = toFloat(finishing.sharpenAmount, 0.000f, 3.000f);
         else if (k == "sharpenRadius") finishing.sharpenRadius = toFloat(finishing.sharpenRadius, 0.500f, 10.000f);
         else if (k == "sharpenThreshold") finishing.sharpenThreshold = toFloat(finishing.sharpenThreshold, 0.000f, 0.200f);
@@ -152,6 +154,7 @@ void Settings::load()
         else if (k == "winH") winH = std::max(300, toInt(760));
         else if (k == "winMaximized") winMaximized = toInt(0) != 0;
     }
+    if(!ValidGradeCurves(grade)){grade.curves={};grade.curveSplit={-4,0,4};}
 }
 
 void Settings::save() const
@@ -218,14 +221,10 @@ void Settings::save() const
       << "\nbackgroundG=" << background.color[1] << "\nbackgroundB=" << background.color[2]
       << "\ncheckerSize=" << background.checkerSize << "\ncheckerDark=" << background.checkerDark
       << "\ncheckerLight=" << background.checkerLight << "\nbackgroundPath=" << backgroundPath << "\n";
-    o << "grade.contrast=" << grade.contrast << "\n";
-    o << "grade.pivot=" << grade.pivot << "\n";
-    o << "grade.shadows=" << grade.shadows << "\n";
-    o << "grade.highlights=" << grade.highlights << "\n";
-    o << "grade.blacks=" << grade.blacks << "\n";
-    o << "grade.whites=" << grade.whites << "\n";
-    o << "grade.saturation=" << grade.saturation << "\n";
-    o << "grade.vibrance=" << grade.vibrance << "\n";
+    o << std::setprecision(9);
+    VisitGradeFields(grade,[&](const char* name,const auto& value,double,double) {
+        if(std::string(name)!="grade.enabled" && std::string(name)!="grade.bypass")o << name << "=" << value << "\n";
+    });
     for (auto& r : recentConfigs) o << "recentConfig=" << r << "\n";
     for (auto& r : recentFiles) o << "recentFile=" << r << "\n";
     for (auto& r : recentLuts) o << "recentLut=" << r << "\n";

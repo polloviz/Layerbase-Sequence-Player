@@ -174,6 +174,24 @@ int main(int argc, char**) {
             grade.bypass=true;viewer.setGrade(grade);float original=value(render(solid(input,input,input)),32,32);
             require(changed>original,"tone zone must brighten its range");
         }
+        require(viewer.setProcessor(nullptr,err),"curve passthrough");
+        grade=GradeSettings{};grade.enabled=grade.curvesEnabled=true;viewer.setGrade(grade);
+        require(render(gray)==base,"identity curves exact bypass");
+        grade.curves[0].count=4;grade.curves[0].points={{{0,0},{.125f,.2f},{.5f,.55f},{1,1}}};
+        const auto coeff=BuildGradeCurves(grade);
+        float previous=-1;
+        for(int i=0;i<=1000;++i){float y=EvaluateGradeCurve(coeff,0,i/1000.f);require(y>=previous&&y<=1,"monotone curve cannot oscillate or overshoot");previous=y;}
+        viewer.setGrade(grade);auto curved=render(solid(.18f,.18f,.18f,.25f));
+        require(closeEnough(value(curved,32,32),.18f*(std::exp2(1.6f)-1),.003f),"GPU curve passes control points in log domain");
+        require(closeEnough(value(curved,32,32,3),.25f),"curves preserve alpha");
+        grade.curves[1]=grade.curves[0];grade.curves[0]=GradeCurve{};viewer.setGrade(grade);
+        auto redCurve=render(solid(.18f,.18f,.18f));
+        require(value(redCurve,32,32)>value(redCurve,32,32,1)&&closeEnough(value(redCurve,32,32,1),.18f),"RGB curve must affect only selected component");
+        viewer.setImage(solid(128,-.1f,.18f,.5f));viewer.setAlphaMode(AlphaMode::Straight);std::vector<float> curveHdr;
+        require(viewer.renderFloatToMemory(false,curveHdr)&&std::isfinite(curveHdr[0])&&curveHdr[0]>45.9f&&curveHdr[1]<0,"curves extend HDR and negative values without 0..1 clipping");
+        grade.curves={};grade.curveTone={1,1,1,1};viewer.setGrade(grade);
+        require(closeEnough(value(render(solid(.18f,.18f,.18f)),32,32),.36f),"parametric weights sum to one stop");
+        grade.bypass=true;viewer.setGrade(grade);require(render(gray)==base,"grade bypass includes curves");
         viewer.setGrade(GradeSettings{});require(viewer.setProcessor(nullptr,err),"reset grade pipeline");
         f=FinishingSettings{};viewer.setFinishing(f,1001);viewer.setImage(solid(8,-2,.25f,.5f));viewer.setAlphaMode(AlphaMode::Straight);
         std::vector<float> floats;

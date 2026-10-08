@@ -40,6 +40,7 @@ void App::drawFinishingSection()
         if(ImGui::Button(tr(S::FinishReset))){bool enabled=g.enabled;g=GradeSettings{};g.enabled=enabled;}
         ImGui::TreePop();
     }
+    drawAdvancedGrade();
     ImGui::EndDisabled();
     auto& f = m_settings.finishing;
     const FinishingSettings defaults;

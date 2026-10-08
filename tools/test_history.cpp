@@ -18,5 +18,10 @@ int main(){try{
     s.finishing.vignette=true;s.defirefly.enabled=true;filters.observe(s,false);
     auto old=filters.undo();check(old&&!old->finishing.vignette&&!old->defirefly.enabled,"filter settings roundtrip");
     check(filters.redo()==s,"filter redo roundtrip");
+    auto beforeGrade=s;
+    s.grade.curvesEnabled=true;s.grade.curves[0].count=3;s.grade.curves[0].points={{{0,0},{.25f,.3f},{1,1}}};
+    filters.observe(s,true);s.grade.curves[0].points[1].y=.4f;filters.observe(s,false);
+    check(filters.undo()==beforeGrade,"curve drag undo must restore all control points");
+    check(filters.redo()==s,"curve drag redo must restore final position");
     puts("PASS history: coalescing, cancelled drag, redo invalidation, bound, filter state");return 0;
 }catch(const std::exception& e){fprintf(stderr,"FAIL %s\n",e.what());return 1;}}

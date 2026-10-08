@@ -4,6 +4,18 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(GradeCurves, "Curves", "Curve") \
+    X(GradeCurvesEnable, "Enable curves", "Attiva curve") \
+    X(GradeCurveHelp, "Double-click to add; drag to move; right-click to remove an interior point. Ctrl-click numeric sliders for precise values.", "Doppio clic per aggiungere; trascina per spostare; clic destro per eliminare un punto interno. Ctrl+clic sui cursori per valori precisi.") \
+    X(GradeCurveDomain, "Log scale: 0 = black, 0.125 = 18% gray, 1 = 45.9 linear. Master then RGB; endpoint slopes extend negative/HDR values without clipping to 0..1.", "Scala log: 0 = nero, 0.125 = grigio 18%, 1 = 45.9 lineare. Master poi RGB; oltre gli estremi la pendenza prolunga i valori negativi/HDR senza taglio a 0..1.") \
+    X(GradeMaster, "Master", "Master") \
+    X(GradeCurveInput, "Input (log)", "Ingresso (log)") \
+    X(GradeCurveOutput, "Output (log)", "Uscita (log)") \
+    X(GradeCurveReset, "Reset this curve", "Ripristina questa curva") \
+    X(GradeParametric, "Parametric tones", "Toni parametrici") \
+    X(GradeSplitLow, "Dark / shadow boundary", "Confine neri / ombre") \
+    X(GradeSplitMid, "Shadow / light boundary", "Confine ombre / luci") \
+    X(GradeSplitHigh, "Light / highlight boundary", "Confine luci / bianchi") \
     X(ExportImages, "Export image sequence", "Esporta sequenza immagini") \
     X(ImageFolder, "Output folder", "Cartella di uscita") \
     X(ImageBrowse, "Choose folder...", "Scegli cartella...") \

@@ -72,6 +72,8 @@ add_executable(SequencePlayer WIN32
     src/GLFinishing.cpp
     src/Grade.h
     src/GradeShader.h
+    src/GradeMath.h
+    src/GradeUI.cpp
     src/Finishing.h
     src/FinishingUI.cpp
     src/FilterWidgets.h

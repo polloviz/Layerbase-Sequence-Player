@@ -18,7 +18,7 @@ def run(source,target,expected=0,args=(),**extra):
     p=subprocess.run([str(app),str(source),*args],env=env,startupinfo=startup,timeout=30)
     assert p.returncode==expected,(source,p.returncode,expected)
 first=root/'edit.lbsp';second=root/'again.lbsp'
-run(root/'beauty.1001.png',first,SP_TEST_FINISH='sharpen,deband,vignette,grain,defirefly',SP_TEST_STACK=str(root/'pass.1001.png'),SP_TEST_GRADE='1')
+run(root/'beauty.1001.png',first,SP_TEST_FINISH='sharpen,deband,vignette,grain,defirefly',SP_TEST_STACK=str(root/'pass.1001.png'),SP_TEST_GRADE='1',SP_TEST_GRADE_ADVANCED='curves')
 run(first,second)
 text=first.read_text(encoding='utf-8');assert text==second.read_text(encoding='utf-8'),'state changed on reopen'
 assert str(root) not in text,'media paths should be relative'
@@ -30,7 +30,7 @@ for f in root.glob('*.png'):shutil.copy2(f,moved/f.name)
 shutil.copy2(first,moved/first.name)
 run(moved/first.name,moved/'again.lbsp')
 assert text==(moved/'again.lbsp').read_text(encoding='utf-8'),'relocation changed state'
-for name,bad in [('version',text.replace('version: 1','version: 999')),('missing',text.replace('beauty.1001.png','absent.png')),('parameter',text.replace('finishing.grainSize: 1','finishing.grainSize: .nan'))]:
+for name,bad in [('version',text.replace('version: 1','version: 999')),('missing',text.replace('beauty.1001.png','absent.png')),('parameter',text.replace('finishing.grainSize: 1','finishing.grainSize: .nan')),('curve-order',text.replace('grade.curve0.point1.x: 0.25','grade.curve0.point1.x: 0')),('curve-split',text.replace('grade.curveSplit0: -5','grade.curveSplit0: 8'))]:
     source=root/(name+'.lbsp');source.write_text(bad,encoding='utf-8')
     target=root/(name+'-result.lbsp')
     if target.exists():target.unlink()

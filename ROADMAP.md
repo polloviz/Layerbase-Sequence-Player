@@ -551,3 +551,12 @@ Metadati descrittivi della pipeline nei file; non viene incorporato un profilo I
 **Verifiche:** build Release, quattro suite CTest (GPU, Defirefly, cronologia, writer) e test applicativi immagini, progetti e ProRes superati. Coperti precisione reale dei quattro formati, EXR FLOAT a 70000, luminanza Y con alpha, AOV misti half/float e overscan, alpha alla riapertura, grade, proxy, numerazione con buchi, annullamento, collisioni e protezione sorgenti. Dialogo italiano verificato visivamente.
 
 **Costi:** nessun buffer di export allocato all'avvio. Durante la consegna, capture RGBA32F (circa 32 MiB HD / 127 MiB 4K), readback CPU e buffer temporanei dell'encoder; vengono rilasciati al termine. Il readback GPU resta sincrono, la codifica passa al worker. I sorgenti F32 richiedono 16 byte/pixel in cache contro gli 8 dei sorgenti half; il budget esistente continua a contare i byte effettivi. Nessun nuovo benchmark completo a cache fredda.
+
+
+## Curve del grade implementate - 8 ottobre 2026
+
+Curve master e R/G/B a punti (2..9), inserimento con doppio clic, trascinamento, rimozione dei punti interni con clic destro e coordinate numeriche. Interpolazione cubica Hermite monotona per tratto, senza overshoot; master prima dei canali. Scala log scene-linear con 18% a 0.125 e 45.9 a 1; pendenze degli estremi prolungate nel dominio log per negativi e HDR. Protezione estrema a esponente 120 per evitare overflow float; nessun clamp a 0..1. Curve neutre bypassate esattamente.
+
+Quattro zone parametriche in EV con tre confini regolabili, transizioni morbide e nessuna analisi per frame. Attivazione/reset modulo e reset singola curva, pannello filtri ampliato. Condivisione del motore tra viewer ed export lineare/display, Undo/Redo e progetti; campi aggiuntivi opzionali nel formato v1. Punti disordinati e confini non validi rifiutati all'apertura del progetto. Coefficienti ricostruiti solo quando cambiano i punti, uniformi nello shader esistente: nessuna texture o nuova lettura dei media. Build Release, test GPU su interpolazione/HDR/alpha, cronologia e roundtrip progetto superati; nessun nuovo benchmark a cache fredda.
+
+Color Mixer e ruote sono i prossimi moduli di questo incremento. Bilanciamento con contagocce, colore selettivo, texture/clarity e maschere comuni restano da implementare.

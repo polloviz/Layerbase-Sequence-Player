@@ -3,7 +3,7 @@
 #include "Image.h"
 #include "TextureUploader.h"
 #include "Finishing.h"
-#include "Grade.h"
+#include "GradeMath.h"
 
 #include <string>
 #include <vector>
@@ -51,7 +51,7 @@ public:
 
     // Display transform (image or working space -> display); null = passthrough.
     bool setProcessor(const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err, const OCIO::ConstGPUProcessorRcPtr& gradeInput=nullptr);
-    void setGrade(const GradeSettings& settings) {m_grade=settings;}
+    void setGrade(const GradeSettings& settings);
     void setGradeLuma(const std::array<float,3>& weights) {m_gradeLuma=weights;}
     // Input transforms of the composite layers; null = passthrough.
     bool setInputTransforms(const std::vector<OCIO::ConstGPUProcessorRcPtr>& procs, std::string& err);
@@ -149,6 +149,7 @@ private:
     int m_finishW = 0, m_finishH = 0;
     FinishingSettings m_finishing;
     GradeSettings m_grade;
+    GradeCurveCoefficients m_gradeCurves;
     std::array<float,3> m_gradeLuma={.2126f,.7152f,.0722f};
     int m_sourceFrame = 0;
     std::string m_finishingError;

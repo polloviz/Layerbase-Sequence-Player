@@ -177,6 +177,13 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     }
     if (const wchar_t* test = _wgetenv(L"SP_TEST_BACKGROUND")) m_settings.background.mode = std::clamp(_wtoi(test), 0, 4);
     if(_wgetenv(L"SP_TEST_GRADE")) {auto& g=m_settings.grade;g.enabled=true;g.contrast=1.2f;g.shadows=.4f;g.highlights=-.3f;g.saturation=1.15f;g.vibrance=.3f;}
+    if(const auto* advanced=_wgetenv(L"SP_TEST_GRADE_ADVANCED")) {
+        auto& g=m_settings.grade;g.enabled=true;
+        if(wcsstr(advanced,L"curves")) {
+            g.curvesEnabled=true;g.curves[0].count=3;g.curves[0].points={{{0,0},{.25f,.3f},{1,1}}};
+            g.curveTone={.1f,-.15f,.2f,-.1f};g.curveSplit={-5,.25f,5};
+        }
+    }
     if (const wchar_t* d = _wgetenv(L"SP_TEST_DENOISE")) {
         m_settings.denoiseEngine = std::wstring(d).rfind(L"optix", 0) == 0 ? 1 : 0;
         m_settings.optixTemporal = std::wstring(d) == L"optix-temporal";

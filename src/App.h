@@ -290,6 +290,7 @@ private:
     void drawBloomSection();
     void drawDenoiseSection();
     void drawFinishingSection();
+    void drawAdvancedGrade();
     void drawBackgroundMenu();
     void loadBackground(const std::wstring& path);
     ImagePtr stackImage(const FrameSetPtr& set, const StackLayer& s) const;   // filtered, else as decoded

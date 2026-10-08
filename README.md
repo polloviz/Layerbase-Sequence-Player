@@ -213,3 +213,6 @@ python tools/test_image_exports.py build/Release/SequencePlayer.exe build/Releas
 ```
 
 Formats: `png16`, `tiff16`, `exr-half`, `exr-float`. Optional `--no-image-alpha` / `--image-premultiplied`. Numbering uses source numbers unless `--start-number` is supplied; missing source frames are skipped. CLI exits 0 on success, 1 on failure and 2 on cancellation. Building the writer uses the existing TIFF/OpenEXR dependencies plus an explicit ZLIB dependency.
+
+
+- Grade curves: master and RGB, 2..9 control points with monotone cubic interpolation. Double-click to add, drag to move, right-click an interior point to remove; numeric coordinates and per-curve reset. Scene-linear log coordinates: 0 = black, 0.125 = 18% gray, 1 = 45.9. Endpoint slopes extend the signed log domain beyond the editor; extreme exponents are capped at 120 to avoid float overflow. Four parametric EV zones with movable boundaries. Included in Undo/Redo, projects and both image export domains; identity curves bypass exactly. No additional GPU buffers or source reads.

@@ -1,5 +1,6 @@
 #include "ProjectIO.h"
 #include "Platform.h"
+#include "GradeMath.h"
 #include <fstream>
 #include <windows.h>
 
@@ -16,6 +17,7 @@ FilterSettings Filters(const YAML::Node& n) {
         using T=std::remove_reference_t<decltype(value)>;
         value=Number<T>(n,name,value,lo,hi);
     });
+    Require(ValidGradeCurves(s.grade),"Invalid grade curve points or tonal boundaries");
     return s;
 }
 YAML::Node Load(const std::filesystem::path& path) {

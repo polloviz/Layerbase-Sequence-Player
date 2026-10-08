@@ -1,10 +1,46 @@
 #pragma once
+#include <array>
+#include <string>
+struct GradeCurvePoint {
+    float x=0,y=0;
+    bool operator==(const GradeCurvePoint&) const=default;
+};
+struct GradeCurve {
+    int count=2;
+    std::array<GradeCurvePoint,9> points{{{0,0},{1,1}}};
+    bool operator==(const GradeCurve&) const=default;
+};
 // RGB in the config's scene_linear role, before exposure/LUT/view. Alpha untouched.
 struct GradeSettings {
     bool enabled=false,bypass=false;
     float contrast=1,pivot=.18f;
     float shadows=0,highlights=0,blacks=0,whites=0; // weighted exposure adjustments (stops)
     float saturation=1,vibrance=0;
+    bool curvesEnabled=false;
+    std::array<GradeCurve,4> curves; // master, R, G, B; log2(1 + value/.18) / 8
+    std::array<float,4> curveTone{}; // parametric zones, stops
+    std::array<float,3> curveSplit{{-4,0,4}}; // boundaries relative to middle gray
     bool operator==(const GradeSettings&) const=default;
     bool active() const {return enabled&&!bypass;}
 };
+
+// Used by preferences and projects; additions default safely in older projects.
+template<class T,class F> void VisitGradeFields(T& g,F f) {
+    f("grade.enabled",g.enabled,0,1);f("grade.bypass",g.bypass,0,1);
+    f("grade.contrast",g.contrast,.25,4);f("grade.pivot",g.pivot,.01,1);
+    f("grade.shadows",g.shadows,-2,2);f("grade.highlights",g.highlights,-2,2);
+    f("grade.blacks",g.blacks,-2,2);f("grade.whites",g.whites,-2,2);
+    f("grade.saturation",g.saturation,0,2);f("grade.vibrance",g.vibrance,-1,1);
+    f("grade.curvesEnabled",g.curvesEnabled,0,1);
+    for(int c=0;c<4;++c) {
+        const auto key="grade.curve"+std::to_string(c);
+        f((key+".count").c_str(),g.curves[c].count,2,9);
+        for(int p=0;p<9;++p) {
+            const auto point=key+".point"+std::to_string(p);
+            f((point+".x").c_str(),g.curves[c].points[p].x,0,1);
+            f((point+".y").c_str(),g.curves[c].points[p].y,0,1);
+        }
+        f(("grade.curveTone"+std::to_string(c)).c_str(),g.curveTone[c],-2,2);
+    }
+    for(int i=0;i<3;++i)f(("grade.curveSplit"+std::to_string(i)).c_str(),g.curveSplit[i],-10,10);
+}

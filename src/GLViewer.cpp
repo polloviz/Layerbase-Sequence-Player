@@ -5,6 +5,11 @@
 #include <algorithm>
 #include <cmath>
 
+void GLViewer::setGrade(const GradeSettings& settings) {
+    if(settings.curves!=m_grade.curves && ValidGradeCurves(settings))m_gradeCurves=BuildGradeCurves(settings);
+    m_grade=settings;
+}
+
 static const char* kVertexShader = R"(#version 400 core
 layout(location = 0) in vec2 aPos;
 uniform vec4 uRect;          // NDC x0, y0, x1, y1
@@ -843,6 +848,14 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform4f(glGetUniformLocation(p.id,"uGradeBasic"),m_grade.contrast,m_grade.pivot,m_grade.saturation,m_grade.vibrance);
     glUniform4f(glGetUniformLocation(p.id,"uGradeTone"),m_grade.shadows,m_grade.highlights,m_grade.blacks,m_grade.whites);
     glUniform3fv(glGetUniformLocation(p.id,"uGradeLuma"),1,m_gradeLuma.data());
+    glUniform1i(glGetUniformLocation(p.id,"uGradeCurves"),m_grade.curvesEnabled?1:0);
+    if(grade&&m_grade.curvesEnabled) {
+    glUniform4iv(glGetUniformLocation(p.id,"uGradeCurveCount"),1,m_gradeCurves.counts.data());
+    glUniform4fv(glGetUniformLocation(p.id,"uGradeCurveCoeff[0]"),32,m_gradeCurves.coefficients[0].data());
+    glUniform2fv(glGetUniformLocation(p.id,"uGradeCurveRange[0]"),32,m_gradeCurves.ranges[0].data());
+    glUniform4fv(glGetUniformLocation(p.id,"uGradeCurveTone"),1,m_grade.curveTone.data());
+    glUniform3fv(glGetUniformLocation(p.id,"uGradeCurveSplit"),1,m_grade.curveSplit.data());
+    }
     glUniform1f(glGetUniformLocation(p.id,"uLinearExposure"),m_exposure);
 
     glActiveTexture(GL_TEXTURE0);

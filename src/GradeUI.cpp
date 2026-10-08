@@ -1,0 +1,95 @@
+#include "App.h"
+#include "I18n.h"
+#include "FilterWidgets.h"
+#include "GradeMath.h"
+#include <imgui.h>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+void GradeSlider(S label,float& value,float lo,float hi,const char* format="%.3f") {
+    ImGui::TextUnformatted(tr(label));ImGui::SetNextItemWidth(-1);
+    const std::string id=std::string("##")+tr(label);
+    ImGui::SliderFloat(id.c_str(),&value,lo,hi,format,ImGuiSliderFlags_AlwaysClamp);
+}
+void CurveEditor(GradeSettings& grade,int channel) {
+    auto& curve=grade.curves[channel];
+    ImGui::PushID(channel);
+    int selected=ImGui::GetStateStorage()->GetInt(ImGui::GetID("selection"),0);
+    bool dragging=ImGui::GetStateStorage()->GetBool(ImGui::GetID("dragpoint"),false);
+    selected=std::clamp(selected,0,curve.count-1);
+    const auto start=ImGui::GetCursorScreenPos();const float side=std::max(150.f,ImGui::GetContentRegionAvail().x);
+    const float height=std::min(side,250.f*ImGui::GetIO().FontGlobalScale);
+    ImGui::InvisibleButton("curve",ImVec2(side,height),ImGuiButtonFlags_MouseButtonLeft|ImGuiButtonFlags_MouseButtonRight);
+    auto* draw=ImGui::GetWindowDrawList();
+    auto screen=[&](float x,float y){return ImVec2(start.x+x*side,start.y+(1-y)*height);};
+    auto mouse=ImGui::GetIO().MousePos;
+    const float x=std::clamp((mouse.x-start.x)/side,0.f,1.f),y=std::clamp(1-(mouse.y-start.y)/height,0.f,1.f);
+    int nearest=-1;float best=100;
+    for(int i=0;i<curve.count;++i) {
+        auto p=screen(curve.points[i].x,curve.points[i].y);float d=(p.x-mouse.x)*(p.x-mouse.x)+(p.y-mouse.y)*(p.y-mouse.y);
+        if(d<best){best=d;nearest=i;}
+    }
+    if(ImGui::IsItemHovered()) {
+        if(ImGui::IsMouseClicked(0)){dragging=nearest>=0;if(dragging)selected=nearest;}
+        if(ImGui::IsMouseDoubleClicked(0)&&nearest<0&&curve.count<9&&x>.0001f&&x<.9999f) {
+            int at=1;while(at<curve.count&&curve.points[at].x<x)++at;
+            if(x-curve.points[at-1].x>=.0001f&&curve.points[at].x-x>=.0001f) {
+                for(int i=curve.count;i>at;--i)curve.points[i]=curve.points[i-1];
+                curve.points[at]={x,y};++curve.count;selected=at;dragging=true;
+            }
+        }
+        if(ImGui::IsMouseClicked(1)&&nearest>0&&nearest<curve.count-1) {
+            for(int i=nearest;i<curve.count-1;++i)curve.points[i]=curve.points[i+1];
+            curve.points[--curve.count]={};selected=std::min(selected,curve.count-1);
+        }
+    }
+    const bool interior=selected>0&&selected<curve.count-1;
+    const float lo=interior?curve.points[selected-1].x+.00011f:curve.points[selected].x;
+    const float hi=interior?curve.points[selected+1].x-.00011f:curve.points[selected].x;
+    if(dragging&&ImGui::IsItemActive()&&ImGui::IsMouseDragging(0)) {
+        auto& p=curve.points[selected];p.y=y;
+        if(interior&&lo<=hi)p.x=std::clamp(x,lo,hi);
+    }
+    draw->AddRectFilled(start,ImVec2(start.x+side,start.y+height),IM_COL32(22,23,27,255));
+    for(int i=0;i<=4;++i) {
+        draw->AddLine(screen(i/4.f,0),screen(i/4.f,1),IM_COL32(65,66,70,255));
+        draw->AddLine(screen(0,i/4.f),screen(1,i/4.f),IM_COL32(65,66,70,255));
+    }
+    draw->AddLine(screen(0,0),screen(1,1),IM_COL32(80,80,84,255));
+    const ImU32 colors[]={IM_COL32(235,235,235,255),IM_COL32(245,92,92,255),IM_COL32(91,218,134,255),IM_COL32(97,157,255,255)};
+    const auto coefficients=BuildGradeCurves(grade);
+    for(int i=1;i<=128;++i)draw->AddLine(screen((i-1)/128.f,EvaluateGradeCurve(coefficients,channel,(i-1)/128.f)),screen(i/128.f,EvaluateGradeCurve(coefficients,channel,i/128.f)),colors[channel],2);
+    for(int i=0;i<curve.count;++i)draw->AddCircleFilled(screen(curve.points[i].x,curve.points[i].y),i==selected?5.f:3.5f,colors[channel]);
+    ImGui::TextWrapped("%s",tr(S::GradeCurveHelp));
+    auto& p=curve.points[selected];
+    ImGui::BeginDisabled(!interior||lo>hi);
+    GradeSlider(S::GradeCurveInput,p.x,lo<=hi?lo:p.x,lo<=hi?hi:p.x,"%.4f");
+    ImGui::EndDisabled();GradeSlider(S::GradeCurveOutput,p.y,0,1,"%.4f");
+    if(ImGui::Button(tr(S::GradeCurveReset))){curve=GradeCurve{};selected=0;}
+    if(!ImGui::IsMouseDown(0))dragging=false;
+    ImGui::GetStateStorage()->SetBool(ImGui::GetID("dragpoint"),dragging);
+    ImGui::GetStateStorage()->SetInt(ImGui::GetID("selection"),selected);ImGui::PopID();
+}
+}
+void App::drawAdvancedGrade() {
+    auto& g=m_settings.grade;
+    if(_wgetenv(L"SP_TEST_GRADE_UI"))ImGui::SetNextItemOpen(true,ImGuiCond_Once);
+    if(ImGui::TreeNode("##curves","%s",tr(S::GradeCurves))) {
+        FilterCheckbox(tr(S::GradeCurvesEnable),&g.curvesEnabled);
+        ImGui::TextWrapped("%s",tr(S::GradeCurveDomain));
+        static int channel=0;const char* channels[]={tr(S::GradeMaster),"R","G","B"};
+        ImGui::SetNextItemWidth(-1);ImGui::Combo("##curveChannel",&channel,channels,4);
+        CurveEditor(g,channel);
+        if(ImGui::TreeNode("##parametric","%s",tr(S::GradeParametric))) {
+            const S names[]={S::GradeBlacks,S::GradeShadows,S::GradeHighlights,S::GradeWhites};
+            for(int i=0;i<4;++i)GradeSlider(names[i],g.curveTone[i],-2,2,"%+.2f EV");
+            GradeSlider(S::GradeSplitLow,g.curveSplit[0],-10,g.curveSplit[1]-.25f,"%+.2f EV");
+            GradeSlider(S::GradeSplitMid,g.curveSplit[1],g.curveSplit[0]+.25f,g.curveSplit[2]-.25f,"%+.2f EV");
+            GradeSlider(S::GradeSplitHigh,g.curveSplit[2],g.curveSplit[1]+.25f,10,"%+.2f EV");
+            ImGui::TreePop();
+        }
+        if(ImGui::Button(tr(S::FinishReset))){g.curves={};g.curveTone={};g.curveSplit={-4,0,4};}
+        ImGui::TreePop();
+    }
+}
