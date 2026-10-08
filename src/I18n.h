@@ -4,6 +4,25 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(ExportImages, "Export image sequence", "Esporta sequenza immagini") \
+    X(ImageFolder, "Output folder", "Cartella di uscita") \
+    X(ImageBrowse, "Choose folder...", "Scegli cartella...") \
+    X(ImagePrefix, "Filename prefix", "Prefisso file") \
+    X(ImageFormat, "Image format", "Formato immagini") \
+    X(ImageLinear, "Scene-linear HDR", "HDR lineare") \
+    X(ImageLinearHint, "EXR in the OCIO scene-linear working space: source filters, composite, grade and exposure. Excludes LUT, view, gamma and display finishing. Full resolution.", "EXR nello spazio lineare OCIO: filtri sorgente, composito, grade ed esposizione. Esclude LUT, vista, gamma e finitura display. Piena risoluzione.") \
+    X(ImageDisplayHint, "Current display result including grade, OCIO/LUT and finishing. RGB, full resolution; viewer backgrounds and diagnostic previews excluded. Integer outputs clamp to 0..1.", "Risultato display con grade, OCIO/LUT e finitura. RGB, piena risoluzione; esclusi sfondi viewer e anteprime diagnostiche. I formati interi limitano i valori a 0..1.") \
+    X(ImageAlpha, "Keep alpha", "Mantieni alpha") \
+    X(ImagePremult, "Premultiplied RGB", "RGB premoltiplicato") \
+    X(ImageFirst, "First source frame", "Primo frame sorgente") \
+    X(ImageLast, "Last source frame", "Ultimo frame sorgente") \
+    X(ImageSourceNumbers, "Keep source frame numbers", "Mantieni numeri frame sorgenti") \
+    X(ImageStartNumber, "Output starts at", "Numerazione da") \
+    X(ImagePadding, "Number of digits", "Numero di cifre") \
+    X(ImageOverwriteHint, "Existing files and source images are never overwritten. Each completed frame is published atomically; completed files are kept after cancel or failure.", "File esistenti e immagini sorgenti non vengono sovrascritti. Ogni frame viene pubblicato completo; i file completati restano dopo annullamento o errore.") \
+    X(ImagePartialHint, "Cancellation stops after the current file finishes. Completed files are kept; temporary files are cleaned up.", "L'annullamento termina dopo il file in corso. I file completati restano; i temporanei vengono eliminati.") \
+    X(ImageFilesKept, "completed files kept", "file completati conservati") \
+    X(ImageCancelled, "Image export cancelled", "Export immagini annullato") \
     X(GradeTitle, "Color grade", "Color grade") \
     X(GradeEnable, "Enable grade", "Attiva grade") \
     X(GradeControls, "Tone and color", "Tono e colore") \

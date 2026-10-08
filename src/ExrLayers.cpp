@@ -53,6 +53,11 @@ std::vector<std::string> RootColorChannels(const Imf::Header& hdr)
     std::vector<std::string> out;
     for (auto it = hdr.channels().begin(); it != hdr.channels().end(); ++it)
         if (Prefix(it.name()).empty() && IsColorSuffix(it.name())) out.push_back(it.name());
+    const bool hasRgb = std::any_of(out.begin(), out.end(), [](const std::string& c) {
+        const auto lower = Lower(c);
+        return lower != "a" && lower != "alpha";
+    });
+    if (!hasRgb && hdr.channels().findChannel("Y")) out.push_back("Y");
     return out;
 }
 
@@ -83,6 +88,7 @@ void MapChannels(const std::vector<std::string>& channels, std::string out[4], b
         if (c != out[3]) rest.push_back(c);
     if (rest.size() == 1) {
         out[0] = rest[0];
+        out[1].clear(); out[2].clear();
         gray = true;
     } else {
         for (size_t i = 0; i < rest.size() && i < 3; ++i) out[i] = rest[i];
@@ -300,7 +306,8 @@ namespace {
 // A layer to decode: up to 4 channels mapped onto RGBA, into a zeroed display-window canvas.
 struct LayerRead {
     std::vector<std::string> channels;
-    half* canvas = nullptr;
+    uint8_t* canvas = nullptr;
+    bool floating = false;
 };
 
 // Reads layers of one part as half RGBA. Layers that share no channel are read with a
@@ -315,7 +322,6 @@ void ReadLayersIntoCanvases(Imf::MultiPartInputFile& file, int part, const std::
     const int w = dw.max.x - dw.min.x + 1, h = dw.max.y - dw.min.y + 1;
     const int cw = disp.max.x - disp.min.x + 1;
     const bool contained = dw.min.x >= disp.min.x && dw.min.y >= disp.min.y && dw.max.x <= disp.max.x && dw.max.y <= disp.max.y;
-    const size_t px = sizeof(half) * 4;
     const float fills[4] = { 0, 0, 0, 1 };
 
     std::vector<bool> done(layers.size(), false);
@@ -323,7 +329,7 @@ void ReadLayersIntoCanvases(Imf::MultiPartInputFile& file, int part, const std::
         if (done[first]) continue;
         Imf::FrameBuffer fb;
         std::set<std::string> used;
-        struct Pending { size_t layer; bool gray; std::vector<half> tmp; };
+        struct Pending { size_t layer; bool gray; std::vector<uint8_t> tmp; };
         std::vector<Pending> group;
         for (size_t i = first; i < layers.size(); ++i) {
             if (done[i]) continue;
@@ -331,6 +337,7 @@ void ReadLayersIntoCanvases(Imf::MultiPartInputFile& file, int part, const std::
             bool gray = false;
             MapChannels(layers[i].channels, map, gray);
             if (std::any_of(map, map + 4, [&](const std::string& c) { return !c.empty() && used.count(c); })) continue;
+            const size_t word=layers[i].floating?sizeof(float):sizeof(half),px=word*4;
             Pending p{ i, gray, {} };
             char* base;
             size_t yStride;
@@ -338,7 +345,7 @@ void ReadLayersIntoCanvases(Imf::MultiPartInputFile& file, int part, const std::
                 base = reinterpret_cast<char*>(layers[i].canvas) - (ptrdiff_t(disp.min.x) + ptrdiff_t(disp.min.y) * cw) * ptrdiff_t(px);
                 yStride = px * cw;
             } else {
-                p.tmp.resize(size_t(w) * h * 4);
+                p.tmp.resize(size_t(w) * h * px);
                 base = reinterpret_cast<char*>(p.tmp.data()) - (ptrdiff_t(dw.min.x) + ptrdiff_t(dw.min.y) * w) * ptrdiff_t(px);
                 yStride = px * w;
             }
@@ -346,7 +353,7 @@ void ReadLayersIntoCanvases(Imf::MultiPartInputFile& file, int part, const std::
                 // A slice whose channel is missing gets its fill value.
                 const std::string name = map[c].empty() ? "__missing_" + std::to_string(i) + "_" + std::to_string(c) : map[c];
                 if (!map[c].empty()) used.insert(map[c]);
-                fb.insert(name, Imf::Slice(Imf::HALF, base + c * sizeof(half), px, yStride, 1, 1, fills[c]));
+                fb.insert(name, Imf::Slice(layers[i].floating?Imf::FLOAT:Imf::HALF, base + c * word, px, yStride, 1, 1, fills[c]));
             }
             done[i] = true;
             group.push_back(std::move(p));
@@ -357,24 +364,25 @@ void ReadLayersIntoCanvases(Imf::MultiPartInputFile& file, int part, const std::
         const int x0 = std::max(dw.min.x, disp.min.x), x1 = std::min(dw.max.x, disp.max.x);
         const int y0 = std::max(dw.min.y, disp.min.y), y1 = std::min(dw.max.y, disp.max.y);
         for (const Pending& p : group) {
-            half* canvas = layers[p.layer].canvas;
+            const size_t word=layers[p.layer].floating?sizeof(float):sizeof(half),px=word*4;
+            uint8_t* canvas = layers[p.layer].canvas;
             for (int y = y0; y <= y1 && x0 <= x1; ++y) {
-                half* dst = canvas + (size_t(y - disp.min.y) * cw + (x0 - disp.min.x)) * 4;
+                uint8_t* dst = canvas + (size_t(y - disp.min.y) * cw + (x0 - disp.min.x)) * px;
                 if (!contained) {
-                    const half* src = p.tmp.data() + (size_t(y - dw.min.y) * w + (x0 - dw.min.x)) * 4;
+                    const uint8_t* src = p.tmp.data() + (size_t(y - dw.min.y) * w + (x0 - dw.min.x)) * px;
                     std::memcpy(dst, src, size_t(x1 - x0 + 1) * px);
                 }
                 if (p.gray)
-                    for (int x = x0; x <= x1; ++x, dst += 4) dst[1] = dst[2] = dst[0];
+                    for (int x = x0; x <= x1; ++x, dst += px) {std::memcpy(dst+word,dst,word);std::memcpy(dst+word*2,dst,word);}
             }
         }
     }
 }
 
 void ReadLayerIntoCanvas(Imf::MultiPartInputFile& file, int part, const std::vector<std::string>& channels,
-                         const Imath::Box2i& disp, half* canvas)
+                         const Imath::Box2i& disp, uint8_t* canvas,bool floating)
 {
-    ReadLayersIntoCanvases(file, part, { { channels, canvas } }, disp);
+    ReadLayersIntoCanvases(file, part, { { channels, canvas, floating } }, disp);
 }
 
 // Inserts the Cryptomatte rank channels (id, coverage pairs) as FLOAT slices.
@@ -448,16 +456,16 @@ CryptoMask DecodeCrypto(Imf::MultiPartInputFile& file, const LoadOptions& opt, c
 
 // Writes a decoded mask into the alpha (and ID colors into RGB) of a cw x ch half
 // RGBA canvas, with nearest-neighbour scaling when the sizes differ.
-void CompositeCrypto(const CryptoMask& m, half* canvas, int cw, int ch)
+template<class T> void CompositeCrypto(const CryptoMask& m, T* canvas, int cw, int ch)
 {
     for (int y = 0; y < ch; ++y) {
         const int sy = m.height == ch ? y : std::min(m.height - 1, int(int64_t(y) * m.height / ch));
         for (int x = 0; x < cw; ++x) {
             const int sx = m.width == cw ? x : std::min(m.width - 1, int(int64_t(x) * m.width / cw));
             const size_t o = size_t(sy) * m.width + sx;
-            half* dst = canvas + (size_t(y) * cw + x) * 4;
-            dst[3] = half(m.mask[o]);
-            if (!m.rgb.empty()) { dst[0] = half(m.rgb[o * 3]); dst[1] = half(m.rgb[o * 3 + 1]); dst[2] = half(m.rgb[o * 3 + 2]); }
+            T* dst = canvas + (size_t(y) * cw + x) * 4;
+            dst[3] = T(m.mask[o]);
+            if (!m.rgb.empty()) { dst[0] = T(m.rgb[o * 3]); dst[1] = T(m.rgb[o * 3 + 1]); dst[2] = T(m.rgb[o * 3 + 2]); }
         }
     }
 }
@@ -481,14 +489,17 @@ ImagePtr LoadExrWithOptions(const std::wstring& path, const LoadOptions& opt)
         if (disp.isEmpty()) disp = hdr.dataWindow();
         img->width = disp.max.x - disp.min.x + 1;
         img->height = disp.max.y - disp.min.y + 1;
-        img->type = PixelType::F16;
-        img->data.assign(size_t(img->width) * img->height * 4 * sizeof(half), 0);
-        half* canvas = reinterpret_cast<half*>(img->data.data());
-
-        // Default layer with Cryptomatte on: root color channels.
         const std::vector<std::string> channels = opt.channels.empty() ? RootColorChannels(hdr) : opt.channels;
-        if (!(opt.cryptoActive() && opt.cryptoColors)) ReadLayerIntoCanvas(file, part, channels, disp, canvas);
-        if (opt.cryptoActive()) CompositeCrypto(DecodeCrypto(file, opt, disp), canvas, img->width, img->height);
+        const bool floating=std::any_of(channels.begin(),channels.end(),[&](const auto& name){auto c=hdr.channels().findChannel(name);return c&&c->type==Imf::FLOAT;});
+        img->type=floating?PixelType::F32:PixelType::F16;
+        img->data.assign(size_t(img->width)*img->height*4*BytesPerChannel(img->type),0);
+        if(const auto* a=hdr.findTypedAttribute<Imf::StringAttribute>("alphaAssociation"))img->straightAlpha=a->value()=="straight";
+        if (!(opt.cryptoActive() && opt.cryptoColors)) ReadLayerIntoCanvas(file, part, channels, disp, img->data.data(),floating);
+        if (opt.cryptoActive()) {
+            auto mask=DecodeCrypto(file,opt,disp);
+            if(floating)CompositeCrypto(mask,reinterpret_cast<float*>(img->data.data()),img->width,img->height);
+            else CompositeCrypto(mask,reinterpret_cast<half*>(img->data.data()),img->width,img->height);
+        }
 
         std::string map[4];
         bool gray = false;
@@ -523,10 +534,13 @@ std::vector<ImagePtr> LoadExrLayers(const std::wstring& path, const std::vector<
                 auto img = std::make_shared<Image>();
                 img->width = disp.max.x - disp.min.x + 1;
                 img->height = disp.max.y - disp.min.y + 1;
-                img->type = PixelType::F16;
-                img->data.assign(size_t(img->width) * img->height * 4 * sizeof(half), 0);
                 const std::vector<std::string>& ch = opts[i]->channels;
-                reads.push_back({ ch.empty() ? RootColorChannels(hdr) : ch, reinterpret_cast<half*>(img->data.data()) });
+                const auto channels=ch.empty()?RootColorChannels(hdr):ch;
+                const bool floating=std::any_of(channels.begin(),channels.end(),[&](const auto& name){auto c=hdr.channels().findChannel(name);return c&&c->type==Imf::FLOAT;});
+                img->type=floating?PixelType::F32:PixelType::F16;
+                img->data.assign(size_t(img->width)*img->height*4*BytesPerChannel(img->type),0);
+                if(const auto* a=hdr.findTypedAttribute<Imf::StringAttribute>("alphaAssociation"))img->straightAlpha=a->value()=="straight";
+                reads.push_back({channels,img->data.data(),floating});
 
                 std::string map[4];
                 bool gray = false;
@@ -558,13 +572,15 @@ ImagePtr ApplyExternalCrypto(const ImagePtr& frame, const std::wstring& mattePat
     auto img = std::make_shared<Image>();
     img->width = frame->width;
     img->height = frame->height;
-    img->type = PixelType::F16;
+    img->type = frame->type==PixelType::F32?PixelType::F32:PixelType::F16;
+    img->straightAlpha=frame->straightAlpha;
     img->hasAlpha = true;
     img->description = frame->description + " \xC2\xB7 Cryptomatte";
     const size_t n = size_t(img->width) * img->height * 4;
-    img->data.resize(n * sizeof(half));
+    img->data.resize(n * BytesPerChannel(img->type));
     half* dst = reinterpret_cast<half*>(img->data.data());
     switch (frame->type) {
+    case PixelType::F32: std::memcpy(img->data.data(),frame->data.data(),n*sizeof(float));break;
     case PixelType::U8:
         for (size_t i = 0; i < n; ++i) dst[i] = half(frame->data[i] * (1.0f / 255.0f));
         break;
@@ -594,7 +610,8 @@ ImagePtr ApplyExternalCrypto(const ImagePtr& frame, const std::wstring& mattePat
         m.mask.assign(1, 0.0f);
         if (opt.cryptoColors) m.rgb.assign(3, 0.0f);
     }
-    CompositeCrypto(m, dst, img->width, img->height);
+    if(img->type==PixelType::F32)CompositeCrypto(m,reinterpret_cast<float*>(img->data.data()),img->width,img->height);
+    else CompositeCrypto(m, dst, img->width, img->height);
     return img;
 }
 

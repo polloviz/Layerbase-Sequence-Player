@@ -10,6 +10,9 @@
 #include "Sequence.h"
 #include "Settings.h"
 #include "EditHistory.h"
+#include "ImageSequenceExport.h"
+#include <future>
+#include <limits>
 
 #include <functional>
 #include <memory>
@@ -22,6 +25,8 @@ typedef struct HGLRC__* HGLRC;
 struct ImFont;
 
 struct StartupOptions {
+    ImageSequenceOptions imageExport;
+    int imageFirst=std::numeric_limits<int>::min(),imageLast=std::numeric_limits<int>::min();
     std::string config, display, view;   // empty = from settings
     std::wstring exportPath;              // non-empty: export then quit
     std::string exportCodec;              // h264 | h265 | prores-proxy | prores-lt | prores | prores-hq | prores-4444
@@ -110,6 +115,20 @@ private:
     bool saveProject(const std::wstring& path);
     bool openProject(const std::wstring& path,bool wait=false);
     std::wstring m_projectPath;
+    bool exporting() const {return m_exporter!=nullptr || m_imageExportRunning;}
+    void openImageExportDialog();
+    bool startImageExport();
+    void processImageExport();
+    void drawImageExportDialog();
+    void finishImageExport(bool ok,const std::string& message);
+    ImageSequenceOptions m_imageExportOpt;
+    StartupOptions m_cliImages;
+    bool m_imageExportRunning=false,m_imageExportCancel=false,m_openImageExport=false,m_imageExportQuit=false;
+    int m_imageFirstNumber=0,m_imageLastNumber=0,m_imageWritten=0;
+    std::vector<std::wstring> m_imageTargets;
+    std::future<std::string> m_imageWrite;
+    std::string m_imageExportStatus,m_imageColorDescription;
+    bool m_imageExportFailed=false;
     // lifecycle
     bool createWindow();
     bool createGLContext();

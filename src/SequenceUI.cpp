@@ -29,7 +29,7 @@ void App::startWatching()
 
 void App::refreshSequence()
 {
-    if (m_exporter || m_batchRunning) return;   // stays pending until the export ends
+    if (exporting() || m_batchRunning) return;   // stays pending until the export ends
     m_refreshFirst = m_refreshDue = 0.0;
     if (!m_seq) return;
     auto fresh = std::make_shared<Sequence>(RescanSequence(*m_seq));
@@ -107,7 +107,7 @@ void App::refreshSequence()
 
 void App::switchVersion(int delta)
 {
-    if (!m_seq || m_exporter || m_batchRunning) return;
+    if (!m_seq || exporting() || m_batchRunning) return;
     const std::vector<SequenceVersion> versions = FindVersions(*m_seq);
     const auto cur = std::find_if(versions.begin(), versions.end(), [](const SequenceVersion& v) { return v.current; });
     if (cur == versions.end() || versions.size() < 2) {
@@ -124,7 +124,7 @@ void App::switchVersion(int delta)
 
 void App::openVersion(const SequenceVersion& v)
 {
-    if (!m_seq || m_exporter || m_batchRunning) return;
+    if (!m_seq || exporting() || m_batchRunning) return;
     const std::wstring oldToken = VersionToken(*m_seq);
     // What carries over to the other version
     const int number = m_seq->frames[m_index].number;

@@ -71,7 +71,7 @@ std::wstring App::defaultExportPath() const
 
 void App::openExportDialog()
 {
-    if (!m_seq || !m_shown || !m_shown->valid() || m_exporter) return;
+    if (!m_seq || !m_shown || !m_shown->valid() || exporting()) return;
     m_playDir = 0;
     m_exportOpt.codec = (ExportCodec)m_settings.exportCodec;
     m_exportOpt.quality = (ExportQuality)m_settings.exportQuality;

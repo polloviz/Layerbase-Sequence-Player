@@ -1,6 +1,6 @@
 # Layerbase Sequence Player roadmap di sviluppo
 
-Aggiornata l'8 ottobre 2026. Cinque funzionalità approvate hanno una prima implementazione utilizzabile, descritta sotto; le altre restano da implementare. Le nuove proposte richiedono una scelta successiva. Denoise, Bloom&Glare, OCIO, LUT, AOV stack, confronto A/B e strumenti QC costituiscono la base esistente.
+Aggiornata l'8 ottobre 2026. Completati due blocchi di cinque interventi, descritti sotto, con una prima implementazione utilizzabile per ciascuno. Il Color Grade avanzato resta parziale. Le nuove proposte richiedono una scelta successiva. Denoise, Bloom&Glare, OCIO, LUT, AOV stack, confronto A/B e strumenti QC costituiscono la base esistente.
 
 La priorità è aggiungere strumenti di finitura e un color grade con profondità di controllo paragonabile ad Adobe Camera Raw, mantenendo rapida l'apertura dell'app e delle sequenze. Il riferimento riguarda la qualità e l'ampiezza dei controlli, adattati a immagini e sequenze HDR; non implica identità con gli algoritmi Adobe o introduzione dello sviluppo di file RAW fotografici.
 
@@ -14,7 +14,7 @@ La priorità è aggiungere strumenti di finitura e un color grade con profondit�
 - [x] Debanding — prima versione globale GPU.
 - [ ] Dithering di uscita.
 - [ ] Maschere comuni a tutti i filtri: Cryptomatte, alpha e luminanza di una sequenza.
-- [ ] Export di sequenze immagini.
+- [x] Export di sequenze immagini — PNG/TIFF 16 bit, EXR half/float; ripresa automatica ancora da aggiungere.
 - [ ] Export di GIF, APNG e WebP animati.
 - [x] Undo/Redo — parametri colore, filtri, maschere e stack; 100 azioni.
 - [ ] Deflicker.
@@ -42,9 +42,9 @@ Depth Fog e Depth of Field sono rinviati su richiesta dell'utente e non rientran
 
 Non sono stati aggiunti passaggi GPU, letture dei media o buffer. La nuova distanza della vignettatura è valutata soltanto quando il filtro è attivo. Le misure di apertura riportate nell'incremento precedente restano storiche: questa correzione è stata verificata funzionalmente, senza ripetere il confronto prestazionale completo.
 
-## Prossimi cinque interventi consigliati
+## Secondo blocco di cinque interventi implementato
 
-Blocco approvato e in corso, con un commit per intervento. Defirefly, Undo/Redo e progetti implementati; primo modulo del grade implementato; export immagini resta da completare. L'ordine privilegia prima la finitura mancante, poi la possibilità di annullare e conservare il lavoro. Progetto ed export sono interventi più ampi dei primi filtri: non vanno considerati cinque modifiche tutte altrettanto immediate. Le priorità e le specifiche complete delle altre feature, compreso il reframe, restano valide.
+Blocco approvato e implementato, con un commit per intervento: Defirefly, Undo/Redo, progetti, primo modulo del grade ed export immagini. Progetto ed export sono interventi più ampi dei primi filtri. Le priorità e le specifiche complete delle altre feature, compreso il reframe, restano valide; i limiti dei primi incrementi sono indicati nelle sezioni dedicate.
 
 1. **Defirefly:** filtro sui valori HDR prima di denoise/Bloom, con soglia rispetto al vicinato, raggio, intensità e anteprima dei pixel interessati. Completa la pulizia dei render senza analisi temporali dell'intera sequenza.
 2. **Undo/Redo:** stato dei parametri colore, filtri e stack; un trascinamento corrisponde a una sola azione. Condividere un modello di stato con il successivo salvataggio progetto, senza copie dei frame nella cronologia.
@@ -66,7 +66,7 @@ I quattro filtri sono in **Filtri → Finitura**, con switch, reset per filtro, 
 
 Pipeline: decode/denoise/Bloom → composito AOV → OCIO/esposizione/gamma/LUT → sharpen → debanding → vignettatura → grana → canali/composizione alpha → quantizzazione. Dominio dei nuovi filtri: **display-referred float RGBA32F**; con OCIO spento sono usati i valori del file/LUT. Nessun clamp HDR intermedio, alpha non filtrato. Trasformazione colore su RGB straight, poi composizione sul fondo; anche la selezione Cryptomatte Masked usa la copertura dopo la vista. Le viste alpha, IDs, matte e il controllo raw NaN/Inf bypassano la finitura.
 
-**Confini della prima versione:** filtri globali sul beauty/composito finale. Maschere comuni, filtri sui singoli layer, Undo/Redo e salvataggio nel progetto dedicato restano gli incrementi separati indicati nella roadmap. Il background è di sola verifica; non è ancora disponibile un'opzione per includerlo nella consegna. Queste dipendenze non sono segnate come completate.
+**Confini della prima versione:** filtri globali sul beauty/composito finale. Maschere comuni e filtri sui singoli layer restano da implementare; Undo/Redo e salvataggio nel progetto dedicato sono stati aggiunti nel secondo blocco. Il background è di sola verifica; non è ancora disponibile un'opzione per includerlo nella consegna.
 
 ### Verifiche e costi osservati
 
@@ -536,3 +536,18 @@ Contrasto con pivot, ombre/alte luci, neri/bianchi, saturazione e vibrance; atti
 Pesi di luminanza derivati dalla conversione OCIO dello spazio di lavoro a Rec.2020 lineare; per config personalizzate prive di conversione/interchange si usano i coefficienti predefiniti della config. Nessuna assunzione Rec.709 per ACEScg. Test GPU su pivot, ordine conversione/grade/vista, saturazione, vibrance, zone HDR, alpha e primarie ACEScg; test ProRes sul risultato effettivo e indipendenza dal proxy, roundtrip nel progetto.
 
 Uniformi aggiornate per i cursori, senza nuove decodifiche o buffer intermedi. Conversione/programma aggiuntivi preparati solo all'attivazione, nello shader della vista. Non eseguito un benchmark completo a cache fredda. **Il Color Grade avanzato resta incompleto:** curve, mixer, ruote e controlli locali/spaziali sono ancora da implementare.
+
+## Export immagini implementato - 8 ottobre 2026
+
+Menu **Esporta sequenza immagini**, Ctrl+Shift+E: PNG e TIFF a 16 bit interi, OpenEXR half e float, cartella/prefisso, range dei numeri sorgenti, numerazione originale o progressiva e padding. I buchi della sequenza vengono rispettati. RGB a piena risoluzione indipendente dal proxy; alpha opzionale, straight oppure premoltiplicato (PNG sempre straight). Senza alpha, composizione su nero. Codifica di un frame alla volta in un worker, avanzamento e annullamento dopo il file in corso.
+
+- **Output display:** grade, OCIO/LUT e finitura applicati. PNG/TIFF limitano i valori a 0..1; EXR mantiene i valori float. Sfondo viewer, canale di ispezione e diagnostiche dei filtri esclusi.
+- **Output lineare, solo EXR:** conversione allo spazio scene_linear della config, filtri sorgente/composito AOV, grade ed esposizione. Esclusi LUT, vista, gamma e tutta la finitura display. Richiede OCIO e ruolo scene_linear.
+- **Precisione:** lettura nativa F32 per EXR RGB/AOV/Y float, TIFF float e HDR; upload, proxy e filtri conservano il formato. I file half restano half. La ricostruzione dei vecchi EXR Y/RY/BY con crominanza mantiene il lettore OpenEXR half esistente. EXR float conserva valori negativi e superiori a 65504; export half rifiuta un overflow finito anziché convertirlo in infinito. Attributo EXR alphaAssociation riconosciuto anche alla riapertura.
+- **File:** controllo preventivo su tutti i nomi, protezione di sorgenti e destinazioni esistenti, pubblicazione del singolo file completo senza sovrascrittura. Dopo errore/annullamento restano i frame completati, il temporaneo viene eliminato. Ripresa manuale selezionando il range mancante; riconoscimento automatico dei parziali ancora da implementare.
+
+Metadati descrittivi della pipeline nei file; non viene incorporato un profilo ICC equivalente a una vista OCIO arbitraria. Il software che riceve gli EXR deve usare lo spazio di lavoro indicato. Questo incremento non applica crop, resize, burn-in o sfondo alla sequenza immagini. Nessun export multicanale/AOV separato.
+
+**Verifiche:** build Release, quattro suite CTest (GPU, Defirefly, cronologia, writer) e test applicativi immagini, progetti e ProRes superati. Coperti precisione reale dei quattro formati, EXR FLOAT a 70000, luminanza Y con alpha, AOV misti half/float e overscan, alpha alla riapertura, grade, proxy, numerazione con buchi, annullamento, collisioni e protezione sorgenti. Dialogo italiano verificato visivamente.
+
+**Costi:** nessun buffer di export allocato all'avvio. Durante la consegna, capture RGBA32F (circa 32 MiB HD / 127 MiB 4K), readback CPU e buffer temporanei dell'encoder; vengono rilasciati al termine. Il readback GPU resta sincrono, la codifica passa al worker. I sorgenti F32 richiedono 16 byte/pixel in cache contro gli 8 dei sorgenti half; il budget esistente continua a contare i byte effettivi. Nessun nuovo benchmark completo a cache fredda.

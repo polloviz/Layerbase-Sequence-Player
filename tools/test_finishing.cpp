@@ -175,6 +175,15 @@ int main(int argc, char**) {
             require(changed>original,"tone zone must brighten its range");
         }
         viewer.setGrade(GradeSettings{});require(viewer.setProcessor(nullptr,err),"reset grade pipeline");
+        f=FinishingSettings{};viewer.setFinishing(f,1001);viewer.setImage(solid(8,-2,.25f,.5f));viewer.setAlphaMode(AlphaMode::Straight);
+        std::vector<float> floats;
+        require(viewer.renderFloatToMemory(false,floats),"float display readback");
+        require(closeEnough(floats[0],8)&&closeEnough(floats[1],-2)&&closeEnough(floats[3],.5f),"float output must preserve HDR/negative/alpha");
+        require(viewer.setLinearExportProcessor(nullptr,err),"linear export shader");
+        f.vignette=true;viewer.setFinishing(f,1001);viewer.setExposure(1);
+        require(viewer.renderFloatToMemory(true,floats),"linear readback");
+        require(closeEnough(floats[0],16)&&closeEnough(floats[1],-4)&&closeEnough(floats[3],.5f),"linear export must include exposure and exclude display finishing");
+        viewer.setExposure(0);viewer.releaseLinearExport();f=FinishingSettings{};
         f.sharpen=true;
         auto transparent=render(solid(8,4,2,0));
         require(value(transparent,22,22)==0 && value(transparent,22,22,3)==0,"fully transparent pixels must stay transparent");

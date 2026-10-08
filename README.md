@@ -123,7 +123,7 @@ The display name is *Layerbase Sequence Player*; the exe (`SequencePlayer.exe`),
 
 The order is decode / denoise / Bloom → AOV composite → OCIO (including exposure, gamma and LUT) → sharpen → debanding → vignette → grain → channel display / alpha compositing → output quantization. These four finishing effects work in display-referred **RGBA32F**, preserving alpha and values outside 0–1 internally; the current integer display/export targets still quantize and clip. With OCIO disabled, they operate on the supplied file/LUT values. Vignette is anchored to the **source frame**, before export crop/resize; roundness goes from **0 (rectangle) to 1 (ellipse)**, with rounded corners in between, following the frame's proportions. Radii and grain size use original source pixels, with grain attenuation for subpixel proxy sizes. Grain hashes the source frame number and user seed, independent of playback order. Export snapshots parameters and always processes full resolution. Creative finishing is bypassed in alpha, Cryptomatte ID/matte and raw bad-pixel views; raw A/B Difference remains a source-value comparison.
 
-Shaders and two float buffers are allocated on first use and released when all finishing is disabled/bypassed. The buffers occupy about **63 MiB at 1080p / 253 MiB at 4K**, in addition to existing image/cache resources. No extra source reads or neighbour-frame analysis are needed for parameter changes. This version applies finishing globally; per-filter masks, dedicated project persistence and Undo/Redo remain roadmap work. Reference backgrounds accept display-ready integer files and do not receive OCIO; straight reference alpha is composited over black.
+Shaders and two float buffers are allocated on first use and released when all finishing is disabled/bypassed. The buffers occupy about **63 MiB at 1080p / 253 MiB at 4K**, in addition to existing image/cache resources. No extra source reads or neighbour-frame analysis are needed for parameter changes. This version applies finishing globally; per-filter masks remain roadmap work. Project persistence and Undo/Redo are implemented. Reference backgrounds accept display-ready integer files and do not receive OCIO; straight reference alpha is composited over black.
 
 Optional GPU and actual movie-export checks (Windows, OpenGL 4.1):
 
@@ -195,3 +195,21 @@ Output in `dist\`:
 - Projects: `.lbsp` v1 (UTF-8 YAML), Ctrl+Alt+O to open, Ctrl+Shift+S to save as. Relative media/LUT/config paths, full filter/color/stack/viewer state and range. Missing dependencies block opening; no Windows file association. Test: `python tools/test_projects.py build/Release/SequencePlayer.exe`. Build also needs `yaml-cpp` (already a dependency of OCIO in vcpkg).
 
 - Color grade: contrast/pivot, weighted shadows/highlights/blacks/whites in stops, saturation/vibrance, reset and bypass. Runs in the config's scene-linear working space before OCIO view, with working-space luminance weights; requires color management. Parameters are covered by Undo/Redo and .lbsp projects. Advanced curves/mixer/wheels remain future work.
+
+## Image sequence export
+
+**Export image sequence** (Ctrl+Shift+E) writes PNG/TIFF 16-bit or OpenEXR half/float at full source resolution, regardless of the viewer proxy. Choose the output folder, prefix, source-frame range, source/sequential numbering, padding and alpha. PNG always uses straight alpha; TIFF/EXR also offer premultiplied alpha. Omitting alpha composites over black.
+
+Display output includes OCIO/LUT, grade and finishing. Linear EXR output uses the config's scene-linear working space, source filters/AOV composite, grade and exposure; it excludes **all LUTs, view, gamma and display finishing**. Linear export requires OCIO and a scene_linear role. Viewer backgrounds, inspection channels and filter diagnostic previews are excluded. Image export currently has no resize, crop or burn-in.
+
+Native FLOAT EXR RGB/AOV/Y, TIFF float and HDR sources retain F32 precision through decoding, filtering and upload. EXR half rejects finite values outside its range; use EXR float for values above 65504. Subsampled Y/RY/BY EXRs keep the existing half-based OpenEXR color reconstruction. EXR alpha association is written and honored on reopen. Pipeline descriptions are embedded, but arbitrary OCIO views are not converted into ICC profiles; receiving applications must use the stated EXR working space.
+
+Existing output files and source images are never overwritten. Each completed frame is published atomically; cancellation finishes the current file and retains completed frames. To resume, select the missing range manually. Encoding runs on a worker; GPU float readback remains synchronous. Export allocates an RGBA32F capture buffer (about 32 MiB at HD / 127 MiB at 4K), CPU readback and encoder buffers only when needed. F32 source cache entries use 16 bytes/pixel; half sources remain 8 bytes/pixel.
+
+```powershell
+.\build\Release\SequencePlayer.exe shot.1001.exr --export-images C:\output\shot --image-format exr-float --linear --range-in 1001 --range-out 1100
+.\build\Release\SequencePlayer.exe shot.1001.exr --export-images C:\output\review --image-format png16 --image-prefix review --start-number 1 --padding 5
+python tools/test_image_exports.py build/Release/SequencePlayer.exe build/Release/ImageWriterTests.exe
+```
+
+Formats: `png16`, `tiff16`, `exr-half`, `exr-float`. Optional `--no-image-alpha` / `--image-premultiplied`. Numbering uses source numbers unless `--start-number` is supplied; missing source frames are skipped. CLI exits 0 on success, 1 on failure and 2 on cancellation. Building the writer uses the existing TIFF/OpenEXR dependencies plus an explicit ZLIB dependency.

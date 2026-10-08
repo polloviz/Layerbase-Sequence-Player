@@ -35,6 +35,23 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
         else if (a == L"--display" && i + 1 < argc) opts.display = ToUtf8(argv[++i]);
         else if (a == L"--view" && i + 1 < argc) opts.view = ToUtf8(argv[++i]);
         else if (a == L"--export" && i + 1 < argc) opts.exportPath = argv[++i];
+        else if (a == L"--export-images" && i + 1 < argc) opts.imageExport.directory=argv[++i];
+        else if (a == L"--image-format" && i + 1 < argc) {
+            const std::wstring format=argv[++i];
+            if(format==L"png16")opts.imageExport.format=ImageExportFormat::Png16;
+            else if(format==L"tiff16")opts.imageExport.format=ImageExportFormat::Tiff16;
+            else if(format==L"exr-half")opts.imageExport.format=ImageExportFormat::ExrHalf;
+            else if(format==L"exr-float")opts.imageExport.format=ImageExportFormat::ExrFloat;
+            else {LocalFree(argv);return 1;}
+        }
+        else if (a == L"--linear") opts.imageExport.linear=true;
+        else if (a == L"--image-prefix" && i + 1 < argc) opts.imageExport.prefix=ToUtf8(argv[++i]);
+        else if (a == L"--start-number" && i + 1 < argc) {opts.imageExport.sourceNumbers=false;opts.imageExport.startNumber=_wtoi(argv[++i]);}
+        else if (a == L"--padding" && i + 1 < argc) opts.imageExport.padding=_wtoi(argv[++i]);
+        else if (a == L"--range-in" && i + 1 < argc) opts.imageFirst=_wtoi(argv[++i]);
+        else if (a == L"--range-out" && i + 1 < argc) opts.imageLast=_wtoi(argv[++i]);
+        else if (a == L"--no-image-alpha") opts.imageExport.alpha=false;
+        else if (a == L"--image-premultiplied") opts.imageExport.premultiplied=true;
         else if (a == L"--codec" && i + 1 < argc) opts.exportCodec = ToUtf8(argv[++i]);
         else if (a == L"--nvenc") opts.exportHardware = true;
         else if (a == L"--alpha") opts.exportAlpha = true;
@@ -56,6 +73,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
         else if (path.empty()) path = a;
     }
     LocalFree(argv);
+    if(!opts.imageExport.directory.empty()&&(!opts.exportPath.empty()||!opts.batchRoot.empty()))return 1;
 
     // App is large (holds caches/threads); keep it off the stack.
     auto app = std::make_unique<App>();

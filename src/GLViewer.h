@@ -87,6 +87,10 @@ public:
     bool renderToMemory(const ImagePtr& img, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out);
     // Same for the composite set with setComposite().
     bool renderCompositeToMemory(ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out);
+    bool setLinearExportProcessor(const OCIO::ConstGPUProcessorRcPtr& input,std::string& error);
+    void releaseLinearExport();
+    // Current single image/composite, full float RGBA. Linear excludes display LUT/view/gamma/finishing.
+    bool renderFloatToMemory(bool linear,std::vector<float>& out);
 
 private:
     struct LutTex { unsigned id = 0; unsigned target = 0; std::string sampler; };
@@ -128,7 +132,8 @@ private:
     void drawCompare(int fbW, int fbH, int vx, int vy, int vw, int vh, float zoom, float panX, float panY, ChannelMode channel,
                      unsigned texA, int texW, int fullW, int fullH);
     void compose();                      // renders the composite when it is out of date
-    bool renderSource(bool composite, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out);
+    bool renderSource(bool composite, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out,
+                      std::vector<float>* floating=nullptr,bool linear=false);
     static unsigned createTexture();
     unsigned texture(const ImagePtr& img);   // ready to sample, uploading it now if needed
     Tex& slotFor(const ImagePtr& img);       // a texture no current or next image uses
@@ -138,6 +143,7 @@ private:
 
     unsigned m_vao = 0, m_vbo = 0;
     Program m_display;
+    Program m_linearDisplay;
     Program m_finishProgram, m_finishDisplay;
     unsigned m_finishFbo = 0, m_finishTex[2] = {};
     int m_finishW = 0, m_finishH = 0;
@@ -151,7 +157,7 @@ private:
     unsigned m_backgroundTex = 0;
     unsigned m_fbo = 0, m_fboTex = 0;
     int m_fboW = 0, m_fboH = 0;
-    bool m_fbo16 = false;
+    int m_fboFormat = 0;
     ImagePtr m_image;
     std::vector<Tex> m_pool;
     std::vector<ImagePtr> m_prefetch;

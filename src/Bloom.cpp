@@ -62,6 +62,11 @@ std::vector<float> MaskPlane(const Image& m, BloomMaskChannel channel, bool inve
     };
     float px[4];
     switch (m.type) {
+    case PixelType::F32: {
+        const float* p=reinterpret_cast<const float*>(m.data.data());
+        for(size_t i=0;i<n;++i)value(i,p+i*4);
+        break;
+    }
     case PixelType::F16: {
         const half* p = reinterpret_cast<const half*>(m.data.data());
         for (size_t i = 0; i < n; ++i) {

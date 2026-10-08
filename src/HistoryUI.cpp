@@ -24,7 +24,7 @@ App::EditState App::captureEditState() const
 
 void App::trackEdits(bool dragging)
 {
-    if(!m_seq || m_exporter || m_batchRunning || m_opening) return;
+    if(!m_seq || exporting() || m_batchRunning || m_opening) return;
     m_editHistory.observe(captureEditState(),dragging);
 }
 
@@ -85,7 +85,7 @@ bool App::restoreEditState(const EditState& s)
 
 void App::undoEdit(bool redo)
 {
-    if(!m_seq || m_exporter || m_batchRunning || m_opening) return;
+    if(!m_seq || exporting() || m_batchRunning || m_opening) return;
     trackEdits(false);
     const auto state=redo ? m_editHistory.redo() : m_editHistory.undo();
     if(!state) return;

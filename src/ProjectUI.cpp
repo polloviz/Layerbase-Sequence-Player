@@ -19,7 +19,7 @@ int LayerIndex(const std::vector<ExrLayer>& layers,const std::string& name) {
 
 void App::projectDialog(bool save)
 {
-    if(m_exporter||m_batchRunning||m_opening)return;
+    if(exporting()||m_batchRunning||m_opening)return;
     if(save && !m_seq)return;
     auto path=save ? ShowSaveFileDialog(m_hwnd,FromUtf8(tr(S::SaveProject)).c_str(),
         m_projectPath.empty()?m_seq->directory+L"\\"+SequenceBaseName(*m_seq)+L".lbsp":m_projectPath,
@@ -31,7 +31,7 @@ void App::projectDialog(bool save)
 
 bool App::saveProject(const std::wstring& path)
 {
-    if(!m_seq || m_exporter || m_batchRunning || m_opening)return false;
+    if(!m_seq || exporting() || m_batchRunning || m_opening)return false;
     try {
         const auto s=captureEditState(); YAML::Node d;
         d["format"]="LayerbaseSequencePlayer";d["version"]=1;
@@ -74,7 +74,7 @@ bool App::saveProject(const std::wstring& path)
 
 bool App::openProject(const std::wstring& path,bool wait)
 {
-    if(m_exporter||m_batchRunning||m_opening)return false;
+    if(exporting()||m_batchRunning||m_opening)return false;
     try {
         const auto d=Load(path);auto e=d["edit"],v=d["viewer"],bg=v["background"],cmp=d["compare"];
         Require(e.IsMap()&&v.IsMap(),"Incomplete project");

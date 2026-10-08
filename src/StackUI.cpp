@@ -66,12 +66,12 @@ void App::applyLoadPlan()
 {
     auto plan = std::make_shared<LoadPlan>();
     // Exports always read full resolution.
-    plan->proxy = m_planProxy = m_exporter || m_batchRunning ? 1 : m_proxy;
-    m_planDefireflyPreview=m_settings.defirefly.enabled && m_settings.defirefly.preview && !m_exporter && !m_batchRunning;
+    plan->proxy = m_planProxy = exporting() || m_batchRunning ? 1 : m_proxy;
+    m_planDefireflyPreview=m_settings.defirefly.enabled && m_settings.defirefly.preview && !exporting() && !m_batchRunning;
     auto addDefirefly = [&](LayerLoad& layer) {
         if (!m_settings.defirefly.enabled || m_settings.defirefly.strength <= 0) return;
         auto f=std::make_shared<DefireflySettings>(m_settings.defirefly);
-        f->preview = f->preview && !m_exporter && !m_batchRunning;
+        f->preview = f->preview && !exporting() && !m_batchRunning;
         layer.defirefly=f; layer.key += "|" + f->key();
     };
     if (!stackActive()) {

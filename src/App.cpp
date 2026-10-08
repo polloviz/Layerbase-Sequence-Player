@@ -70,7 +70,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
             applyStartupLayers(opts);
             if (fpsOverride > 0) m_fps = fpsOverride;
             if (autoplay && frameCount() > 1) setPlaying(1);
-        }, !opts.exportPath.empty() || _wgetenv(L"SP_TEST_HISTORY"));
+        }, !opts.exportPath.empty() || !opts.imageExport.directory.empty() || _wgetenv(L"SP_TEST_HISTORY"));
         // Explorer launches one process per selected file: if another instance
         // already has this sequence, bring it forward and quit.
         if (m_seqOpenElsewhere) {
@@ -117,7 +117,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     m_ready = true;
     if(initialProject && !openProject(initialPath,true)) {
         m_exitCode=1;
-        if(!opts.exportPath.empty() || _wgetenv(L"SP_TEST_PROJECT_SAVE")) PostMessageW(m_hwnd,WM_CLOSE,0,0);
+        if(!opts.exportPath.empty() || !opts.imageExport.directory.empty() || _wgetenv(L"SP_TEST_PROJECT_SAVE")) PostMessageW(m_hwnd,WM_CLOSE,0,0);
     }
     if(initialProject && m_seq) {
         applyStartupLayers(opts);
@@ -133,10 +133,11 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         m_cliExport = opts;
         m_batchMode = true;
     }
+    if(!opts.imageExport.directory.empty()){m_cliImages=opts;m_batchMode=true;}
     // --denoise oidn|oidn-cpu|oidn-gpu|optix|optix-temporal: the export or batch output is denoised
-    // (with --export / --batch only: those runs never save the settings it changes).
+    // Export runs never save the settings they change.
     bool cliFailed = false;
-    if (!opts.denoise.empty() && opts.exportPath.empty() && opts.batchRoot.empty()) Log("--denoise needs --export or --batch: ignored");
+    if (!opts.denoise.empty() && opts.exportPath.empty() && opts.imageExport.directory.empty() && opts.batchRoot.empty()) Log("--denoise needs --export, --export-images or --batch: ignored");
     else if (!opts.denoise.empty()) {
         const std::string& d = opts.denoise;
         const bool optix = d.rfind("optix", 0) == 0;
@@ -149,6 +150,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
             Log("denoise: Open Image Denoise is not installed; turn the denoise on once in the Filters panel to download it");
             cliFailed = true;
             m_cliExport = StartupOptions();
+            m_cliImages = StartupOptions();
             m_exitCode = 1;
             PostMessageW(m_hwnd, WM_CLOSE, 0, 0);
         } else if (!opts.batchRoot.empty()) {
@@ -278,7 +280,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
 
     bool quit = false;
     while (!quit) {
-        const bool animating = m_playDir != 0 || m_scrubbing || m_renderFrames > 0 || m_exporter || m_batchRunning;
+        const bool animating = m_playDir != 0 || m_scrubbing || m_renderFrames > 0 || exporting() || m_batchRunning;
         if (!animating) {
             const bool poll = m_toastUntil > Now() || m_refreshFirst > 0.0 || m_opening;
             const DWORD timeout = poll || _wtoi(_wgetenv(L"SP_DUMP") ? _wgetenv(L"SP_DUMP") : L"0") > 1 ? 100 : INFINITE;
@@ -452,6 +454,7 @@ void App::applyStyle(float dpi)
 
 void App::shutdown()
 {
+    if(m_imageWrite.valid())m_imageWrite.wait(); // finish the in-flight file; leave completed partials
     m_settings.loopMode = (int)m_loop;
     if (!m_batchMode) m_settings.save();
 
@@ -511,7 +514,7 @@ long long App::handleMessage(HWND hwnd, unsigned msg, unsigned long long wParam,
             if (DragQueryFileW(drop, i, path, (UINT)std::size(path))) paths.push_back(path);
         }
         DragFinish(drop);
-        if (m_batchRunning || m_exporter || paths.empty()) return 0;
+        if (m_batchRunning || exporting() || paths.empty()) return 0;
         // With the stack panel open, dropped sequences become layers.
         if (m_stackPanel && m_seq && !m_batchDialogOpen) {
             stackAddSequences(paths);
@@ -971,7 +974,7 @@ void App::applyBloomPreview()
     if (!m_bloomPreview) return;
     const BloomPreview::Result r = m_bloomPreview->result();
     if (!r.image) return;
-    if (r.index != m_index || !bloomActive() || m_exporter || m_batchRunning) {
+    if (r.index != m_index || !bloomActive() || exporting() || m_batchRunning) {
         m_bloomPreview->clear();
         return;
     }
@@ -991,8 +994,8 @@ void App::updatePlayback()
 {
     const double now = Now();
     // Proxy changed, or an export started / ended: decode at the right resolution.
-    if (m_seq && ((m_exporter || m_batchRunning ? 1 : m_proxy) != m_planProxy ||
-        (m_settings.defirefly.enabled && m_settings.defirefly.preview && !m_exporter && !m_batchRunning) != m_planDefireflyPreview)) applyLoadPlan();
+    if (m_seq && ((exporting() || m_batchRunning ? 1 : m_proxy) != m_planProxy ||
+        (m_settings.defirefly.enabled && m_settings.defirefly.preview && !exporting() && !m_batchRunning) != m_planDefireflyPreview)) applyLoadPlan();
     if (m_playDir != 0 && frameCount() > 0) {
         const double period = 1.0 / std::max(0.1, m_fps);
         if (now >= m_nextTick) {
@@ -1015,7 +1018,7 @@ void App::updatePlayback()
             }
         }
     }
-    if (m_exporter) {
+    if (exporting()) {
         m_playDir = 0;
         m_cache.setPlayhead(m_exportNext, 1, m_exportFirst, m_exportLast, false);
         if (FrameSetPtr cur = m_cache.get(m_index)) showFrame(cur);
@@ -1116,7 +1119,7 @@ void App::handleShortcuts()
     if (ctrl && pressed(ImGuiKey_Y)) { undoEdit(true); return; }
     if (ctrl && io.KeyAlt && pressed(ImGuiKey_O)) {defer([this]{projectDialog(false);});return;}
     if (ctrl && pressed(ImGuiKey_O)) { defer([this, shift] { openDialog(shift); }); return; }
-    if (ctrl && pressed(ImGuiKey_E)) { openExportDialog(); return; }
+    if (ctrl && pressed(ImGuiKey_E)) { if(shift)openImageExportDialog();else openExportDialog(); return; }
     if (ctrl && pressed(ImGuiKey_B)) { openBatchDialog(); return; }
     if (ctrl && pressed(ImGuiKey_C)) { defer([this] { copyFrame(); }); return; }
     if (ctrl && pressed(ImGuiKey_S)) { defer([this,shift] { if(shift)projectDialog(true);else saveFrameDialog(); }); return; }
@@ -1311,9 +1314,16 @@ void App::frame()
     m_viewer.setExposure(m_exposure);
     m_viewer.setGamma(m_gamma);
     updatePlayback();
+    if (const auto* panel = _wgetenv(L"SP_TEST_OPEN")) {
+        static bool imagesOpened = false;
+        if (!imagesOpened && wcscmp(panel,L"images")==0 && m_shown && m_shown->valid()) {
+            imagesOpened = true; openImageExportDialog();
+        }
+    }
     applyBloomPreview();
     processBatch();
     processExport();
+    processImageExport();
     const double viewerStart = Now();
     if (stackActive() && m_shown) m_viewer.setComposite(compLayers(m_shownSet), m_shown->width, m_shown->height, m_shown->fullWidth(), m_shown->fullHeight());
     else m_viewer.setImage(m_shown);
@@ -1328,7 +1338,7 @@ void App::frame()
     // While playing, the next frame is uploaded in the background as this one shows
     // (from the second frame on: the uploader starts then, off the startup path).
     std::vector<ImagePtr> upcoming;
-    if (m_playDir != 0 && !m_exporter && m_framesRendered > 0) {
+    if (m_playDir != 0 && !exporting() && m_framesRendered > 0) {
         bool reverse = false;
         const int next = nextIndex(m_index, m_playDir, reverse);
         if (const FrameSetPtr set = next >= 0 ? m_cache.get(next) : nullptr) {
@@ -1344,6 +1354,7 @@ void App::frame()
     ImGui::NewFrame();
     handleShortcuts();
     drawUI();
+    drawImageExportDialog();
     trackEdits(ImGui::IsAnyItemActive() || ImGui::IsMouseDown(ImGuiMouseButton_Left));
     // UI changes affect this draw, without invalidating or rereading decoded images.
     m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);

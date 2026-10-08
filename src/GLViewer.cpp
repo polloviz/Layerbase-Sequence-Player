@@ -221,6 +221,7 @@ void GLViewer::shutdown()
     for (auto& t : m_pool) glDeleteTextures(1, &t.id);
     m_pool.clear();
     releaseProgram(m_display);
+    releaseLinearExport();
     releaseCompare();
     for (auto& p : m_inputs) releaseProgram(p);
     m_inputs.clear();
@@ -818,9 +819,9 @@ void GLViewer::setBackground(const ViewerBackground& settings, const ImagePtr& r
     if (!reference || !reference->valid()) return;
     glActiveTexture(GL_TEXTURE0);
     m_backgroundTex = createTexture();
-    const bool u8 = reference->type == PixelType::U8, half = reference->type == PixelType::F16;
-    glTexImage2D(GL_TEXTURE_2D, 0, u8 ? GL_RGBA8 : half ? GL_RGBA16F : GL_RGBA16,
-                 reference->width, reference->height, 0, GL_RGBA, u8 ? GL_UNSIGNED_BYTE : half ? GL_HALF_FLOAT : GL_UNSIGNED_SHORT, reference->data.data());
+    const bool u8 = reference->type == PixelType::U8, half = reference->type == PixelType::F16,full=reference->type==PixelType::F32;
+    glTexImage2D(GL_TEXTURE_2D, 0, u8 ? GL_RGBA8 : full?GL_RGBA32F:half ? GL_RGBA16F : GL_RGBA16,
+                 reference->width, reference->height, 0, GL_RGBA, u8 ? GL_UNSIGNED_BYTE : full?GL_FLOAT:half ? GL_HALF_FLOAT : GL_UNSIGNED_SHORT, reference->data.data());
 }
 
 void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
@@ -837,11 +838,12 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform1i(p.locOutAlpha, !outAlpha ? 0 : m_premultOut ? 2 : 1);
     glUniform1i(p.locAlphaMode, alphaMode);
     glUniform1i(p.locCheck, check);
-    const bool grade=&p==&m_display && m_grade.active() && check!=1 && matte!=1 && matte!=4;
+    const bool grade=(&p==&m_display || &p==&m_linearDisplay) && m_grade.active() && check!=1 && matte!=1 && matte!=4;
     glUniform1i(glGetUniformLocation(p.id,"uGrade"),grade?1:0);
     glUniform4f(glGetUniformLocation(p.id,"uGradeBasic"),m_grade.contrast,m_grade.pivot,m_grade.saturation,m_grade.vibrance);
     glUniform4f(glGetUniformLocation(p.id,"uGradeTone"),m_grade.shadows,m_grade.highlights,m_grade.blacks,m_grade.whites);
     glUniform3fv(glGetUniformLocation(p.id,"uGradeLuma"),1,m_gradeLuma.data());
+    glUniform1f(glGetUniformLocation(p.id,"uLinearExposure"),m_exposure);
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, tex);
@@ -881,19 +883,35 @@ bool GLViewer::renderCompositeToMemory(ChannelMode channel, bool sixteenBit, boo
     return m_useComp && renderSource(true, channel, sixteenBit, withAlpha, out);
 }
 
-bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out)
+bool GLViewer::setLinearExportProcessor(const OCIO::ConstGPUProcessorRcPtr& input,std::string& error)
+{
+    const char* passthrough="uniform float uLinearExposure;\nvec4 OCIODisplay(vec4 c){return vec4(c.rgb*exp2(uLinearExposure),c.a);}\n";
+    return buildOcioProgram(m_linearDisplay,nullptr,"OCIODisplay",passthrough,kFragmentMain.c_str(),error,input);
+}
+void GLViewer::releaseLinearExport(){
+    releaseProgram(m_linearDisplay);
+    if(m_fboFormat==2){glDeleteTextures(1,&m_fboTex);glDeleteFramebuffers(1,&m_fbo);m_fbo=m_fboTex=0;m_fboW=m_fboH=m_fboFormat=0;}
+}
+bool GLViewer::renderFloatToMemory(bool linear,std::vector<float>& out)
+{
+    std::vector<uint8_t> unused;
+    return renderSource(m_useComp,ChannelMode::RGB,true,true,unused,&out,linear);
+}
+bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out,std::vector<float>* floating,bool linear)
 {
     if (composite) compose();
     const unsigned tex = composite ? m_compTex : m_image && m_image->valid() ? texture(m_image) : 0;
     const int w = composite ? m_compW : m_image ? m_image->width : 0, h = composite ? m_compH : m_image ? m_image->height : 0;
-    if (!tex || w <= 0 || h <= 0 || !m_display.id) return false;
+    const auto& display=linear?m_linearDisplay:m_display;
+    if (!tex || w <= 0 || h <= 0 || !display.id) return false;
 
-    if (!m_fbo || m_fboW != w || m_fboH != h || m_fbo16 != sixteenBit) {
+    const int format=floating?2:sixteenBit?1:0;
+    if (!m_fbo || m_fboW != w || m_fboH != h || m_fboFormat != format) {
         if (!m_fbo) glGenFramebuffers(1, &m_fbo);
         if (m_fboTex) glDeleteTextures(1, &m_fboTex);
         glGenTextures(1, &m_fboTex);
         glBindTexture(GL_TEXTURE_2D, m_fboTex);
-        glTexImage2D(GL_TEXTURE_2D, 0, sixteenBit ? GL_RGBA16 : GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexImage2D(GL_TEXTURE_2D, 0, floating?GL_RGBA32F:sixteenBit ? GL_RGBA16 : GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
@@ -904,22 +922,26 @@ bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit
         }
         m_fboW = w;
         m_fboH = h;
-        m_fbo16 = sixteenBit;
+        m_fboFormat = format;
     }
 
     glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
     glViewport(0, 0, w, h);
     glDisable(GL_SCISSOR_TEST);
     // Image top row lands in framebuffer row 0, so glReadPixels returns top-down rows.
-    if (!drawDisplay(m_display, -1.0f, 1.0f, 1.0f, -1.0f, true, channel, withAlpha, tex, sourceMatte(), sourceAlpha(), 0)) {
+    if(linear)drawRawDisplay(display,-1,1,1,-1,true,channel,withAlpha,tex,sourceMatte(),sourceAlpha(),0,false);
+    else if (!drawDisplay(display, -1.0f, 1.0f, 1.0f, -1.0f, true, channel, withAlpha, tex, sourceMatte(), sourceAlpha(), 0)) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return false;
     }
 
     const int comps = withAlpha ? 4 : 3;
-    out.resize(size_t(w) * h * comps * (sixteenBit ? 2 : 1));
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, w, h, withAlpha ? GL_RGBA : GL_RGB, sixteenBit ? GL_UNSIGNED_SHORT : GL_UNSIGNED_BYTE, out.data());
+    if(floating){floating->resize(size_t(w)*h*comps);glReadPixels(0,0,w,h,GL_RGBA,GL_FLOAT,floating->data());}
+    else {
+        out.resize(size_t(w) * h * comps * (sixteenBit ? 2 : 1));
+        glReadPixels(0, 0, w, h, withAlpha ? GL_RGBA : GL_RGB, sixteenBit ? GL_UNSIGNED_SHORT : GL_UNSIGNED_BYTE, out.data());
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     return true;
 }

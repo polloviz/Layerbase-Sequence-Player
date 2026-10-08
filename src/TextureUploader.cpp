@@ -11,6 +11,7 @@ void UploadTexture(unsigned tex, const Image& img, bool allocate, bool fromBuffe
     switch (img.type) {
     case PixelType::U8:  internal = GL_RGBA8;   type = GL_UNSIGNED_BYTE;  break;
     case PixelType::U16: internal = GL_RGBA16;  type = GL_UNSIGNED_SHORT; break;
+    case PixelType::F32: internal = GL_RGBA32F; type = GL_FLOAT; break;
     default:             internal = GL_RGBA16F; type = GL_HALF_FLOAT;     break;
     }
     glBindTexture(GL_TEXTURE_2D, tex);

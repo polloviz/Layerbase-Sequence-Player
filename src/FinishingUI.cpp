@@ -24,7 +24,7 @@ void App::drawFinishingSection()
     ImGui::TextWrapped("%s",tr(S::GradeDomain));
     if(gradeAvailable)ImGui::TextDisabled("%s",m_color.workingSpace().c_str());
     else ImGui::TextWrapped("%s",tr(S::GradeUnavailable));
-    ImGui::BeginDisabled(m_exporter!=nullptr || m_batchRunning || !gradeAvailable);
+    ImGui::BeginDisabled(exporting() || m_batchRunning || !gradeAvailable);
     auto& g=m_settings.grade;
     FilterCheckbox(tr(S::GradeEnable),&g.enabled);
     if(ImGui::TreeNode("##grade","%s",tr(S::GradeControls))) {
@@ -45,7 +45,7 @@ void App::drawFinishingSection()
     const FinishingSettings defaults;
     ImGui::SeparatorText(tr(S::FinishTitle));
     ImGui::TextWrapped("%s", tr(S::FinishDomain));
-    ImGui::BeginDisabled(m_exporter != nullptr || m_batchRunning);
+    ImGui::BeginDisabled(exporting() || m_batchRunning);
     auto& fire=m_settings.defirefly;
     bool fireChanged=FilterCheckbox("Defirefly", &fire.enabled);
     if (ImGui::TreeNode("##defirefly", "%s", tr(S::DefireflyControls))) {
@@ -145,7 +145,7 @@ void App::loadBackground(const std::wstring& path)
     if (!image || !image->valid()) {
         showToast(image ? image->error : tr(S::BackgroundPending), true); return;
     }
-    if (image->type == PixelType::F16) { showToast(tr(S::BackgroundFormat), true); return; }
+    if (image->type == PixelType::F16 || image->type==PixelType::F32) { showToast(tr(S::BackgroundFormat), true); return; }
     // Reference is a display-ready still, not another sequence or an OCIO input.
     const int factor = (std::max(image->width, image->height) + 4095) / 4096;
     if (factor > 1) image = Downscale(image, factor);

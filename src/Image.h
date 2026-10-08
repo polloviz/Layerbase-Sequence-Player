@@ -5,9 +5,9 @@
 #include <vector>
 
 // All decoded images are stored as interleaved RGBA.
-enum class PixelType : uint8_t { U8, U16, F16 };
+enum class PixelType : uint8_t { U8, U16, F16, F32 };
 
-inline size_t BytesPerChannel(PixelType t) { return t == PixelType::U8 ? 1 : 2; }
+inline size_t BytesPerChannel(PixelType t) { return t == PixelType::U8 ? 1 : t==PixelType::F32?4:2; }
 
 struct Image {
     int width = 0;

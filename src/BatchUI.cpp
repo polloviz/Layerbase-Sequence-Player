@@ -29,7 +29,7 @@ static std::wstring SanitizeForFileName(std::string s)
 
 void App::openBatchDialog()
 {
-    if (m_exporter || m_batchRunning) return;
+    if (exporting() || m_batchRunning) return;
     m_playDir = 0;
     m_ffmpeg = FindFFmpeg(FromUtf8(m_settings.ffmpegPath));
     m_batchOpt = ExportOptions();

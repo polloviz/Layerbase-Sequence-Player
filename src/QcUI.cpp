@@ -101,6 +101,14 @@ void App::countBadPixels()
     if (m_check != CheckMode::BadPixels || stackActive() || !m_shown || !m_shown->valid() || m_playDir != 0 || m_badImage == m_shown) return;
     m_badImage = m_shown;
     m_badNan = m_badNeg = 0;
+    if(m_shown->type==PixelType::F32){
+        const float* p=reinterpret_cast<const float*>(m_shown->data.data());
+        for(size_t i=0,n=size_t(m_shown->width)*m_shown->height;i<n;++i,p+=4){
+            if(!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2])||!std::isfinite(p[3]))++m_badNan;
+            else if(p[0]<0||p[1]<0||p[2]<0)++m_badNeg;
+        }
+        return;
+    }
     if (m_shown->type != PixelType::F16) return;   // integer files hold neither
     const uint16_t* p = reinterpret_cast<const uint16_t*>(m_shown->data.data());
     const size_t n = size_t(m_shown->width) * m_shown->height;

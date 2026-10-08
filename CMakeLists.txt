@@ -20,6 +20,7 @@ find_package(imgui CONFIG REQUIRED)
 find_package(TIFF REQUIRED)
 find_package(GLEW REQUIRED)
 find_package(yaml-cpp CONFIG REQUIRED)
+find_package(ZLIB REQUIRED)
 find_path(STB_INCLUDE_DIRS "stb_image.h" REQUIRED)
 
 configure_file(src/Version.h.in ${CMAKE_BINARY_DIR}/generated/Version.h @ONLY)
@@ -59,6 +60,8 @@ add_executable(SequencePlayer WIN32
     src/Export.cpp
     src/Export.h
     src/ExportUI.cpp
+    src/ImageSequenceExport.cpp
+    src/ImageExportUI.cpp
     src/ExrLayers.cpp
     src/ExrLayers.h
     src/FilterUI.cpp
@@ -119,6 +122,7 @@ else()
 endif()
 target_link_libraries(SequencePlayer PRIVATE
     yaml-cpp::yaml-cpp
+    ZLIB::ZLIB
     OpenEXR::OpenEXR
     OpenColorIO::OpenColorIO
     imgui::imgui
@@ -145,4 +149,10 @@ if(SP_BUILD_GPU_TESTS)
     target_include_directories(HistoryTests PRIVATE src)
     target_compile_options(HistoryTests PRIVATE /utf-8)
     add_test(NAME edit_history COMMAND HistoryTests)
+    add_executable(ImageWriterTests tools/test_image_writer.cpp src/ImageSequenceExport.cpp)
+    target_include_directories(ImageWriterTests PRIVATE src)
+    target_compile_definitions(ImageWriterTests PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_compile_options(ImageWriterTests PRIVATE /utf-8)
+    target_link_libraries(ImageWriterTests PRIVATE OpenEXR::OpenEXR TIFF::TIFF ZLIB::ZLIB)
+    add_test(NAME image_writer COMMAND ImageWriterTests)
 endif()

@@ -52,6 +52,11 @@ std::vector<float> ToRgb(const Image& img, Plane plane)
         out[i * 3 + c] = v;
     };
     switch (img.type) {
+    case PixelType::F32: {
+        const float* p=reinterpret_cast<const float*>(img.data.data());
+        for(size_t i=0;i<n;++i)for(int c=0;c<3;++c)store(i,c,p[i*4+c]);
+        break;
+    }
     case PixelType::F16: {
         const half* p = reinterpret_cast<const half*>(img.data.data());
         for (size_t i = 0; i < n; ++i)
@@ -103,6 +108,11 @@ ImagePtr FromRgb(const Image& src, const std::vector<float>& rgb, const std::str
     img->description = src.description + "  \xC2\xB7  " + label;
     const size_t n = size_t(src.width) * src.height;
     switch (src.type) {
+    case PixelType::F32: {
+        float* p=reinterpret_cast<float*>(img->data.data());
+        for(size_t i=0;i<n;++i)for(int c=0;c<3;++c)p[i*4+c]=rgb[i*3+c];
+        break;
+    }
     case PixelType::F16: {
         half* p = reinterpret_cast<half*>(img->data.data());
         for (size_t i = 0; i < n; ++i)

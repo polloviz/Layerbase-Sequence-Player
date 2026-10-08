@@ -11,6 +11,7 @@
 #include <ImfHeader.h>
 #include <ImfChannelList.h>
 #include <ImfThreading.h>
+#include <ImfStringAttribute.h>
 #include <ImathBox.h>
 #include <half.h>
 
@@ -100,6 +101,13 @@ static ImagePtr LoadEXR(const std::wstring& path)
 {
     try {
         Imf::RgbaInputFile file(ToUtf8(path).c_str());
+        // The RGBA convenience reader stores half. Use typed slices for FLOAT sources.
+        // Keep OpenEXR's chroma reconstruction for subsampled Y/RY/BY files.
+        const bool hasChroma = file.header().channels().findChannel("RY") || file.header().channels().findChannel("BY");
+        for(const char* name:{"R","G","B","A","Y"}) {
+            const auto* channel=file.header().channels().findChannel(name);
+            if(!hasChroma&&channel&&channel->type==Imf::FLOAT)return LoadExrWithOptions(path,LoadOptions{});
+        }
         const Imath::Box2i dw = file.dataWindow();
         Imath::Box2i disp = file.displayWindow();
         if (disp.isEmpty()) disp = dw;
@@ -109,6 +117,7 @@ static ImagePtr LoadEXR(const std::wstring& path)
         img->height = disp.max.y - disp.min.y + 1;
         img->type = PixelType::F16;
         img->hasAlpha = (file.channels() & Imf::WRITE_A) != 0;
+        if(const auto* a=file.header().findTypedAttribute<Imf::StringAttribute>("alphaAssociation"))img->straightAlpha=a->value()=="straight";
         img->data.resize(size_t(img->width) * img->height * sizeof(Imf::Rgba));
 
         const Imf::ChannelList& ch = file.header().channels();
@@ -160,10 +169,9 @@ static ImagePtr LoadSTB(const std::wstring& path, const std::wstring& ext)
     if (stbi_is_hdr_from_memory(buf.data(), len)) {
         float* px = stbi_loadf_from_memory(buf.data(), len, &w, &h, &comp, 4);
         if (!px) return ErrorImage(stbi_failure_reason() ? stbi_failure_reason() : "Decode failed");
-        img->type = PixelType::F16;
-        img->data.resize(size_t(w) * h * 4 * 2);
-        half* dst = reinterpret_cast<half*>(img->data.data());
-        for (size_t i = 0, n = size_t(w) * h * 4; i < n; ++i) dst[i] = half(px[i]);
+        img->type = PixelType::F32;
+        img->data.resize(size_t(w) * h * 4 * sizeof(float));
+        std::memcpy(img->data.data(),px,img->data.size());
         stbi_image_free(px);
         img->description = fmt + " · float";
     } else if (stbi_is_16_bit_from_memory(buf.data(), len)) {
@@ -294,14 +302,9 @@ static ImagePtr LoadTIFF(const std::wstring& path)
                half(1.0f).bits());
         img->description = "TIFF · half";
     } else {
-        img->type = PixelType::F16;
-        img->data.resize(n * 8);
-        const float* src = reinterpret_cast<const float*>(raw.data());
-        half* dst = reinterpret_cast<half*>(img->data.data());
-        for (size_t i = 0; i < n; ++i, src += spp, dst += 4) {
-            if (gray) { dst[0] = dst[1] = dst[2] = half(src[0]); dst[3] = half(spp == 2 ? src[1] : 1.0f); }
-            else { dst[0] = half(src[0]); dst[1] = half(src[1]); dst[2] = half(src[2]); dst[3] = half(spp == 4 ? src[3] : 1.0f); }
-        }
+        img->type = PixelType::F32;
+        img->data.resize(n * 4 * sizeof(float));
+        expand(reinterpret_cast<float*>(img->data.data()),reinterpret_cast<const float*>(raw.data()),1.f);
         img->description = "TIFF · float";
     }
     return img;
@@ -511,6 +514,9 @@ ImagePtr Downscale(const ImagePtr& img, int factor)
     case PixelType::F16:
         BoxDownscale<half>(*img, *out, factor, [](half v) { return float(v); }, [](float v) { return half(v); });
         break;
+    case PixelType::F32:
+        BoxDownscale<float>(*img,*out,factor,[](float v){return v;},[](float v){return v;});
+        break;
     }
     return out;
 }
@@ -520,6 +526,10 @@ bool SamplePixel(const Image& img, int x, int y, float out[4])
     if (!img.valid() || x < 0 || y < 0 || x >= img.width || y >= img.height) return false;
     const size_t o = (size_t(y) * img.width + x) * 4;
     switch (img.type) {
+    case PixelType::F32: {
+        const float* d=reinterpret_cast<const float*>(img.data.data())+o;
+        std::copy(d,d+4,out);break;
+    }
     case PixelType::U8:
         for (int i = 0; i < 4; ++i) out[i] = img.data[o + i] / 255.0f;
         break;

@@ -402,13 +402,13 @@ void App::drawMainMenu()
 {
     if (!ImGui::BeginPopup("MainMenu")) return;
     if (ImGui::MenuItem(tr(S::CommandPalette), "Ctrl+P")) openCommandPalette();
-    const bool editable=m_seq && !m_exporter && !m_batchRunning && !m_opening;
+    const bool editable=m_seq && !exporting() && !m_batchRunning && !m_opening;
     if(ImGui::MenuItem(tr(S::Undo),"Ctrl+Z",false,editable && m_editHistory.canUndo())) undoEdit();
     if(ImGui::MenuItem(tr(S::Redo),"Ctrl+Shift+Z",false,editable && m_editHistory.canRedo())) undoEdit(true);
     ImGui::Separator();
     if (ImGui::MenuItem(tr(S::Open), "Ctrl+O")) defer([this] { openDialog(false); });
     if (ImGui::MenuItem(tr(S::OpenFolder), "Ctrl+Shift+O")) defer([this] { openDialog(true); });
-    if (ImGui::MenuItem(tr(S::OpenProject), "Ctrl+Alt+O",false,!m_exporter&&!m_batchRunning&&!m_opening)) defer([this] { projectDialog(false); });
+    if (ImGui::MenuItem(tr(S::OpenProject), "Ctrl+Alt+O",false,!exporting()&&!m_batchRunning&&!m_opening)) defer([this] { projectDialog(false); });
     if (ImGui::MenuItem(tr(S::SaveProject), "Ctrl+Shift+S",false,editable)) defer([this] { projectDialog(true); });
     if (ImGui::BeginMenu(tr(S::Recent))) {
         if (m_settings.recentFiles.empty()) ImGui::TextDisabled("%s", tr(S::NoRecent));
@@ -429,6 +429,7 @@ void App::drawMainMenu()
     if (ImGui::MenuItem(tr(S::RevealFrame), "Ctrl+Shift+R", false, m_seq != nullptr)) revealFrame();
     ImGui::Separator();
     if (ImGui::MenuItem(tr(S::ExportMovie), "Ctrl+E", false, frameReady)) openExportDialog();
+    if (ImGui::MenuItem(tr(S::ExportImages), "Ctrl+Shift+E", false,frameReady&&!exporting()&&!m_batchRunning)) openImageExportDialog();
     if (ImGui::MenuItem(tr(S::BatchMenu), "Ctrl+B")) openBatchDialog();
     if (ImGui::MenuItem(tr(S::LoadMatte), nullptr, false, m_seq != nullptr && !stackActive())) defer([this] { loadMatteDialog(); });
     ImGui::Separator();
