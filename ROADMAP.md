@@ -16,7 +16,7 @@ La priorità è aggiungere strumenti di finitura e un color grade con profondit�
 - [ ] Maschere comuni a tutti i filtri: Cryptomatte, alpha e luminanza di una sequenza.
 - [ ] Export di sequenze immagini.
 - [ ] Export di GIF, APNG e WebP animati.
-- [ ] Undo/Redo.
+- [x] Undo/Redo ? parametri colore, filtri, maschere e stack; 100 azioni.
 - [ ] Deflicker.
 - [ ] Salvataggio e apertura di progetti in un formato dedicato.
 - [ ] Coda di consegne multiple.
@@ -44,7 +44,7 @@ Non sono stati aggiunti passaggi GPU, letture dei media o buffer. La nuova dista
 
 ## Prossimi cinque interventi consigliati
 
-Proposta per il prossimo blocco, **non ancora implementata**. L'ordine privilegia prima la finitura mancante, poi la possibilità di annullare e conservare il lavoro. Progetto ed export sono interventi più ampi dei primi filtri: non vanno considerati cinque modifiche tutte altrettanto immediate. Le priorità e le specifiche complete delle altre feature, compreso il reframe, restano valide.
+Blocco approvato e in corso, con un commit per intervento. Defirefly e Undo/Redo implementati; i punti successivi restano da completare. L'ordine privilegia prima la finitura mancante, poi la possibilità di annullare e conservare il lavoro. Progetto ed export sono interventi più ampi dei primi filtri: non vanno considerati cinque modifiche tutte altrettanto immediate. Le priorità e le specifiche complete delle altre feature, compreso il reframe, restano valide.
 
 1. **Defirefly:** filtro sui valori HDR prima di denoise/Bloom, con soglia rispetto al vicinato, raggio, intensità e anteprima dei pixel interessati. Completa la pulizia dei render senza analisi temporali dell'intera sequenza.
 2. **Undo/Redo:** stato dei parametri colore, filtri e stack; un trascinamento corrisponde a una sola azione. Condividere un modello di stato con il successivo salvataggio progetto, senza copie dei frame nella cronologia.
@@ -516,3 +516,7 @@ La proposta HDR richiede uno studio del backend: [Microsoft documenta capacità 
 9. Valutare autosave, preset riutilizzabili, snapshot e le altre nuove proposte in base ai benefici e alle misure di apertura. Tracking e le nuove estensioni non diventano approvati solo perché sfruttano il lavoro sul movimento.
 
 Ogni incremento deve riportare le modifiche ai tempi di avvio e apertura, a filtri spenti e attivi, insieme a coerenza di playback/export e consumo di memoria.
+
+## Undo/Redo implementato ? 8 ottobre 2026
+
+Cronologia di 100 azioni, Ctrl+Z e Ctrl+Shift+Z/Ctrl+Y, comandi nel menu. Un trascinamento produce una sola azione; nuove modifiche eliminano il ramo redo. Ripristina colore/LUT, filtri, guide/maschere e stack AOV, conservando soltanto parametri e riferimenti condivisi alle sorgenti. Nuova sequenza azzera la cronologia; export e apertura la sospendono. Test di coalescenza, limite, annullamento del trascinamento, invalidazione redo e stato filtri superati. Build Release e suite GPU/Defirefly superate. Hook `SP_TEST_HISTORY=1` verifica il ripristino effettivo di esposizione, filtri e stack nell?app. Nessuna copia di frame o inizializzazione di motori aggiuntivi all?avvio.

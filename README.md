@@ -189,3 +189,5 @@ Output in `dist\`:
 ## License
 
 [MIT](LICENSE.txt) © 2026 Layerbase Luxury Vision. Third-party components keep their own licenses: see [res/THIRD_PARTY_NOTICES.txt](res/THIRD_PARTY_NOTICES.txt) and [third_party/ffmpeg/FFMPEG_README.txt](third_party/ffmpeg/FFMPEG_README.txt) (FFmpeg is GPLv3 and runs as a separate program).
+
+- Undo/Redo: Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y); 100 parameter/stack edits, slider drags coalesced. History resets when opening a sequence and is suspended during export.

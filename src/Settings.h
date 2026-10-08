@@ -1,12 +1,11 @@
 #pragma once
-#include "Finishing.h"
-#include "Defirefly.h"
+#include "FilterSettings.h"
 #include <map>
 #include <string>
 #include <vector>
 
 // Persisted in %APPDATA%\SequencePlayer\settings.ini (UTF-8, key=value).
-struct Settings {
+struct Settings : FilterSettings {
     std::string language = "auto";          // auto | en | it
     double defaultFps = 30.0;
     int cacheMB = 0;                         // 0 = automatic (40% of RAM, max 16 GB)
@@ -27,32 +26,8 @@ struct Settings {
     // Viewer guides
     int guideAspect = 0;                     // AspectRatio index; 0 = none
     bool guideSafe = false, guideCenter = false, guideThirds = false;
-    FinishingSettings finishing;               // parameters only; effects start disabled
-    DefireflySettings defirefly;                // parameters saved; enabled/preview session only
     ViewerBackground background;
     std::string backgroundPath;                // reference is loaded on explicit request only
-    // Denoise filter (the on/off state is not saved)
-    int denoiseEngine = 0;                   // DenoiseEngine: 0 Open Image Denoise, 1 OptiX
-    int oidnDevice = 0;                      // OidnDevice: 0 auto, 1 CPU, 2 GPU
-    int oidnQuality = 0;                     // OidnQuality: 0 high, 1 balanced, 2 fast
-    bool optixTemporal = false;              // OptiX: chain frames (less flicker)
-    bool flowInvert = false, flowFlipY = false;   // motion vector convention of the renderer
-    bool denoiseAntiGhost = true;            // temporal: no trails where the previous frame does not match
-    int denoiseStrength = 100;               // percent: 0 = the original frame
-    bool batchDenoise = false;               // batch conversion denoises every sequence
-    // Layerbase Bloom&Glare plugin (the on/off state is not saved)
-    float bloomIntensity = 2.0f, bloomThreshold = 1.0f, bloomSoftKnee = 0.47f;
-    float bloomSize = 0.5f, bloomCore = 17.95f, bloomHalo = 1.6f;
-    bool bloomGlare = true;
-    int bloomRays = 6;
-    float bloomGlareStrength = 12.0f, bloomSharpness = 10.3f, bloomTaper = 4.0f, bloomRotation = 51.0f;
-    bool bloomGlareOwn = false;              // the rays have a threshold of their own
-    float bloomGlareThreshold = 4.0f;
-    int bloomGrid = 1024;                    // proxy grid: 512 .. 4096
-    float bloomPadding = 0.1f;               // empty margin around the image in the grid
-    int bloomBackend = 0;                    // LBG_BACKEND_*: 0 auto, 1 CPU, 2 GPU
-    int bloomOutput = 0;                     // 0 image + bloom, 1 bloom only
-
     // Movie export
     int exportCodec = 0, exportQuality = 0, exportScale = 100;
     bool exportHardware = false;

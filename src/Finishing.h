@@ -4,6 +4,7 @@
 // Display-referred float finishing, after OCIO/LUT and before output quantization.
 // Radii and grain size are in full-resolution source pixels, independent of zoom/proxy.
 struct FinishingSettings {
+    bool operator==(const FinishingSettings&) const = default;
     bool sharpen = false, deband = false, vignette = false, grain = false;
     bool bypass = false;                       // session only
     float sharpenAmount = 0.5f, sharpenRadius = 1.5f, sharpenThreshold = 0.01f, sharpenProtect = 0.8f;
@@ -23,6 +24,7 @@ struct FinishingSettings {
 };
 
 struct ViewerBackground {
+    bool operator==(const ViewerBackground&) const = default;
     int mode = 0;                              // black, white, color, checker, reference image
     float color[3] = {0.18f, 0.18f, 0.18f};    // display values; never graded
     float checkerSize = 16.0f, checkerDark = 0.15f, checkerLight = 0.35f;

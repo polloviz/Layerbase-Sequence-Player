@@ -1,0 +1,22 @@
+#include "EditHistory.h"
+#include "FilterSettings.h"
+#include <cstdio>
+#include <stdexcept>
+void check(bool b,const char* s){if(!b)throw std::runtime_error(s);}
+int main(){try{
+    EditHistory<int> h; h.reset(0);
+    check(!h.canUndo()&&!h.canRedo(),"new history must be empty");
+    for(int i=1;i<=30;++i)h.observe(i,true);
+    h.observe(30,false);check(h.undo()==0,"one drag must be one action");check(!h.canUndo(),"drag made multiple actions");
+    check(h.redo()==30,"redo lost end value");
+    h.observe(0,true);h.observe(30,false);check(h.undo()==0,"cancelled drag must not create an action");
+    h.observe(10,false);check(!h.canRedo(),"new edit must clear redo");
+    for(int i=11;i<=200;++i)h.observe(i,false);
+    int n=0;while(h.undo())++n;check(n==100,"history must be bounded");
+    h.reset(5);check(!h.canUndo(),"opening a shot must clear history");
+    EditHistory<FilterSettings> filters;FilterSettings s;filters.reset(s);
+    s.finishing.vignette=true;s.defirefly.enabled=true;filters.observe(s,false);
+    auto old=filters.undo();check(old&&!old->finishing.vignette&&!old->defirefly.enabled,"filter settings roundtrip");
+    check(filters.redo()==s,"filter redo roundtrip");
+    puts("PASS history: coalescing, cancelled drag, redo invalidation, bound, filter state");return 0;
+}catch(const std::exception& e){fprintf(stderr,"FAIL %s\n",e.what());return 1;}}

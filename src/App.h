@@ -9,6 +9,7 @@
 #include "Metadata.h"
 #include "Sequence.h"
 #include "Settings.h"
+#include "EditHistory.h"
 
 #include <functional>
 #include <memory>
@@ -46,6 +47,7 @@ AlphaMode AutoAlphaMode(const ImagePtr& img);
 // A layer of the AOV stack: an EXR layer (or the whole image) of the opened sequence or
 // of another sequence holding one pass, matched frame by frame.
 struct StackLayer {
+    bool operator==(const StackLayer&) const = default;
     int id = 0;                                              // stable ImGui id
     std::string name;
     std::string key;                                         // what is decoded (LayerLoad::key)
@@ -80,6 +82,30 @@ public:
     long long handleMessage(HWND hwnd, unsigned msg, unsigned long long wParam, long long lParam, bool& handled);
 
 private:
+    struct EditState {
+        FilterSettings filters;
+        bool denoise=false,bloom=false,managed=true,inputChosen=false;
+        std::string config,input,display,view,look,lut;
+        LutPosition lutPosition=LutPosition::Display;
+        float exposure=0,gamma=1;
+        int alpha=-1,layer=0,crypto=0;
+        MatteMode matte=MatteMode::Off;
+        std::vector<uint32_t> selection;
+        std::vector<StackLayer> stack;
+        std::shared_ptr<Sequence> matteSeq;
+        std::shared_ptr<const Sequence> motionSeq,maskSeq;
+        std::shared_ptr<const std::vector<std::wstring>> matteFiles,motionFiles,maskFiles;
+        std::string albedo,normal,flow,maskLayer;
+        BloomMaskSource maskSource=BloomMaskSource::None;
+        int maskStack=-1,maskChannel=0,maskTarget=LBG_MASK_BOTH;
+        bool maskInvert=false;
+        bool operator==(const EditState&) const = default;
+    };
+    EditState captureEditState() const;
+    bool restoreEditState(const EditState& state);
+    void trackEdits(bool dragging);
+    void undoEdit(bool redo=false);
+    EditHistory<EditState> m_editHistory;
     // lifecycle
     bool createWindow();
     bool createGLContext();

@@ -69,6 +69,9 @@ add_executable(SequencePlayer WIN32
     src/Finishing.h
     src/FinishingUI.cpp
     src/FilterWidgets.h
+    src/FilterSettings.h
+    src/EditHistory.h
+    src/HistoryUI.cpp
     src/GLViewer.h
     src/I18n.cpp
     src/I18n.h
@@ -132,4 +135,8 @@ if(SP_BUILD_GPU_TESTS)
     target_compile_options(DefireflyTests PRIVATE /utf-8)
     target_link_libraries(DefireflyTests PRIVATE Imath::Imath)
     add_test(NAME defirefly COMMAND DefireflyTests)
+    add_executable(HistoryTests tools/test_history.cpp)
+    target_include_directories(HistoryTests PRIVATE src)
+    target_compile_options(HistoryTests PRIVATE /utf-8)
+    add_test(NAME edit_history COMMAND HistoryTests)
 endif()

@@ -402,6 +402,9 @@ void App::drawMainMenu()
 {
     if (!ImGui::BeginPopup("MainMenu")) return;
     if (ImGui::MenuItem(tr(S::CommandPalette), "Ctrl+P")) openCommandPalette();
+    const bool editable=m_seq && !m_exporter && !m_batchRunning && !m_opening;
+    if(ImGui::MenuItem(tr(S::Undo),"Ctrl+Z",false,editable && m_editHistory.canUndo())) undoEdit();
+    if(ImGui::MenuItem(tr(S::Redo),"Ctrl+Shift+Z",false,editable && m_editHistory.canRedo())) undoEdit(true);
     ImGui::Separator();
     if (ImGui::MenuItem(tr(S::Open), "Ctrl+O")) defer([this] { openDialog(false); });
     if (ImGui::MenuItem(tr(S::OpenFolder), "Ctrl+Shift+O")) defer([this] { openDialog(true); });

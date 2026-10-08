@@ -69,7 +69,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
             applyStartupLayers(opts);
             if (fpsOverride > 0) m_fps = fpsOverride;
             if (autoplay && frameCount() > 1) setPlaying(1);
-        }, !opts.exportPath.empty());
+        }, !opts.exportPath.empty() || _wgetenv(L"SP_TEST_HISTORY"));
         // Explorer launches one process per selected file: if another instance
         // already has this sequence, bring it forward and quit.
         if (m_seqOpenElsewhere) {
@@ -236,6 +236,18 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         } else {
             startBatch();
         }
+    }
+    m_editHistory.reset(captureEditState());
+    if(_wgetenv(L"SP_TEST_HISTORY") && m_seq) {
+        const auto before=captureEditState();
+        m_exposure+=1; m_settings.finishing.vignette=!m_settings.finishing.vignette;
+        m_settings.defirefly.enabled=!m_settings.defirefly.enabled;
+        stackBegin(); trackEdits(false); const auto after=captureEditState();
+        undoEdit(); const bool undone=captureEditState()==before;
+        undoEdit(true); const bool redone=captureEditState()==after;
+        undoEdit();
+        Log("history integration: %s",undone&&redone?"PASS":"FAIL");
+        m_exitCode=undone&&redone?0:1; PostMessageW(m_hwnd,WM_CLOSE,0,0);
     }
     frame();
     Log("first frame presented");
@@ -686,6 +698,7 @@ void App::pollOpen()
         return;
     }
     if (st->then) st->then();
+    m_editHistory.reset(captureEditState());
     if (m_ready) startWatching();   // at startup: once the first frame is up
 }
 
@@ -1067,6 +1080,8 @@ void App::handleShortcuts()
     auto pressed = [](ImGuiKey k, bool repeat = false) { return ImGui::IsKeyPressed(k, repeat); };
 
     if (ctrl && pressed(ImGuiKey_P)) { openCommandPalette(); return; }
+    if (ctrl && pressed(ImGuiKey_Z)) { undoEdit(shift); return; }
+    if (ctrl && pressed(ImGuiKey_Y)) { undoEdit(true); return; }
     if (ctrl && pressed(ImGuiKey_O)) { defer([this, shift] { openDialog(shift); }); return; }
     if (ctrl && pressed(ImGuiKey_E)) { openExportDialog(); return; }
     if (ctrl && pressed(ImGuiKey_B)) { openBatchDialog(); return; }
@@ -1295,6 +1310,7 @@ void App::frame()
     ImGui::NewFrame();
     handleShortcuts();
     drawUI();
+    trackEdits(ImGui::IsAnyItemActive() || ImGui::IsMouseDown(ImGuiMouseButton_Left));
     // UI changes affect this draw, without invalidating or rereading decoded images.
     m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
     m_viewer.setBackground(m_settings.background, m_backgroundReference);

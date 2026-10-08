@@ -4,6 +4,8 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(Undo, "Undo", "Annulla") \
+    X(Redo, "Redo", "Ripeti") \
     X(DefireflyControls, "Defirefly controls", "Controlli Defirefly") \
     X(DefireflyHint, "Isolated bright pixels, before denoise/Bloom. HDR source values; integer files use linearized sRGB. Applies to A and stack layers, not B. Tiny legitimate highlights may also be reduced.", "Pixel luminosi isolati, prima di denoise/Bloom. Valori HDR sorgente; file interi in sRGB linearizzato. Agisce su A e sui layer dello stack, non su B. Anche piccoli riflessi reali possono essere attenuati.") \
     X(DefireflyPreview, "Affected pixels (viewer only)", "Pixel interessati (solo viewer)") \
