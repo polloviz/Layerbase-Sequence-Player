@@ -218,6 +218,18 @@ int main(int argc, char**) {
         mixed=gradeFloat(solid(8,1,1));require(closeEnough(mixed[0],16)&&closeEnough(mixed[1],2),"mixer luminance retains HDR range");
         auto neg=gradeFloat(solid(-2,-3,-4));require(neg[0]==-2&&neg[1]==-3&&neg[2]==-4,"mixer protects nonpositive luminance");
         grade=GradeSettings{};grade.enabled=grade.whiteBalanceEnabled=true;viewer.setGrade(grade);
+        grade.textureEnabled=grade.clarityEnabled=true;
+        require(gradeFloat(gray)[0]==.5f,"texture and clarity preserve flat fields");
+        auto detailEdge=makeImage([](int x,int,float* c){c[0]=c[1]=c[2]=x<32?.2f:.8f;c[3]=.5f;});
+        grade.textureProtect=grade.clarityProtect=0;
+        auto detailed=gradeFloat(detailEdge);require(detailed[(32*64+32)*4]>.8f,"local detail increases edge contrast");
+        grade.textureProtect=grade.clarityProtect=1;
+        auto protectedDetail=gradeFloat(detailEdge);require(closeEnough(protectedDetail[(32*64+32)*4],.8f),"detail protection limits edge halos");
+        require(protectedDetail[(32*64+32)*4+3]==.5f,"detail keeps alpha unchanged");
+        grade.textureProtect=grade.clarityProtect=0;grade.textureAmount=grade.clarityAmount=-1;
+        auto softened=gradeFloat(detailEdge);require(softened[(32*64+32)*4]<.8f,"negative texture/clarity softens local contrast");
+        auto negativeDetail=gradeFloat(solid(-2,-3,-4));require(negativeDetail[0]==-2&&negativeDetail[2]==-4,"spatial grade preserves nonpositive luminance");
+        grade=GradeSettings{};grade.enabled=grade.whiteBalanceEnabled=true;viewer.setGrade(grade);
         grade.selectiveEnabled=true;grade.selectiveEV=1;grade.selectHue=0;grade.selectHueWidth=20;
         auto selectedRed=gradeFloat(solid(.8f,.1f,.1f,.5f));
         require(closeEnough(selectedRed[0],1.6f)&&selectedRed[3]==.5f,"selective correction targets red and preserves alpha");

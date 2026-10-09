@@ -110,6 +110,17 @@ void CurveEditor(GradeSettings& grade,int channel) {
 void App::drawAdvancedGrade() {
     auto& g=m_settings.grade;
     const auto* test=_wgetenv(L"SP_TEST_GRADE_UI");
+    if(test&&wcscmp(test,L"detail")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
+    if(ImGui::TreeNode("##detail","%s",tr(S::GradeDetail))) {
+        ImGui::TextWrapped("%s",tr(S::GradeDetailHint));
+        ImGui::PushID("texture");FilterCheckbox("Texture",&g.textureEnabled);
+        GradeSlider(S::FinishAmount,g.textureAmount,-1,2);GradeSlider(S::FinishRadius,g.textureRadius,1,8);GradeSlider(S::FinishProtect,g.textureProtect,0,1);
+        if(ImGui::Button(tr(S::FinishReset))){g.textureAmount=.5f;g.textureRadius=2;g.textureProtect=.8f;}ImGui::PopID();
+        ImGui::PushID("clarity");FilterCheckbox("Clarity",&g.clarityEnabled);
+        GradeSlider(S::FinishAmount,g.clarityAmount,-1,2);GradeSlider(S::FinishRadius,g.clarityRadius,8,128);GradeSlider(S::FinishProtect,g.clarityProtect,0,1);
+        if(ImGui::Button(tr(S::FinishReset))){g.clarityAmount=.3f;g.clarityRadius=32;g.clarityProtect=.8f;}ImGui::PopID();
+        ImGui::TreePop();
+    }
     if(test&&wcscmp(test,L"whitebalance")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
     if(ImGui::TreeNode("##whitebalance","%s",tr(S::GradeWhiteBalance))) {
         FilterCheckbox(tr(S::GradeWhiteBalanceEnable),&g.whiteBalanceEnabled);

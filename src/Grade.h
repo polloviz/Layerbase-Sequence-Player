@@ -33,6 +33,9 @@ struct GradeSettings {
     float selectHue=0,selectSat=1,selectLight=0;
     float selectHueWidth=30,selectSatWidth=.5f,selectLightWidth=4,selectSoft=.5f;
     float selectiveHue=0,selectiveSat=0,selectiveEV=0;
+    bool textureEnabled=false,clarityEnabled=false;
+    float textureAmount=.5f,textureRadius=2,textureProtect=.8f;
+    float clarityAmount=.3f,clarityRadius=32,clarityProtect=.8f;
     bool curvesEnabled=false;
     std::array<GradeCurve,4> curves; // master, R, G, B; log2(1 + value/.18) / 8
     std::array<float,4> curveTone{}; // parametric zones, stops
@@ -58,6 +61,9 @@ template<class T,class F> void VisitGradeFields(T& g,F f) {
     f("grade.selectHueWidth",g.selectHueWidth,1,180);f("grade.selectSatWidth",g.selectSatWidth,.01,1);f("grade.selectLightWidth",g.selectLightWidth,.1,64);
     f("grade.selectSoft",g.selectSoft,.05,1);
     f("grade.selectiveHue",g.selectiveHue,-180,180);f("grade.selectiveSat",g.selectiveSat,-100,100);f("grade.selectiveEV",g.selectiveEV,-4,4);
+    f("grade.textureEnabled",g.textureEnabled,0,1);f("grade.clarityEnabled",g.clarityEnabled,0,1);
+    f("grade.textureAmount",g.textureAmount,-1,2);f("grade.textureRadius",g.textureRadius,1,8);f("grade.textureProtect",g.textureProtect,0,1);
+    f("grade.clarityAmount",g.clarityAmount,-1,2);f("grade.clarityRadius",g.clarityRadius,8,128);f("grade.clarityProtect",g.clarityProtect,0,1);
     f("grade.contrast",g.contrast,.25,4);f("grade.pivot",g.pivot,.01,1);
     f("grade.shadows",g.shadows,-2,2);f("grade.highlights",g.highlights,-2,2);
     f("grade.blacks",g.blacks,-2,2);f("grade.whites",g.whites,-2,2);

@@ -181,6 +181,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         auto& g=m_settings.grade;g.enabled=true;
         if(wcsstr(advanced,L"whitebalance")){g.whiteBalanceEnabled=true;g.temperature=.3f;g.tint=-.15f;g.neutralGain={1.05f,.98f,.92f};}
         if(wcsstr(advanced,L"selective")){g.selectiveEnabled=true;g.selectHueWidth=180;g.selectSatWidth=1;g.selectLightWidth=64;g.selectiveHue=15;g.selectiveEV=.3f;}
+        if(wcsstr(advanced,L"detail")){g.textureEnabled=g.clarityEnabled=true;g.textureAmount=.8f;g.clarityAmount=.5f;}
         if(wcsstr(advanced,L"curves")) {
             g.curvesEnabled=true;g.curves[0].count=3;g.curves[0].points={{{0,0},{.25f,.3f},{1,1}}};
             g.curveTone={.1f,-.15f,.2f,-.1f};g.curveSplit={-5,.25f,5};

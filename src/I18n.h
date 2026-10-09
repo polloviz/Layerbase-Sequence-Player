@@ -4,6 +4,8 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(GradeDetail, "Texture and clarity", "Texture e clarity") \
+    X(GradeDetailHint, "Fine and broad local luminance contrast before point grading, in linear working RGB. Negative amounts soften detail. Radii use source pixels; protection limits halos and excludes transparent neighbors.", "Contrasto locale fine e ampio della luminanza, in RGB lineare prima delle correzioni puntuali. Valori negativi ammorbidiscono il dettaglio. Raggi in pixel sorgenti; protezione da aloni e vicini trasparenti.") \
     X(GradeSelective, "Selective color", "Colore selettivo") \
     X(GradeSelectiveEnable, "Enable selective color", "Attiva colore selettivo") \
     X(GradeSelectiveHint, "Select original working RGB before grading, then correct the graded result. Soft hue/saturation/luminance ranges; luminance is relative to 18% gray. Preview is viewer-only.", "Seleziona RGB di lavoro prima del grade e correggi il risultato elaborato. Intervalli morbidi di tinta/saturazione/luminanza; luminanza relativa al grigio 18%. Anteprima solo nel viewer.") \

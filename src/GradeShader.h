@@ -97,9 +97,9 @@ float GradeCurve(float v,int channel) {
     float y=t<0.0 ? c.x+c.y*t : t>1.0 ? dot(c,vec4(1))+(c.y+2*c.z+3*c.w)*(t-1.0) : c.x+t*(c.y+t*(c.z+t*c.w));
     return sign(y)*.18*(exp2(min(abs(y)*8.0,120.0))-1.0);
 }
-vec3 ApplyGrade(vec3 c) {
+vec3 ApplyGrade(vec3 c,vec3 selectionSource) {
     if(uGrade==0)return c;
-    float selectiveMask=uGradeSelective!=0?GradeSelection(c):0;
+    float selectiveMask=uGradeSelective!=0?GradeSelection(selectionSource):0;
     if(uGradeWhiteBalance!=0) {
         vec3 balance=exp2(vec3(uGradeTempTint.x,-uGradeTempTint.y,-uGradeTempTint.x));
         if(any(notEqual(uGradeTempTint,vec2(0))))balance/=dot(balance,uGradeLuma);

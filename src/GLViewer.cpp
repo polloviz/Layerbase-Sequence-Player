@@ -29,6 +29,9 @@ in vec2 vUV;
 out vec4 fragColor;
 uniform sampler2D uImage;
 uniform int uGradeSelectPreview;
+uniform vec3 uGradeTexture; // amount, radius, protection
+uniform vec3 uGradeClarity;
+uniform vec2 uGradeFullSize;
 uniform int uChannel;
 uniform int uMatte;     // 0 off, 1 ID colors, 2 overlay, 3 masked, 4 matte (mask in alpha)
 uniform int uOutAlpha;  // 0 opaque, 1 alpha with straight color, 2 alpha with premultiplied color (export)
@@ -73,6 +76,27 @@ vec3 Check(vec3 c, bool negative) {
     }
     return c;
 }
+float GradeDetail(vec3 center,float alpha,vec3 settings) {
+    if(settings.x==0.0||alpha<=0)return 0;
+    float lum=dot(center,uGradeLuma);if(lum<=1e-8)return 0;
+    float original=log2(lum),total=original,weightSum=1,lo=original,hi=original;
+    for(int i=0;i<16;++i) {
+        float angle=float(i%8)*.78539816339+(i>=8?.3926990817:0);
+        vec2 offset=vec2(cos(angle),sin(angle))*settings.y*(i>=8?.5:1)/uGradeFullSize;
+        vec4 n=texture(uImage,vUV+offset);
+        if(n.a<=0)continue;
+        if(uAlphaMode==2)n.rgb/=n.a;
+        float y=dot(OCIOGradeInput(vec4(n.rgb,1)).rgb,uGradeLuma);
+        if(y<=1e-8||isnan(y)||isinf(y))continue;
+        float value=log2(y);
+        float weight=min(1.0,n.a/max(alpha,1e-6))*exp(-abs(value-original)*settings.z);
+        total+=value*weight;weightSum+=weight;
+        if(n.a>=alpha*.5){lo=min(lo,value);hi=max(hi,value);}
+    }
+    if(hi-lo<1e-6)return 0;
+    float candidate=original+settings.x*(original-total/weightSum);
+    return clamp(mix(candidate,clamp(candidate,lo,hi),settings.z)-original,-4.0,4.0);
+}
 void main() {
     vec4 src = texture(uImage, vUV);
     bool negative = false;
@@ -92,8 +116,10 @@ void main() {
         return;
     }
     vec3 linear = OCIOGradeInput(vec4(src.rgb, 1.0)).rgb;
+    vec3 selectionSource=linear;
     if(uGradeSelectPreview!=0){fragColor=vec4(vec3(GradeSelection(linear)),1);return;}
-    vec4 c = OCIODisplay(vec4(ApplyGrade(linear), 1.0));
+    if(uGrade!=0)linear*=exp2(GradeDetail(linear,a,uGradeTexture)+GradeDetail(linear,a,uGradeClarity));
+    vec4 c = OCIODisplay(vec4(ApplyGrade(linear,selectionSource), 1.0));
     if (uMatte == 2) c.rgb = mix(c.rgb * 0.3, c.rgb, a) + vec3(0.06, 0.12, 0.3) * a;
     if (uChannel == 1) c.rgb = c.rrr;
     else if (uChannel == 2) c.rgb = c.ggg;
@@ -847,6 +873,9 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform1i(p.locCheck, check);
     const bool grade=(&p==&m_display || &p==&m_linearDisplay) && m_grade.active() && check!=1 && matte!=1 && matte!=4;
     glUniform1i(glGetUniformLocation(p.id,"uGrade"),grade?1:0);
+    glUniform3f(glGetUniformLocation(p.id,"uGradeTexture"),m_grade.textureEnabled?m_grade.textureAmount:0,m_grade.textureRadius,m_grade.textureProtect);
+    glUniform3f(glGetUniformLocation(p.id,"uGradeClarity"),m_grade.clarityEnabled?m_grade.clarityAmount:0,m_grade.clarityRadius,m_grade.clarityProtect);
+    glUniform2f(glGetUniformLocation(p.id,"uGradeFullSize"),float(m_useComp?m_compFullW:m_image?m_image->fullWidth():1),float(m_useComp?m_compFullH:m_image?m_image->fullHeight():1));
     glUniform4f(glGetUniformLocation(p.id,"uGradeBasic"),m_grade.contrast,m_grade.pivot,m_grade.saturation,m_grade.vibrance);
     glUniform4f(glGetUniformLocation(p.id,"uGradeTone"),m_grade.shadows,m_grade.highlights,m_grade.blacks,m_grade.whites);
     glUniform3fv(glGetUniformLocation(p.id,"uGradeLuma"),1,m_gradeLuma.data());

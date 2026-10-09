@@ -228,3 +228,6 @@ Formats: `png16`, `tiff16`, `exr-half`, `exr-float`. Optional `--no-image-alpha`
 
 
 - Selective color: one sampled color region with circular hue, saturation and luminance-EV ranges, feathering, H/S/EV correction and viewer-only coverage preview. Selection is evaluated on original working RGB before grade; correction is applied after the other grading controls. Nonpositive luminance is excluded. Shares area picker, history and project/export state; previews never enter deliveries.
+
+
+- Texture/clarity: fine (1..8 source pixels) and broad (8..128) local luminance contrast, negative amounts for smoothing, bilateral/alpha edge protection and per-module reset. Run in scene-linear RGB before point grading; preserve alpha and nonpositive luminance. Two-ring, 16-neighbor kernel per active scale in the existing shader, no intermediate buffers; capped at +/-4 EV per scale. Spatial detail can differ on proxies, while delivery always runs full resolution. Included in history/projects; these spatial corrections cannot be represented by a color LUT.
