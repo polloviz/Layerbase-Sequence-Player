@@ -368,11 +368,22 @@ void App::drawFilterPanel(float x, float y, float w, float h)
     if (ImGui::SmallButton("x")) m_filterPanel = false;
     ImGui::Spacing();
 
-    drawFinishingSection();
-    ImGui::Spacing();
-    drawDenoiseSection();
-    ImGui::Spacing();
-    drawBloomSection();
+    ImGui::TextDisabled("%s",tr(S::GradePanelHint));
+    if(ImGui::BeginTabBar("##filterTabs",ImGuiTabBarFlags_FittingPolicyScroll)) {
+        auto tab=[&](const char* label,const char* id,auto draw,bool select=false){
+            std::string title=std::string(label)+"###"+id;
+            if(ImGui::BeginTabItem(title.c_str(),nullptr,select?ImGuiTabItemFlags_SetSelected:0)) {
+                ImGui::BeginChild(id,ImVec2(0,0));(this->*draw)();ImGui::EndChild();ImGui::EndTabItem();
+            }
+        };
+        static bool first=true;
+        tab("Grade","grade",&App::drawGradeSection);
+        tab(tr(S::FinishTitle),"finish",&App::drawFinishingSection);
+        tab(tr(S::CommonMasks),"masks",&App::drawCommonMasks,first&&_wgetenv(L"SP_TEST_MASK_UI"));
+        tab("Denoise","denoise",&App::drawDenoiseSection);
+        tab("Bloom","bloom",&App::drawBloomSection);first=false;
+        ImGui::EndTabBar();
+    }
     ImGui::End();
 }
 

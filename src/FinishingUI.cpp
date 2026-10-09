@@ -17,7 +17,7 @@ void Slider(S label, float& value, float lo, float hi, const char* format = "%.3
 }
 }
 
-void App::drawFinishingSection()
+void App::drawGradeSection()
 {
     ImGui::SeparatorText(tr(S::GradeTitle));
     const bool gradeAvailable=m_colorManaged && !m_color.workingSpace().empty();
@@ -42,7 +42,9 @@ void App::drawFinishingSection()
     }
     drawAdvancedGrade();
     ImGui::EndDisabled();
-    drawCommonMasks();
+}
+
+void App::drawFinishingSection() {
     auto& f = m_settings.finishing;
     const FinishingSettings defaults;
     ImGui::SeparatorText(tr(S::FinishTitle));

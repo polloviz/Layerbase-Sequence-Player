@@ -148,8 +148,20 @@ void App::drawUI()
     if (m_cryptoPanel || m_stackPanel) m_infoPanel = false;   // one side panel at a time
     if (m_cryptoPanel || m_stackPanel || m_infoPanel) m_filterPanel = false;   // its button closes the others
     const bool panel = m_uiVisible && m_seq && (m_cryptoPanel || m_stackPanel || m_infoPanel || m_filterPanel);
-    m_panelW = panel ? std::round((m_filterPanel ? 420 : m_stackPanel ? 330 : m_cryptoPanel ? 310 : 360) * m_dpiScale) : 0.0f;
-    if(m_filterPanel)m_panelW=std::min(m_panelW,std::max(250.f,vp->Size.x*.65f));
+    m_panelW = panel ? std::round((m_filterPanel ? m_settings.filterPanelWidth : m_stackPanel ? 330 : m_cryptoPanel ? 310 : 360) * m_dpiScale) : 0.0f;
+    if(panel&&m_filterPanel) {
+        const float limit=std::max(200.f,vp->Size.x-220*m_dpiScale);
+        m_panelW=std::clamp(m_panelW,std::min(280*m_dpiScale,limit),limit);
+        ImGui::SetNextWindowPos(ImVec2(vp->Pos.x+vp->Size.x-m_panelW-3*m_dpiScale,vp->Pos.y+m_topBarH));
+        ImGui::SetNextWindowSize(ImVec2(6*m_dpiScale,vh));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
+        ImGui::Begin("##filterSplitter",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground);
+        ImGui::InvisibleButton("##resize",ImVec2(6*m_dpiScale,vh));
+        if(ImGui::IsItemHovered()||ImGui::IsItemActive())ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        if(ImGui::IsItemActive())m_settings.filterPanelWidth=std::clamp((m_panelW-ImGui::GetIO().MouseDelta.x)/m_dpiScale,280.f,1200.f);
+        if(ImGui::IsItemHovered()&&ImGui::IsMouseDoubleClicked(0))m_settings.filterPanelWidth=420;
+        ImGui::End();ImGui::PopStyleVar();
+    }
     if (m_panelW > 0) {
         const float px = vp->Pos.x + vp->Size.x - m_panelW, py = vp->Pos.y + m_topBarH;
         if (m_stackPanel) drawStackPanel(px, py, m_panelW, vh);

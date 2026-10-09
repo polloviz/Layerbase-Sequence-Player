@@ -53,6 +53,7 @@ void Settings::load()
         else if (k == "confirmReplace") confirmReplace = toInt(1) != 0;
         else if (k == "frameSaveDir") frameSaveDir = v;
         else if (k == "frameSaveExt") frameSaveExt = v;
+        else if (k == "filterPanelWidth") filterPanelWidth=toFloat(420,280,1200);
         else if (k == "liveRefresh") liveRefresh = toInt(1) != 0;
         else if (k == "guideAspect") guideAspect = std::clamp(toInt(0), 0, 8);
         else if (k == "guideSafe") guideSafe = toInt(0) != 0;
@@ -176,6 +177,7 @@ void Settings::save() const
     o << "language=" << language << "\n"
       << "defaultFps=" << defaultFps << "\n"
       << "cacheMB=" << cacheMB << "\n"
+      << "filterPanelWidth=" << filterPanelWidth << "\n"
       << "loopMode=" << loopMode << "\n"
       << "configSource=" << configSource << "\n"
       << "display=" << display << "\n"

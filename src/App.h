@@ -289,6 +289,7 @@ private:
     void applyBloomPreview();                      // shows the preview until the decoded frame is current
     void drawBloomSection();
     void drawDenoiseSection();
+    void drawGradeSection();
     void drawFinishingSection();
     void drawAdvancedGrade();
     void pickGradeColor();

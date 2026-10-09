@@ -9,13 +9,16 @@
 
 namespace {
 void GradeSlider(S label,float& value,float lo,float hi,const char* format="%.3f") {
-    ImGui::TextUnformatted(tr(label));ImGui::SetNextItemWidth(-1);
-    const std::string id=std::string("##")+tr(label);
-    ImGui::SliderFloat(id.c_str(),&value,lo,hi,format,ImGuiSliderFlags_AlwaysClamp);
+    ImGui::PushID(int(label));ImGui::TextUnformatted(tr(label));
+    const float number=90*ImGui::GetIO().FontGlobalScale;
+    ImGui::SetNextItemWidth(std::max(60.f,ImGui::GetContentRegionAvail().x-number-ImGui::GetStyle().ItemSpacing.x));
+    ImGui::SliderFloat("##slider",&value,lo,hi,"",ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SameLine();ImGui::SetNextItemWidth(number);
+    ImGui::DragFloat("##number",&value,.001f,lo,hi,format,ImGuiSliderFlags_AlwaysClamp);ImGui::PopID();
 }
 void ColorWheel(GradeWheel& wheel) {
     constexpr float tau=6.28318530718f;
-    const float size=std::min(ImGui::GetContentRegionAvail().x,210.f*ImGui::GetIO().FontGlobalScale);
+    const float size=std::min(ImGui::GetContentRegionAvail().x,300.f*ImGui::GetIO().FontGlobalScale);
     const auto start=ImGui::GetCursorScreenPos();const float radius=size*.46f;
     const ImVec2 center(start.x+size*.5f,start.y+size*.5f);
     ImGui::InvisibleButton("wheel",ImVec2(size,size));
@@ -52,7 +55,7 @@ void CurveEditor(GradeSettings& grade,int channel) {
     bool dragging=ImGui::GetStateStorage()->GetBool(ImGui::GetID("dragpoint"),false);
     selected=std::clamp(selected,0,curve.count-1);
     const auto start=ImGui::GetCursorScreenPos();const float side=std::max(150.f,ImGui::GetContentRegionAvail().x);
-    const float height=std::min(side,250.f*ImGui::GetIO().FontGlobalScale);
+    const float height=std::min(side,420.f*ImGui::GetIO().FontGlobalScale);
     ImGui::InvisibleButton("curve",ImVec2(side,height),ImGuiButtonFlags_MouseButtonLeft|ImGuiButtonFlags_MouseButtonRight);
     auto* draw=ImGui::GetWindowDrawList();
     auto screen=[&](float x,float y){return ImVec2(start.x+x*side,start.y+(1-y)*height);};

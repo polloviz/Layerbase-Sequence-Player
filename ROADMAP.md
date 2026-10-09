@@ -612,3 +612,8 @@ Parametri e sorgenti in preferenze, Undo/Redo e progetti; percorsi relativi nel 
 Verifiche: build Release, cinque suite CTest (GPU, Defirefly, history, scrittura immagini, maschere CPU), test applicativi di progetti/contagocce, immagini PNG/TIFF/EXR e ProRes. Test dedicati alle maschere su copertura zero/parziale/completa, alpha, Cryptomatte interno/esterno, frame mancanti/inversione, numerazione, risoluzioni diverse, Defirefly, Bloom, preview esclusa dall'export, proxy e progetti con percorsi relativi. Pannello italiano controllato visivamente. Non eseguito un benchmark completo a cache fredda; l'integrazione delle maschere Denoise con tutti i backend non e stata verificata sul runtime dei singoli motori.
 
 Limiti della prima versione: una maschera per tipo di filtro condivisa tra le sue istanze AOV, nessuna lista di correzioni locali, nessun offset delle sequenze maschera. I filtri di grade/finitura rimangono sul composito finale; il campionamento dei contagocce avviene sul frame/proxy corrente. Restano aperti layout/interazione avanzata, scopes della sola selezione e misure prestazionali sistematiche.
+
+
+## Pannello grade ridimensionabile - 9 ottobre 2026
+
+Bordo sinistro trascinabile, larghezza ricordata nelle preferenze e doppio clic per ripristinare 420 pixel logici. Schede Grade, Finitura, Maschere, Denoise e Bloom con contenuto scorrevole e barra delle schede sempre accessibile. Curve fino a 420 pixel e ruote fino a 300 pixel; campi numerici dedicati accanto agli slider dei moduli avanzati, con Ctrl+clic per digitare. Build Release e pannello italiano verificati con cattura del viewer. Nessuna modifica alla matematica del grade.
