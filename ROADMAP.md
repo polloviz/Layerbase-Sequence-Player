@@ -651,3 +651,10 @@ I preset scelgono ora il rettangolo massimo del rapporto richiesto contenuto nel
 L'editor visualizza la stessa trasformazione della consegna su una superficie delle dimensioni sorgenti, mantenendo visibile il materiale esterno al crop. Scopes, catture ed export conservano le dimensioni di uscita. Coordinate dell'inspector e contagocce rimappate alla sorgente anche durante la modifica. La matrice e i valori salvati nei progetti restano compatibili; il campo rotazione mostra l'angolo del video anziche quello inverso di campionamento.
 
 Verifiche: cinque suite CTest, casi GPU quadrato/verticale/orizzontale e 9:16 senza fasce trasparenti; confronto di pixel fra riquadro fisso dell'editor ed export con rotazione, scala e traslazione. Test applicativi EXR lineare/display, ProRes, proxy e doppio schermo superati. Editor controllato visivamente su una griglia ruotata.
+
+
+### Finestra video nel doppio schermo - 9 ottobre 2026
+
+Il video si apre in una finestra Windows con barra del titolo e comandi per ridurre, ingrandire e chiudere. Occupa inizialmente l'area di lavoro del monitor selezionato, lasciando libera la barra delle applicazioni; si puo spostare e ridimensionare. Anche il riposizionamento dopo un cambio di configurazione usa l'area di lavoro. Gestito il rettangolo suggerito da Windows al cambio DPI.
+
+Build Release e test del doppio schermo superati, inclusa la verifica sui monitor disponibili che la finestra abbia i normali bordi e rimanga dentro l'area di lavoro. Conservati i test di apertura a viewer vuoto, caricamento successivo, chiusura/riapertura e stato del progetto.

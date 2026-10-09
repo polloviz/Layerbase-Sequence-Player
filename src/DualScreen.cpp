@@ -38,7 +38,11 @@ long long App::handleVideoMessage(HWND hwnd,unsigned msg,unsigned long long w,lo
     case WM_ERASEBKGND:return 1;
     case WM_PAINT:{PAINTSTRUCT ps;BeginPaint(hwnd,&ps);EndPaint(hwnd,&ps);m_renderFrames=3;return 0;}
     case WM_SIZE:m_renderFrames=3;return 0;
-    case WM_DPICHANGED:m_renderFrames=3;return 0; // fullscreen rectangle follows monitor geometry
+    case WM_DPICHANGED:{
+        const auto* r=reinterpret_cast<const RECT*>(l);
+        SetWindowPos(hwnd,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);
+        m_renderFrames=3;return 0;
+    }
     case WM_KEYDOWN:
         if(w==VK_ESCAPE&&m_reframeDrag<0&&!m_gradePick&&!m_controlsModal){defer([this]{closeDualScreen();});return 0;}
         break;
@@ -66,9 +70,9 @@ void App::toggleDualScreen() {
     m_dualSavedFit=m_fit;m_dualSavedView={m_zoom,m_panX,m_panY};
     m_dualSavedRect={normal.left,normal.top,normal.right,normal.bottom};m_dualSavedMax=placement.showCmd==SW_SHOWMAXIMIZED;m_dualSavedUI=m_uiVisible;
     WNDCLASSW wc{};wc.style=CS_OWNDC|CS_DBLCLKS;wc.lpfnWndProc=VideoProc;wc.hInstance=GetModuleHandleW(nullptr);wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=L"SequencePlayerVideo";RegisterClassW(&wc);
-    RECT vr=monitors[video].full;
+    RECT vr=monitors[video].work;
     if(test){vr.right=vr.left+640;vr.bottom=vr.top+360;}
-    m_videoHwnd=CreateWindowExW(0,wc.lpszClassName,L"Layerbase Sequence Player - Video",test?WS_OVERLAPPEDWINDOW:WS_POPUP,vr.left,vr.top,vr.right-vr.left,vr.bottom-vr.top,nullptr,nullptr,wc.hInstance,this);
+    m_videoHwnd=CreateWindowExW(0,wc.lpszClassName,L"Layerbase Sequence Player - Video",WS_OVERLAPPEDWINDOW,vr.left,vr.top,vr.right-vr.left,vr.bottom-vr.top,nullptr,nullptr,wc.hInstance,this);
     if(m_videoHwnd)m_videoDC=GetDC(m_videoHwnd);
     PIXELFORMATDESCRIPTOR pfd{};const int format=GetPixelFormat(m_hdc);DescribePixelFormat(m_hdc,format,sizeof(pfd),&pfd);
     if(!m_videoDC||!SetPixelFormat(m_videoDC,format,&pfd)||!wglMakeCurrent(m_videoDC,m_glrc)) {
@@ -87,7 +91,15 @@ void App::toggleDualScreen() {
     m_uiVisible=true;m_filterPanel=true;m_videoClean=!m_reframeEditing;m_fit=true;
     ShowWindow(m_videoHwnd,SW_SHOW);SetForegroundWindow(m_hwnd);
     m_dualChanging=false;m_renderFrames=3;
-    if(testMode&&wcsstr(testMode,L"physical")){MONITORINFOEXW a{},b{};a.cbSize=sizeof(a);b.cbSize=sizeof(b);GetMonitorInfoW(MonitorFromWindow(m_videoHwnd,MONITOR_DEFAULTTONEAREST),&a);GetMonitorInfoW(MonitorFromWindow(m_hwnd,MONITOR_DEFAULTTONEAREST),&b);if(a.szDevice!=m_videoDevice||b.szDevice!=m_controlDevice){m_exitCode=1;PostMessageW(m_hwnd,WM_CLOSE,0,0);}}
+    if(testMode&&wcsstr(testMode,L"physical")){
+        MONITORINFOEXW a{},b{};a.cbSize=sizeof(a);b.cbSize=sizeof(b);
+        GetMonitorInfoW(MonitorFromWindow(m_videoHwnd,MONITOR_DEFAULTTONEAREST),&a);
+        GetMonitorInfoW(MonitorFromWindow(m_hwnd,MONITOR_DEFAULTTONEAREST),&b);
+        RECT bounds{};GetWindowRect(m_videoHwnd,&bounds);
+        const bool windowed=(GetWindowLongPtrW(m_videoHwnd,GWL_STYLE)&WS_OVERLAPPEDWINDOW)==WS_OVERLAPPEDWINDOW;
+        const bool inWorkArea=bounds.left>=a.rcWork.left&&bounds.top>=a.rcWork.top&&bounds.right<=a.rcWork.right&&bounds.bottom<=a.rcWork.bottom;
+        if(a.szDevice!=m_videoDevice||b.szDevice!=m_controlDevice||!windowed||!inWorkArea){m_exitCode=1;PostMessageW(m_hwnd,WM_CLOSE,0,0);}
+    }
     Log("dual screen: video=%s controls=%s shared GL",ToUtf8(m_videoDevice).c_str(),ToUtf8(m_controlDevice).c_str());
 }
 
@@ -113,7 +125,7 @@ void App::checkDualMonitors() {
     auto find=[&](const auto& name){return std::find_if(monitors.begin(),monitors.end(),[&](const auto& m){return m.device==name;});};
     const auto v=find(m_videoDevice),c=find(m_controlDevice);
     if(v==monitors.end()||c==monitors.end()||v==c){closeDualScreen();showToast(tr(S::DualDisconnected));return;}
-    const auto r=v->full;SetWindowPos(m_videoHwnd,nullptr,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOZORDER|SWP_NOACTIVATE);
+    const auto r=v->work;SetWindowPos(m_videoHwnd,nullptr,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOZORDER|SWP_NOACTIVATE);
 }
 
 void App::drawDualButton() {
