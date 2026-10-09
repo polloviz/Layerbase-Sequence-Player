@@ -310,7 +310,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         Log("history integration: %s",undone&&redone?"PASS":"FAIL");
         m_exitCode=undone&&redone?0:1; PostMessageW(m_hwnd,WM_CLOSE,0,0);
     }
-    if(_wgetenv(L"SP_TEST_DUAL"))toggleDualScreen();
+    if(const auto* dual=_wgetenv(L"SP_TEST_DUAL");dual&&!wcsstr(dual,L"deferred"))toggleDualScreen();
     frame();
     Log("first frame presented");
     if (!m_batchMode && m_settings.checkUpdates && std::time(nullptr) - m_settings.lastUpdateCheck >= 24 * 3600)
@@ -1470,5 +1470,9 @@ void App::frame()
         SwapBuffers(m_hdc);
     }
     if(m_videoHwnd)drawVideoWindow();
+    if(const auto* dual=_wgetenv(L"SP_TEST_DUAL");dual&&wcsstr(dual,L"deferred")) {
+        static bool activated=false;
+        if(!activated&&m_framesRendered>=3){activated=true;defer([this]{toggleDualScreen();});}
+    }
     m_inFrame = false;
 }

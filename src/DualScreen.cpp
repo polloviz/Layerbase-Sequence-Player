@@ -156,7 +156,7 @@ void App::drawVideoWindow() {
     if(!m_videoClean){drawOverlays(0,0,float(w),float(h));}
     // Clean output hides editing handles; entering Reframe enables overlays.
     if(!m_controlsModal&&!m_videoClean)drawReframeOverlay(0,0,float(w),float(h));
-    if(!m_seq)drawEmptyState(0,0,float(w),float(h));
+    // The empty-state Open buttons belong to the controls window.
     m_videoDragging=ImGui::IsAnyItemActive()||ImGui::IsMouseDown(0);trackEdits(m_videoDragging||m_controlsDragging);
     ImGui::Render();m_viewer.setReframe(m_settings.reframe,reframePreview());
     m_viewer.draw(w,h,0,0,w,h,m_zoom,m_panX,m_panY,m_channel);
@@ -165,11 +165,12 @@ void App::drawVideoWindow() {
         static int frames=0;++frames;
         static bool tested=false;
         if(frames==6&&wcsstr(_wgetenv(L"SP_TEST_DUAL"),L"cycle"))defer([this]{closeDualScreen();toggleDualScreen();});
-        if(frames>=12&&!tested&&m_shown&&m_shown->valid()) {
+        if(frames==6)if(const auto* path=_wgetenv(L"SP_TEST_DUAL_OPEN"))defer([this,path=std::wstring(path)]{openPath(path);});
+        if(frames>=12&&!tested&&((m_shown&&m_shown->valid())||(!m_seq&&!_wgetenv(L"SP_TEST_DUAL_OPEN")))) {
             tested=true;
             std::vector<unsigned char> pixels(size_t(w)*h*3);glPixelStorei(GL_PACK_ALIGNMENT,1);glReadPixels(0,0,w,h,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
             wchar_t temp[MAX_PATH];GetTempPathW(MAX_PATH,temp);if(auto* f=_wfopen((std::wstring(temp)+L"SequencePlayer_video.ppm").c_str(),L"wb")){fprintf(f,"P6\n%d %d\n255\n",w,h);for(int y=h-1;y>=0;--y)fwrite(pixels.data()+size_t(y)*w*3,1,size_t(w)*3,f);fclose(f);}
-            if(const auto* path=_wgetenv(L"SP_TEST_DUAL_SAVE")){SendMessageW(m_videoHwnd,WM_CLOSE,0,0);defer([this,path=std::wstring(path)]{m_exitCode=!m_exitCode&&!m_videoHwnd&&saveProject(path)?0:1;PostMessageW(m_hwnd,WM_CLOSE,0,0);});}
+            if(const auto* path=_wgetenv(L"SP_TEST_DUAL_SAVE")){SendMessageW(m_videoHwnd,WM_CLOSE,0,0);defer([this,path=std::wstring(path)]{m_exitCode=!m_exitCode&&!m_videoHwnd&&(!m_seq||saveProject(path))?0:1;PostMessageW(m_hwnd,WM_CLOSE,0,0);});}
         }
         if(frames<12)m_renderFrames=3;
     }

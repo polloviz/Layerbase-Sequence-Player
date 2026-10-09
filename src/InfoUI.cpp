@@ -32,6 +32,7 @@ double Seconds()
 
 void App::drawInfoPanel(float x, float y, float w, float h)
 {
+    if(!m_seq||m_index<0||m_index>=int(m_seq->frames.size()))return;
     const float s = m_dpiScale;
     ImGui::SetNextWindowPos(ImVec2(x, y));
     ImGui::SetNextWindowSize(ImVec2(w, h));

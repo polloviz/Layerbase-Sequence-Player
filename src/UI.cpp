@@ -148,6 +148,10 @@ void App::drawUI()
     const float vh = std::max(1.0f, vp->Size.y - m_topBarH - m_bottomBarH);
     if(m_videoHwnd) {
         m_panelW=vp->Size.x;
+        if(!m_seq) {
+            drawEmptyState(vp->Pos.x,vp->Pos.y+m_topBarH,vp->Size.x,vh);
+            drawDualStatus();pollUpdateCheck();drawUpdateBanner();drawCommandPalette();return;
+        }
         const float left=vp->Size.x*m_dualSplit;
         ImGui::SetNextWindowPos(ImVec2(vp->Pos.x+left-3*m_dpiScale,vp->Pos.y+m_topBarH));
         ImGui::SetNextWindowSize(ImVec2(6*m_dpiScale,vh));
