@@ -211,6 +211,7 @@ void App::processExport()
             finishExport(false, ToUtf8(GetFileName(m_seq->frames[m_exportNext].path)) + " - " + why, true);
             return;
         }
+        setViewerMasks(set);
         bool rendered;
         m_viewer.setFinishing(m_exportFinishSettings, m_seq->frames[m_exportNext].number);
         if (stackActive()) {

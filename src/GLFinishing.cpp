@@ -6,7 +6,8 @@
 static const char* kFinishMain = R"(
 in vec2 vUV;
 out vec4 fragColor;
-uniform sampler2D uImage;
+uniform sampler2D uImage,uFilterMask;
+uniform int uFilterMaskMode;
 uniform vec2 uFullSize;
 uniform int uPass;
 uniform vec4 uParams;
@@ -34,6 +35,8 @@ float noise(vec2 p, uint salt) {
 }
 void main() {
     vec4 s = texture(uImage, vUV);
+    float mask=uFilterMaskMode==0?1.0:uFilterMaskMode==2?0.0:clamp(texture(uFilterMask,vUV).r,0.0,1.0);
+    if(mask<=0.0){fragColor=s;return;}
     vec3 c = s.rgb;
     if (s.a <= 0.0) { fragColor = vec4(0.0, 0.0, 0.0, s.a); return; }
     if (uPass == 1 || uPass == 2) {
@@ -95,7 +98,7 @@ void main() {
             c += mix(vec3(mono), chroma, uGrain.w) * (uGrain.x * 2.0 * distribution * coverage);
         }
     }
-    fragColor = vec4(c, s.a);
+    fragColor = vec4(mix(s.rgb,c,mask), s.a);
 }
 )";
 
@@ -174,12 +177,13 @@ unsigned GLViewer::finishTexture(const Program& p, unsigned tex, int matte, int 
         glUniform4f(glGetUniformLocation(id, "uParams"), amount, radius, threshold, protect);
         glUniform1i(glGetUniformLocation(id, "uPreview"), preview ? 1 : 0);
         const auto& f = m_finishing;
-        glUniform4f(glGetUniformLocation(id, "uVignette"), f.vignette ? f.vignetteAmount : 0, f.vignetteRadius, f.vignetteSoftness, f.vignetteRoundness);
+        glUniform4f(glGetUniformLocation(id, "uVignette"), f.vignette && mode==3 ? f.vignetteAmount : 0, f.vignetteRadius, f.vignetteSoftness, f.vignetteRoundness);
         glUniform2f(glGetUniformLocation(id, "uCenter"), f.vignetteX, f.vignetteY);
-        glUniform4f(glGetUniformLocation(id, "uGrain"), f.grain ? f.grainAmount : 0, f.grainSize, f.grainRoughness, f.grainChroma);
+        glUniform4f(glGetUniformLocation(id, "uGrain"), f.grain && mode==4 ? f.grainAmount : 0, f.grainSize, f.grainRoughness, f.grainChroma);
         glUniform2f(glGetUniformLocation(id, "uGrainLuma"), f.grainShadows, f.grainHighlights);
         glUniform1ui(glGetUniformLocation(id, "uSeed"), (unsigned)f.grainSeed);
         glUniform1ui(glGetUniformLocation(id, "uFrame"), f.grainAnimated ? (unsigned)m_sourceFrame : 0);
+        int maskUnit=1;bindFilterMask(id,"uFilterMask","uFilterMaskMode",int(MaskTarget::Sharpen)+mode-1,maskUnit,true);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, m_finishTex[current]);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -194,7 +198,8 @@ unsigned GLViewer::finishTexture(const Program& p, unsigned tex, int matte, int 
     const bool difference = viewer && f.preview == 2 && f.deband;
     if (f.sharpen && f.sharpenAmount > 0) pass(1, f.sharpenAmount, f.sharpenRadius, f.sharpenThreshold, f.sharpenProtect, detail);
     if (!detail && f.deband && f.debandAmount > 0) pass(2, f.debandAmount, f.debandRadius, f.debandThreshold, f.debandProtect, difference);
-    if (!detail && !difference && ((f.vignette && f.vignetteAmount != 0) || (f.grain && f.grainAmount > 0))) pass(3, 0, 0, 0, 0, false);
+    if (!detail && !difference && f.vignette && f.vignetteAmount != 0) pass(3, 0, 0, 0, 0, false);
+    if (!detail && !difference && f.grain && f.grainAmount > 0) pass(4, 0, 0, 0, 0, false);
     restore();
     m_finishingError.clear();
     return m_finishTex[current];

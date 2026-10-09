@@ -4,6 +4,9 @@
 // Stable field names; unknown fields are ignored for forward-compatible additions.
 template<class T,class F> void VisitFilterFields(T& s,F f) {
     VisitGradeFields(s.grade,f);
+    for(int i=0;i<FilterMaskCount;++i)VisitMaskFields(s.masks[i],[&](const char* name,auto& value,double lo,double hi){
+        f(("mask"+std::to_string(i)+"."+name).c_str(),value,lo,hi);
+    });
     f("finishing.sharpen",s.finishing.sharpen,0,1);
     f("finishing.deband",s.finishing.deband,0,1);
     f("finishing.vignette",s.finishing.vignette,0,1);

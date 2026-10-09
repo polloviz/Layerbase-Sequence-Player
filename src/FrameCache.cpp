@@ -49,8 +49,13 @@ ImagePtr MissingFrame()
 // decompressed once.
 void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vector<ImagePtr>& images)
 {
+    // A newly decoded full-resolution Defirefly target must use full-resolution coverage,
+    // even if a proxy mask was reused from the previous plan.
+    if(plan.proxy>1)for(size_t k=0;k<plan.layers.size();++k)if(!images[k]&&plan.layers[k].defirefly)
+        for(size_t j=0;j<plan.layers.size();++j)if(plan.layers[j].mask&&plan.layers[j].key==plan.maskKeys[int(MaskTarget::Defirefly)])images[j].reset();
     std::vector<bool> rawMaskReady(images.size());
     for(size_t k=0;k<images.size();++k) rawMaskReady[k]=!images[k];
+    std::unordered_map<std::wstring,ExrInfo> maskInfo;
     std::vector<std::pair<std::wstring, std::vector<size_t>>> byFile;   // first-use order
     for (size_t k = 0; k < plan.layers.size(); ++k) {
         if (images[k]) continue;
@@ -60,6 +65,14 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
         if (path.empty()) {
             images[k] = MissingFrame();
             continue;
+        }
+        if(l.mask&&l.opts&&GetFileExtension(path)==L".exr"&&(!l.opts->channels.empty()||l.opts->cryptoActive())) {
+            if(!maskInfo.count(path))maskInfo.emplace(path,ReadExrInfo(path));
+            const auto& info=maskInfo.at(path);bool present=false;
+            if(l.opts->cryptoActive()) {
+                for(const auto& c:info.cryptos)if(c.part==l.opts->cryptoPart&&c.channels==l.opts->cryptoChannels)present=true;
+            }else for(const auto& layer:info.layers)if(layer.part==l.opts->part&&layer.channels==l.opts->channels)present=true;
+            if(!present){images[k]=MissingFrame();continue;}
         }
         auto it = std::find_if(byFile.begin(), byFile.end(), [&](auto& f) { return f.first == path; });
         if (it == byFile.end()) byFile.push_back({ path, { k } });
@@ -139,11 +152,22 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
             if (it == flowFiles.end()) it = flowFiles.insert(flowFiles.end(), { file, LoadExrLayers(file, { d->flow.get() })[0] });
             guides[k][2] = it->second;
         }
+    // Coverage layers are independent of beauty/viewer alpha, including missing files.
+    for(size_t k=0;k<plan.layers.size();++k)if(plan.layers[k].mask&&rawMaskReady[k]) {
+        const bool missing=!images[k]||!images[k]->valid();
+        images[k]=BuildFilterMask(images[k],*plan.layers[k].mask);
+        if(missing){auto copy=std::make_shared<Image>(*images[k]);copy->description="Missing filter mask: zero coverage";images[k]=copy;}
+    }
+    auto masked=[&](MaskTarget target,const ImagePtr& before,const ImagePtr& after) {
+        const auto& key=plan.maskKeys[int(target)];if(key.empty())return after;
+        ImagePtr mask;for(size_t j=0;j<plan.layers.size();++j)if(plan.layers[j].key==key){mask=images[j];break;}
+        return BlendFilterMask(before,after,mask);
+    };
     // Correct isolated source pixels before averaging them into playback proxies.
     std::vector<ImagePtr> unfiltered = images; // data masks always read the unmodified channels
     for (const auto& [path, layers] : byFile)
         for (size_t k : layers)
-            if (plan.layers[k].defirefly) images[k] = DefireflyImage(images[k], *plan.layers[k].defirefly);
+            if (plan.layers[k].defirefly) images[k] = masked(MaskTarget::Defirefly,images[k],DefireflyImage(images[k], *plan.layers[k].defirefly));
     if (plan.proxy > 1)
         for (const auto& [path, layers] : byFile)
             for (size_t k : layers) {
@@ -164,7 +188,7 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
                 in.flowScale = 1.0f / float(std::max(1, plan.proxy));
                 in.stream = streams[k];
                 in.frame = streams[k].empty() ? -1 : index;
-                images[k] = DenoiseImage(in, *plan.layers[k].denoise);
+                images[k] = masked(MaskTarget::Denoise,images[k],DenoiseImage(in, *plan.layers[k].denoise));
             }
     // Reused cached layers contain their filters. Recover a raw stack mask only when
     // a newly decoded Bloom target needs it, so cache history cannot change the matte.
@@ -189,7 +213,7 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
             const ImagePtr mask = b->mask.source == BloomMaskSource::None
                                       ? nullptr
                                       : LoadBloomMask(b->mask, index, path, plan.layers[k], unfiltered[k], plan, unfiltered);
-            images[k] = BloomImage(images[k], *b, mask);
+            images[k] = masked(MaskTarget::Bloom,images[k],BloomImage(images[k], *b, mask));
         }
 }
 

@@ -33,6 +33,18 @@ int wmain(int argc,wchar_t** argv){try{
         int w,h;auto p=readExr(std::wstring(argv[2]),w,h);std::ofstream out(std::filesystem::path(std::wstring(argv[3])),std::ios::binary);
         out.write((char*)&w,4);out.write((char*)&h,4);out.write((char*)p.data(),p.size()*4);return 0;
     }
+    if(argc==3&&std::wstring(argv[1])==L"--mask-fixture") {
+        namespace Imf=OPENEXR_IMF_NAMESPACE;
+        const auto dir=std::filesystem::path(argv[2]);std::filesystem::create_directories(dir);
+        Imf::Header header(16,8);header.insert("alphaAssociation",Imf::StringAttribute("straight"));
+        header.insert("cryptomatte/test/name",Imf::StringAttribute("CryptoObject"));
+        header.insert("cryptomatte/test/manifest",Imf::StringAttribute(R"({"left":"3f800000","right":"40000000"})"));
+        const char* names[]={"R","G","B","A","CryptoObject00.R","CryptoObject00.G","CryptoObject00.B","CryptoObject00.A"};
+        std::vector<float> pixels(16*8*8);for(int y=0;y<8;++y)for(int x=0;x<16;++x){auto* c=&pixels[(y*16+x)*8];c[0]=.4f;c[1]=.2f;c[2]=.1f;c[3]=.5f;c[4]=1.f;c[5]=x<8?.25f:.75f;c[6]=2.f;c[7]=1-c[5];}
+        Imf::FrameBuffer buffer;for(int c=0;c<8;++c){header.channels().insert(names[c],Imf::Channel(Imf::FLOAT));buffer.insert(names[c],Imf::Slice(Imf::FLOAT,(char*)(pixels.data()+c),32,16*32));}
+        for(int frame:{1001,1002,1003}){Imf::OutputFile out(ToUtf8((dir/(L"crypto."+std::to_wstring(frame)+L".exr")).wstring()).c_str(),header);out.setFrameBuffer(buffer);out.writePixels(8);}
+        return 0;
+    }
     if(argc==3&&std::wstring(argv[1])==L"--fixture"){
         auto dir=std::wstring(argv[2]);std::filesystem::create_directories(dir);ImageSequenceOptions o;o.directory=dir;o.prefix="hdr";o.format=ImageExportFormat::ExrHalf;o.premultiplied=true;
         std::vector<float> p(32*16*4);for(size_t i=0;i<p.size();i+=4){p[i]=-2;p[i+1]=8;p[i+2]=.12345f;p[i+3]=.5f;}

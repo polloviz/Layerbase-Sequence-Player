@@ -303,6 +303,36 @@ int main(int argc, char**) {
         f.deband=false; auto rampBase=render(ramp); f.deband=true; auto smooth=render(ramp);
         require(value(smooth,8,32)-value(smooth,7,32)<value(rampBase,8,32)-value(rampBase,7,32),"deband must reduce gradient steps");
         f.preview=2; require(render(ramp)==smooth,"difference preview must not leak into exports");
+        // Common masks: independent targets, alpha preservation, fail-closed missing coverage.
+        std::array<ImagePtr,FilterMaskCount> masks{};std::array<bool,FilterMaskCount> active{};
+        auto mask=[&](MaskTarget target,ImagePtr im,int preview=-1){masks[int(target)]=im;active[int(target)]=true;viewer.setFilterMasks(masks,active,preview);};
+        auto clearMasks=[&]{masks={};active={};viewer.setFilterMasks(masks,active);};
+        f=FinishingSettings{};grade=GradeSettings{};grade.enabled=true;grade.whiteBalanceEnabled=true;grade.neutralGain={1.5f,1,1};viewer.setGrade(grade);
+        auto fullGrade=render(gray);mask(MaskTarget::Grade,solid(0,0,0));require(render(gray)==base,"zero grade mask bypass");
+        mask(MaskTarget::Grade,solid(.5f,.5f,.5f));auto halfGrade=render(gray);
+        require(closeEnough(value(halfGrade,10,10),(value(base,10,10)+value(fullGrade,10,10))*.5f),"fractional point grade coverage");
+        require(value(halfGrade,10,10,3)==value(base,10,10,3),"grade mask preserves alpha");
+        mask(MaskTarget::Grade,nullptr);require(render(gray)==base,"missing grade mask bypass");
+        mask(MaskTarget::Grade,solid(1,1,1));require(render(gray)==fullGrade,"full grade coverage");clearMasks();
+        grade=GradeSettings{};grade.enabled=true;grade.textureEnabled=true;grade.textureProtect=0;viewer.setGrade(grade);
+        const auto textureFull=render(edge);mask(MaskTarget::Texture,solid(0,0,0));require(render(edge)==edgeBase,"zero texture mask bypass");
+        mask(MaskTarget::Texture,solid(.5f,.5f,.5f));auto textureHalf=render(edge);require(closeEnough(value(textureHalf,32,32),(value(textureFull,32,32)+value(edgeBase,32,32))*.5f),"texture coverage blends RGB");
+        grade.clarityEnabled=true;grade.clarityProtect=0;viewer.setGrade(grade);mask(MaskTarget::Clarity,solid(0,0,0));require(render(edge)==textureHalf,"distinct simultaneous detail masks");
+        clearMasks();grade.textureEnabled=false;viewer.setGrade(grade);auto clarityFull=render(edge);
+        mask(MaskTarget::Clarity,solid(1,1,1));require(render(edge)==clarityFull,"full clarity mask");
+        mask(MaskTarget::Clarity,nullptr);require(render(edge)==edgeBase,"missing clarity mask");clearMasks();viewer.setGrade(GradeSettings{});
+        for(int effect=0;effect<4;++effect) {
+            auto source=effect==1?ramp:edge;f=FinishingSettings{};auto original=render(source);
+            f.sharpen=effect==0;f.sharpenProtect=0;f.deband=effect==1;f.vignette=effect==2;f.grain=effect==3;
+            auto full=render(source);auto target=MaskTarget(int(MaskTarget::Sharpen)+effect);
+            require(full!=original,"finishing fixture must exercise effect");
+            mask(target,solid(0,0,0));require(render(source)==original,"zero finishing mask bypass");
+            mask(target,nullptr);require(render(source)==original,"missing finishing mask bypass");
+            mask(target,solid(1,1,1),int(target));require(render(source)==full,"full finishing mask and preview excluded from export");
+            mask(target,solid(.5f,.5f,.5f));auto half=render(source);
+            for(int x:{1,8,31,32,48,62}){require(closeEnough(value(half,x,32),(value(full,x,32)+value(original,x,32))*.5f),"fractional finishing mask");require(value(half,x,32,3)==value(original,x,32,3),"finishing mask alpha");}
+            clearMasks();
+        }
         f=FinishingSettings{};
         ViewerBackground bg; bg.mode=1; viewer.setBackground(bg,nullptr);
         require(render(gray)==base,"background must not leak into exports");
@@ -319,6 +349,9 @@ int main(int argc, char**) {
             require(glGetError()==GL_NO_ERROR,"OpenGL error in viewer");
             return pixels;
         };
+        mask(MaskTarget::Grade,solid(.25f,.25f,.25f),int(MaskTarget::Grade));
+        require(closeEnough(value(screen(),32,32),.25f),"common coverage preview bypasses view and background");
+        require(render(gray)==base,"common preview excluded from export");clearMasks();
         require(closeEnough(value(screen(),32,32),0.75f),"white background must composite in display space");
         bg.mode=3; viewer.setBackground(bg,nullptr); auto checker=screen();
         require(!closeEnough(value(checker,4,4),value(checker,20,4)),"checkerboard must alternate");

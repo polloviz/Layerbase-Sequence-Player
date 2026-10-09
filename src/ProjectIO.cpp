@@ -15,9 +15,11 @@ FilterSettings Filters(const YAML::Node& n) {
     FilterSettings s;
     if(n) VisitFilterFields(s,[&](const char* name,auto& value,double lo,double hi){
         using T=std::remove_reference_t<decltype(value)>;
-        value=Number<T>(n,name,value,lo,hi);
+        if constexpr(std::is_same_v<T,std::string>)value=Read(n,name,value);
+        else value=Number<T>(n,name,value,lo,hi);
     });
     Require(ValidGradeCurves(s.grade),"Invalid grade curve points or tonal boundaries");
+    for(const auto& m:s.masks)Require(m.white>m.black&&m.path.size()<32768&&m.layer.size()<4096&&m.cryptoIds.size()<65536,"Invalid filter mask");
     return s;
 }
 YAML::Node Load(const std::filesystem::path& path) {

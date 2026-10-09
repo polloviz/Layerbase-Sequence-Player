@@ -1,19 +1,19 @@
 # Layerbase Sequence Player roadmap di sviluppo
 
-Aggiornata l'8 ottobre 2026. Completati due blocchi di cinque interventi, descritti sotto, con una prima implementazione utilizzabile per ciascuno. Il Color Grade avanzato resta parziale. Le nuove proposte richiedono una scelta successiva. Denoise, Bloom&Glare, OCIO, LUT, AOV stack, confronto A/B e strumenti QC costituiscono la base esistente.
+Aggiornata il 9 ottobre 2026. Completati due blocchi di cinque interventi, descritti sotto, con una prima implementazione utilizzabile per ciascuno. Completati anche i moduli cromatici/spaziali del grade e la prima versione delle maschere comuni; restano gli affinamenti di interazione descritti sotto. Le nuove proposte richiedono una scelta successiva. Denoise, Bloom&Glare, OCIO, LUT, AOV stack, confronto A/B e strumenti QC costituiscono la base esistente.
 
 La priorità è aggiungere strumenti di finitura e un color grade con profondità di controllo paragonabile ad Adobe Camera Raw, mantenendo rapida l'apertura dell'app e delle sequenze. Il riferimento riguarda la qualità e l'ampiezza dei controlli, adattati a immagini e sequenze HDR; non implica identità con gli algoritmi Adobe o introduzione dello sviluppo di file RAW fotografici.
 
 ## Decisioni approvate
 
-- [ ] Color Grade avanzato — tono, curve, mixer e ruote implementati; bilanciamento e moduli locali/spaziali ancora da completare.
+- [x] Color Grade avanzato - prima versione dei moduli: bilanciamento, tono, curve, mixer, ruote, colore selettivo, texture e clarity. Affinamenti di interazione ancora aperti.
 - [x] Sharpen controllato — prima versione globale GPU.
 - [x] Defirefly — CPU, prima di proxy/denoise/Bloom.
 - [x] Vignettatura — GPU, ancorata al frame sorgente.
 - [x] Grana animata — GPU, seed e numero del frame sorgente.
 - [x] Debanding — prima versione globale GPU.
 - [ ] Dithering di uscita.
-- [ ] Maschere comuni a tutti i filtri: Cryptomatte, alpha e luminanza di una sequenza.
+- [x] Maschere comuni a tutti i filtri - prima versione con Cryptomatte, alpha, luma/AOV e sequenze esterne; maschera per tipo di filtro, condivisa tra le sue istanze AOV.
 - [x] Export di sequenze immagini — PNG/TIFF 16 bit, EXR half/float; ripresa automatica ancora da aggiungere.
 - [ ] Export di GIF, APNG e WebP animati.
 - [x] Undo/Redo — parametri colore, filtri, maschere e stack; 100 azioni.
@@ -66,7 +66,7 @@ I quattro filtri sono in **Filtri → Finitura**, con switch, reset per filtro, 
 
 Pipeline: decode/denoise/Bloom → composito AOV → OCIO/esposizione/gamma/LUT → sharpen → debanding → vignettatura → grana → canali/composizione alpha → quantizzazione. Dominio dei nuovi filtri: **display-referred float RGBA32F**; con OCIO spento sono usati i valori del file/LUT. Nessun clamp HDR intermedio, alpha non filtrato. Trasformazione colore su RGB straight, poi composizione sul fondo; anche la selezione Cryptomatte Masked usa la copertura dopo la vista. Le viste alpha, IDs, matte e il controllo raw NaN/Inf bypassano la finitura.
 
-**Confini della prima versione:** filtri globali sul beauty/composito finale. Maschere comuni e filtri sui singoli layer restano da implementare; Undo/Redo e salvataggio nel progetto dedicato sono stati aggiunti nel secondo blocco. Il background è di sola verifica; non è ancora disponibile un'opzione per includerlo nella consegna.
+**Confini della prima versione:** filtri globali sul beauty/composito finale. Maschere comuni aggiunte il 9 ottobre; maschere distinte per ogni istanza AOV e grade/finishing sui singoli layer restano da implementare; Undo/Redo e salvataggio nel progetto dedicato sono stati aggiunti nel secondo blocco. Il background è di sola verifica; non è ancora disponibile un'opzione per includerlo nella consegna.
 
 ### Verifiche e costi osservati
 
@@ -127,7 +127,7 @@ Per il confronto prima/dopo usare stessi file, macchina, configurazione OCIO, pr
 
 ## Color Grade avanzato
 
-Stato: approvato. Prima implementare il nucleo tonale e cromatico, poi estendere i controlli locali e spaziali. L'ordine seguente è una proposta tecnica per rendere il lavoro verificabile per incrementi.
+Stato: prima versione dei moduli completata il 9 ottobre. Restano affinamenti di layout/interazione e analisi limitata alla selezione. Le specifiche seguenti restano il riferimento per gli affinamenti.
 
 | Modulo | Controlli e comportamento richiesti | Apertura app | Apertura sequenza |
 |---|---|---|---|
@@ -182,7 +182,7 @@ Stato: approvati. Debanding e dithering sono due operazioni distinte: il primo a
 
 ## Maschere comuni a tutti i filtri
 
-Stato: approvato e prioritario. Ogni filtro deve poter essere globale oppure applicato mediante una maschera propria. Estendere il sistema anche ai filtri esistenti, rispettando le loro particolarità.
+Stato: prima versione implementata il 9 ottobre per Grade, Texture, Clarity, Sharpen, Debanding, Vignettatura, Grana, Defirefly, Denoise e Bloom. Una maschera per tipo di filtro, condivisa tra le sue istanze AOV; dettagli e limiti nell'incremento in fondo.
 
 | Sorgente | Requisiti | Apertura app | Apertura sequenza |
 |---|---|---|---|
@@ -535,7 +535,7 @@ Contrasto con pivot, ombre/alte luci, neri/bianchi, saturazione e vibrance; atti
 
 Pesi di luminanza derivati dalla conversione OCIO dello spazio di lavoro a Rec.2020 lineare; per config personalizzate prive di conversione/interchange si usano i coefficienti predefiniti della config. Nessuna assunzione Rec.709 per ACEScg. Test GPU su pivot, ordine conversione/grade/vista, saturazione, vibrance, zone HDR, alpha e primarie ACEScg; test ProRes sul risultato effettivo e indipendenza dal proxy, roundtrip nel progetto.
 
-Uniformi aggiornate per i cursori, senza nuove decodifiche o buffer intermedi. Conversione/programma aggiuntivi preparati solo all'attivazione, nello shader della vista. Non eseguito un benchmark completo a cache fredda. Curve, mixer e ruote sono stati aggiunti negli incrementi descritti sotto. **Il Color Grade avanzato resta incompleto:** bilanciamento del bianco, colore selettivo e controlli locali/spaziali sono ancora da implementare.
+Uniformi aggiornate per i cursori, senza nuove decodifiche o buffer intermedi. Conversione/programma aggiuntivi preparati solo all'attivazione, nello shader della vista. Non eseguito un benchmark completo a cache fredda. Curve, mixer e ruote sono stati aggiunti negli incrementi descritti sotto. Bilanciamento del bianco, colore selettivo e texture/clarity sono stati aggiunti il 9 ottobre, come descritto sotto.
 
 ## Export immagini implementato - 8 ottobre 2026
 
@@ -559,7 +559,7 @@ Curve master e R/G/B a punti (2..9), inserimento con doppio clic, trascinamento,
 
 Quattro zone parametriche in EV con tre confini regolabili, transizioni morbide e nessuna analisi per frame. Attivazione/reset modulo e reset singola curva, pannello filtri ampliato. Condivisione del motore tra viewer ed export lineare/display, Undo/Redo e progetti; campi aggiuntivi opzionali nel formato v1. Punti disordinati e confini non validi rifiutati all'apertura del progetto. Coefficienti ricostruiti solo quando cambiano i punti, uniformi nello shader esistente: nessuna texture o nuova lettura dei media. Build Release, test GPU su interpolazione/HDR/alpha, cronologia e roundtrip progetto superati; nessun nuovo benchmark a cache fredda.
 
-Color Mixer e ruote implementati nei moduli successivi. Bilanciamento del bianco (temperatura/tinta e contagocce), colore selettivo, texture/clarity e maschere comuni restano da implementare.
+Color Mixer e ruote implementati nei moduli successivi. Bilanciamento del bianco, colore selettivo, texture/clarity e maschere comuni aggiunti negli incrementi del 9 ottobre.
 
 
 ## Color Mixer implementato - 8 ottobre 2026
@@ -597,3 +597,18 @@ Condivide contagocce, storia, progetti e shader delle altre correzioni. Nessun n
 Due scale indipendenti di contrasto locale della luminanza scene-linear: texture 1..8 pixel sorgenti, clarity 8..128; intensita -1..2 (negativa per ammorbidire), protezione aloni e reset separati. Kernel a due corone, pesi bilaterali in log-luminanza e alpha; vicini trasparenti esclusi, luminosita non positiva conservata. A protezione massima il risultato resta entro gli estremi del vicinato; guadagni estremi limitati a +/-4 EV per scala. Il colore viene moltiplicato uniformemente, alpha invariato.
 
 Operano prima delle correzioni puntuali, dopo la conversione scene-linear. La selezione cromatica resta ancorata al campione originale. Raggi indipendenti da zoom/proxy; export sempre a piena risoluzione, mentre una preview ridotta puo perdere dettaglio subpixel. Implementazione nello shader esistente: nessun buffer intermedio, ma 16 letture di vicinato/conversioni per scala attiva. Costo nullo di campionamento quando spenti; non sono LUT esportabili. Parametri in progetti e Undo/Redo. Build Release, test GPU su campi piatti, contrasto, aloni, ammorbidimento, negativi/alpha; roundtrip progetti e ProRes con proxy superati. Nessun benchmark completo a cache fredda.
+
+
+## Maschere comuni implementate - 9 ottobre 2026
+
+Pannello Maschere filtri con destinazione indipendente per Grade (correzioni puntuali), Texture, Clarity, Sharpen, Debanding, Vignettatura, Grana, Defirefly, Denoise e Bloom. Sorgenti: alpha/luma della sequenza principale o AOV scelto, alpha/luma di sequenza esterna, Cryptomatte interno/esterno con selezione da manifest o ID esadecimali. La selezione Cryptomatte del filtro non sostituisce l'alpha originale e resta indipendente dall'isolamento nel viewer.
+
+Livelli nero/bianco, gamma, intensita, inversione, feather e dilatazione/erosione; anteprima della copertura solo nel viewer. Luma calcolata sui dati RGB grezzi con pesi Rec.709, senza OCIO/look; HDR normalizzato con i livelli impostati. Feather a box separabile e morfologia quadrata, raggi in pixel della sorgente maschera. Risoluzioni diverse ricampionate sulle coordinate normalizzate. Sequenze esterne abbinate esclusivamente per numero di frame: nessun offset o ripiego per posizione, anche per un file singolo numerato. Dati assenti/invalidi danno copertura zero anche con inversione, con avviso nel pannello.
+
+Copertura applicata miscelando RGB prima/dopo ciascun filtro, conservando alpha. La maschera Grade riguarda le correzioni puntuali; Texture e Clarity hanno le proprie destinazioni. La maschera comune Bloom miscela il risultato; il pannello Bloom preesistente conserva la selezione delle sorgenti luminose. Corretto anche il suo caso di maschera assente e invertita. Con maschere CPU attive, feedback Bloom attraverso la normale cache invece del percorso rapido dedicato.
+
+Parametri e sorgenti in preferenze, Undo/Redo e progetti; percorsi relativi nel progetto, riapertura consentita se manca solo una maschera (copertura zero). Cache dipendente da sorgente/selezione/controlli, con invalidazione al cambiamento dei file e pulsante Ricarica. I layer/gruppi EXR selezionati vengono verificati sui singoli frame: un gruppo assente resta a copertura zero; se manca il primo file configurato, i metadati vengono ricavati da un frame disponibile. Nessuna lettura o watcher per maschere non utilizzate; quelle attive richiedono decodifica/copertura CPU e texture GPU, con riuso delle selezioni identiche. Un thread di osservazione per cartella attiva, esclusa la modalita batch. Vignettatura e grana usano ora due passaggi separati per consentire maschere indipendenti. Denoise/Bloom calcolano il filtro anche fuori dalla selezione: una maschera non garantisce accelerazione.
+
+Verifiche: build Release, cinque suite CTest (GPU, Defirefly, history, scrittura immagini, maschere CPU), test applicativi di progetti/contagocce, immagini PNG/TIFF/EXR e ProRes. Test dedicati alle maschere su copertura zero/parziale/completa, alpha, Cryptomatte interno/esterno, frame mancanti/inversione, numerazione, risoluzioni diverse, Defirefly, Bloom, preview esclusa dall'export, proxy e progetti con percorsi relativi. Pannello italiano controllato visivamente. Non eseguito un benchmark completo a cache fredda; l'integrazione delle maschere Denoise con tutti i backend non e stata verificata sul runtime dei singoli motori.
+
+Limiti della prima versione: una maschera per tipo di filtro condivisa tra le sue istanze AOV, nessuna lista di correzioni locali, nessun offset delle sequenze maschera. I filtri di grade/finitura rimangono sul composito finale; il campionamento dei contagocce avviene sul frame/proxy corrente. Restano aperti layout/interazione avanzata, scopes della sola selezione e misure prestazionali sistematiche.

@@ -174,6 +174,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         m_settings.defirefly.enabled=names.find(L"defirefly")!=std::wstring::npos;
         m_settings.defirefly.preview=names.find(L"firepreview")!=std::wstring::npos;
         if(m_settings.defirefly.enabled) applyLoadPlan();
+        if(names.find(L"bloom")!=std::wstring::npos)setBloom(true);
     }
     if (const wchar_t* test = _wgetenv(L"SP_TEST_BACKGROUND")) m_settings.background.mode = std::clamp(_wtoi(test), 0, 4);
     if(_wgetenv(L"SP_TEST_GRADE")) {auto& g=m_settings.grade;g.enabled=true;g.contrast=1.2f;g.shadows=.4f;g.highlights=-.3f;g.saturation=1.15f;g.vibrance=.3f;}
@@ -194,6 +195,17 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
             g.wheelsEnabled=true;g.wheels[0]={35,.15f,.2f};g.wheels[1]={220,.2f,-.1f};
             g.wheels[2]={45,.1f,.15f};g.wheels[3]={280,.1f,-.2f};g.wheelBalance=.5f;g.wheelBlend=1.5f;
         }
+    }
+    if(const auto* target=_wgetenv(L"SP_TEST_MASK_TARGET")) {
+        auto& mask=m_settings.masks[std::clamp(_wtoi(target),0,FilterMaskCount-1)];
+        mask=FilterMask{};mask.source=4;
+        if(const auto* v=_wgetenv(L"SP_TEST_MASK_FILE"))mask.path=ToUtf8(v);
+        if(const auto* v=_wgetenv(L"SP_TEST_MASK_SOURCE"))mask.source=std::clamp(_wtoi(v),0,5);
+        if(const auto* v=_wgetenv(L"SP_TEST_MASK_LAYER"))mask.layer=ToUtf8(v);
+        if(const auto* v=_wgetenv(L"SP_TEST_MASK_IDS"))mask.cryptoIds=ToUtf8(v);
+        mask.invert=_wgetenv(L"SP_TEST_MASK_INVERT")!=nullptr;
+        if(_wgetenv(L"SP_TEST_MASK_PREVIEW"))m_commonMaskPreview=std::clamp(_wtoi(target),0,FilterMaskCount-1);
+        applyLoadPlan();
     }
     if (const wchar_t* d = _wgetenv(L"SP_TEST_DENOISE")) {
         m_settings.denoiseEngine = std::wstring(d).rfind(L"optix", 0) == 0 ? 1 : 0;
@@ -300,7 +312,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     while (!quit) {
         const bool animating = m_playDir != 0 || m_scrubbing || m_renderFrames > 0 || exporting() || m_batchRunning;
         if (!animating) {
-            const bool poll = m_toastUntil > Now() || m_refreshFirst > 0.0 || m_opening;
+            const bool poll = m_toastUntil > Now() || m_commonMaskRefresh > 0.0 || m_refreshFirst > 0.0 || m_opening;
             const DWORD timeout = poll || _wtoi(_wgetenv(L"SP_DUMP") ? _wgetenv(L"SP_DUMP") : L"0") > 1 ? 100 : INFINITE;
             MsgWaitForMultipleObjectsEx(0, nullptr, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             m_renderFrames = 1;
@@ -477,6 +489,7 @@ void App::shutdown()
     if (!m_batchMode) m_settings.save();
 
     m_cache.setOnFrameReady(nullptr);
+    m_maskWatchers.clear();
     m_watcher.stop();
     m_frameCheck.reset();
     if (m_seqMutex) CloseHandle(m_seqMutex);
@@ -551,6 +564,7 @@ long long App::handleMessage(HWND hwnd, unsigned msg, unsigned long long wParam,
     }
     case WM_APP_FRAME_READY:
         return 0;
+    case kMaskChangedMsg: m_commonMaskRefresh=Now()+.4; return 0;
     case kDirChangedMsg: {
         // Wait for a quiet moment: a frame being written sends many notices.
         const double now = Now();
@@ -979,6 +993,7 @@ int App::nextIndex(int from, int dir, bool& reverse) const
 
 void App::bloomPreview()
 {
+    for(int i=int(MaskTarget::Defirefly);i<FilterMaskCount;++i)if(m_settings.masks[i].source){if(m_bloomPreview)m_bloomPreview->clear();return;}
     if (!bloomActive() || !m_seq || !m_shownSet || !m_shownSet->plan || m_shownSet->plan->layers.empty()) return;
     const BloomSpecPtr spec = bloomSpec();
     if (!spec) return;
@@ -1335,6 +1350,12 @@ void App::frame()
     m_viewer.setGrade(m_gradePipeline?m_settings.grade:GradeSettings{});
     m_viewer.setExposure(m_exposure);
     m_viewer.setGamma(m_gamma);
+    if(!exporting()&&!m_batchRunning&&!m_opening&&m_seq) {
+        unsigned bits=0;for(int i=0;i<FilterMaskCount;++i)if(filterMaskNeeded(i))bits|=1u<<i;
+        const bool refresh=m_commonMaskRefresh>0&&Now()>=m_commonMaskRefresh;
+        if(refresh){m_commonMaskRefresh=0;++m_commonMaskRevision;}
+        if(refresh||m_observedMasks!=m_settings.masks||bits!=m_maskNeededBits)applyLoadPlan();
+    }
     updatePlayback();
     if (const auto* panel = _wgetenv(L"SP_TEST_OPEN")) {
         static bool imagesOpened = false;
@@ -1349,6 +1370,7 @@ void App::frame()
     const double viewerStart = Now();
     if (stackActive() && m_shown) m_viewer.setComposite(compLayers(m_shownSet), m_shown->width, m_shown->height, m_shown->fullWidth(), m_shown->fullHeight());
     else m_viewer.setImage(m_shown);
+    setViewerMasks(m_shownSet);
     if(const auto* target=_wgetenv(L"SP_TEST_PICK_SAVE")) {
         static bool tested=false;
         if(!tested&&m_shown&&m_shown->valid()&&!m_opening){

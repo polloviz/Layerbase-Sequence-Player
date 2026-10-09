@@ -58,6 +58,17 @@ void Settings::load()
         else if (k == "guideSafe") guideSafe = toInt(0) != 0;
         else if (k == "guideCenter") guideCenter = toInt(0) != 0;
         else if (k == "guideThirds") guideThirds = toInt(0) != 0;
+        else if (k.rfind("mask",0)==0) {
+            for(int i=0;i<FilterMaskCount;++i)VisitMaskFields(masks[i],[&](const char* name,auto& value,double lo,double hi) {
+                if(k!="mask"+std::to_string(i)+"."+name)return;
+                using T=std::remove_reference_t<decltype(value)>;
+                if constexpr(std::is_same_v<T,std::string>) {
+                    std::string decoded;bool valid=v.size()%2==0;
+                    for(size_t j=0;valid&&j<v.size();j+=2){char* end=nullptr;auto pair=v.substr(j,2);auto c=strtol(pair.c_str(),&end,16);valid=end==pair.c_str()+2&&c>0;decoded+=char(c);}
+                    if(valid)value=decoded;
+                } else value=static_cast<T>(toFloat(float(value),float(lo),float(hi)));
+            });
+        }
         else if (k.rfind("grade.",0)==0) {
             VisitGradeFields(grade,[&](const char* name,auto& value,double lo,double hi) {
                 if(k!=name || k=="grade.enabled" || k=="grade.bypass")return;
@@ -154,6 +165,7 @@ void Settings::load()
         else if (k == "winH") winH = std::max(300, toInt(760));
         else if (k == "winMaximized") winMaximized = toInt(0) != 0;
     }
+    for(auto& m:masks)if(m.white<=m.black){m.black=0;m.white=1;}
     if(!ValidGradeCurves(grade)){grade.curves={};grade.curveSplit={-4,0,4};}
 }
 
@@ -224,6 +236,13 @@ void Settings::save() const
     o << std::setprecision(9);
     VisitGradeFields(grade,[&](const char* name,const auto& value,double,double) {
         if(std::string(name)!="grade.enabled" && std::string(name)!="grade.bypass")o << name << "=" << value << "\n";
+    });
+    for(int i=0;i<FilterMaskCount;++i)VisitMaskFields(masks[i],[&](const char* name,const auto& value,double,double) {
+        o<<"mask"<<i<<"."<<name<<"=";
+        if constexpr(std::is_same_v<std::decay_t<decltype(value)>,std::string>) {
+            static const char hex[]="0123456789abcdef";for(unsigned char c:value)o<<hex[c>>4]<<hex[c&15];
+        }else o<<value;
+        o<<"\n";
     });
     for (auto& r : recentConfigs) o << "recentConfig=" << r << "\n";
     for (auto& r : recentFiles) o << "recentFile=" << r << "\n";

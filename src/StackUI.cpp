@@ -126,6 +126,7 @@ void App::applyLoadPlan()
                 plan->layers.push_back(std::move(loads[i]));
         }
     }
+    appendFilterMasks(*plan);
     m_cache.setPlan(plan);
 }
 

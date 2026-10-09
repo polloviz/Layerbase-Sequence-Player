@@ -4,6 +4,26 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(CommonMasks, "Filter masks", "Maschere filtri") \
+    X(CommonMasksHint, "One mask per filter, shared by its AOV instances. Grade masks point corrections; texture and clarity have their own masks. Luma uses raw Rec.709 RGB weights. External frames match source frame numbers exactly; gaps give zero coverage. Preview is viewer-only.", "Una maschera per filtro, condivisa tra le sue istanze AOV. Grade limita le correzioni puntuali; texture e clarity hanno maschere proprie. Luma usa pesi Rec.709 sui dati RGB grezzi. Frame esterni abbinati per numero; frame mancanti: copertura zero. Anteprima solo nel viewer.") \
+    X(MaskGlobal, "Global (no mask)", "Globale (senza maschera)") \
+    X(MaskOwnAlpha, "Source alpha / AOV", "Alpha sorgente / AOV") \
+    X(MaskOwnLuma, "Source luma / AOV", "Luma sorgente / AOV") \
+    X(MaskExternalAlpha, "External sequence alpha", "Alpha sequenza esterna") \
+    X(MaskExternalLuma, "External sequence luma", "Luma sequenza esterna") \
+    X(MaskBloomOutput, "This mask blends the Bloom result. The mask in the Bloom panel selects light sources.", "Questa maschera miscela il risultato Bloom. La maschera nel pannello Bloom seleziona le sorgenti luminose.") \
+    X(MaskSameFile, "Main sequence", "Sequenza principale") \
+    X(MaskChoose, "Choose mask sequence...", "Scegli sequenza maschera...") \
+    X(MaskLayer, "Mask layer", "Layer maschera") \
+    X(MaskDefault, "Default layer", "Layer predefinito") \
+    X(MaskNoManifest, "No manifest: enter comma-separated hexadecimal IDs below.", "Manifest assente: inserisci sotto gli ID esadecimali separati da virgola.") \
+    X(MaskBlack, "Mask black", "Nero maschera") \
+    X(MaskWhite, "Mask white", "Bianco maschera") \
+    X(MaskFeather, "Feather", "Sfumatura") \
+    X(MaskExpand, "Expand / contract", "Espandi / contrai") \
+    X(MaskInvert, "Invert mask", "Inverti maschera") \
+    X(MaskMissing, "Missing or loading mask: zero coverage.", "Maschera assente o in caricamento: copertura zero.") \
+    X(MaskReload, "Reload masks", "Ricarica maschere") \
     X(GradeDetail, "Texture and clarity", "Texture e clarity") \
     X(GradeDetailHint, "Fine and broad local luminance contrast before point grading, in linear working RGB. Negative amounts soften detail. Radii use source pixels; protection limits halos and excludes transparent neighbors.", "Contrasto locale fine e ampio della luminanza, in RGB lineare prima delle correzioni puntuali. Valori negativi ammorbidiscono il dettaglio. Raggi in pixel sorgenti; protezione da aloni e vicini trasparenti.") \
     X(GradeSelective, "Selective color", "Colore selettivo") \

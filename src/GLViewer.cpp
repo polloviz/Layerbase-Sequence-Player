@@ -29,6 +29,9 @@ in vec2 vUV;
 out vec4 fragColor;
 uniform sampler2D uImage;
 uniform int uGradeSelectPreview;
+uniform sampler2D uGradeMask,uTextureMask,uClarityMask,uCommonPreview;
+uniform int uGradeMaskMode,uTextureMaskMode,uClarityMaskMode,uCommonPreviewMode,uCommonPreviewEnabled;
+float FilterCoverage(int mode,sampler2D image,vec2 uv){return mode==0?1.0:mode==2?0.0:clamp(texture(image,uv).r,0.0,1.0);}
 uniform vec3 uGradeTexture; // amount, radius, protection
 uniform vec3 uGradeClarity;
 uniform vec2 uGradeFullSize;
@@ -117,9 +120,16 @@ void main() {
     }
     vec3 linear = OCIOGradeInput(vec4(src.rgb, 1.0)).rgb;
     vec3 selectionSource=linear;
+    if(uCommonPreviewEnabled!=0){fragColor=vec4(vec3(FilterCoverage(uCommonPreviewMode,uCommonPreview,vUV)),1);return;}
     if(uGradeSelectPreview!=0){fragColor=vec4(vec3(GradeSelection(linear)),1);return;}
-    if(uGrade!=0)linear*=exp2(GradeDetail(linear,a,uGradeTexture)+GradeDetail(linear,a,uGradeClarity));
-    vec4 c = OCIODisplay(vec4(ApplyGrade(linear,selectionSource), 1.0));
+    if(uGrade!=0) {
+        float mt=FilterCoverage(uTextureMaskMode,uTextureMask,vUV),mc=FilterCoverage(uClarityMaskMode,uClarityMask,vUV);
+        if(mt>0.0)linear*=mix(1.0,exp2(GradeDetail(selectionSource,a,uGradeTexture)),mt);
+        if(mc>0.0)linear*=mix(1.0,exp2(GradeDetail(selectionSource,a,uGradeClarity)),mc);
+    }
+    float mg=FilterCoverage(uGradeMaskMode,uGradeMask,vUV);
+    vec3 graded=linear;if(mg>0.0)graded=mix(linear,ApplyGrade(linear,selectionSource),mg);
+    vec4 c = OCIODisplay(vec4(graded, 1.0));
     if (uMatte == 2) c.rgb = mix(c.rgb * 0.3, c.rgb, a) + vec3(0.06, 0.12, 0.3) * a;
     if (uChannel == 1) c.rgb = c.rrr;
     else if (uChannel == 2) c.rgb = c.ggg;
@@ -490,6 +500,7 @@ void GLViewer::setComposite(const std::vector<CompLayer>& layers, int width, int
 bool GLViewer::needed(const Tex& t) const
 {
     if (!t.image) return false;
+    if(std::find(m_filterMasks.begin(),m_filterMasks.end(),t.image)!=m_filterMasks.end())return true;
     if (m_useComp) {
         for (const CompLayer& l : m_comp)
             if (l.image == t.image) return true;
@@ -830,7 +841,7 @@ bool GLViewer::drawDisplay(const Program& p, float x0, float y0, float x1, float
                            unsigned tex, int matte, int alphaMode, int check, bool viewer)
 {
     // Data views and raw bad-pixel QC bypass creative finishing. B stays unchanged.
-    if (&p == &m_display && m_finishing.active() && !(viewer&&m_grade.active()&&m_grade.selectiveEnabled&&m_grade.selectivePreview) && channel != ChannelMode::Alpha && matte != 1 && matte != 4 && check != 1) {
+    if (&p == &m_display && m_finishing.active() && !(viewer&&m_maskPreview>=0) && !(viewer&&m_grade.active()&&m_grade.selectiveEnabled&&m_grade.selectivePreview) && channel != ChannelMode::Alpha && matte != 1 && matte != 4 && check != 1) {
         if (!m_finishDisplay.id && !buildOcioProgram(m_finishDisplay, nullptr, "OCIODisplay", kPassthrough, kFragmentMain.c_str(), m_finishingError)) return false;
         const unsigned finished = finishTexture(p, tex, matte, alphaMode, viewer);
         if (!finished) return false; // never silently export an unfinished frame
@@ -857,6 +868,18 @@ void GLViewer::setBackground(const ViewerBackground& settings, const ImagePtr& r
                  reference->width, reference->height, 0, GL_RGBA, u8 ? GL_UNSIGNED_BYTE : full?GL_FLOAT:half ? GL_HALF_FLOAT : GL_UNSIGNED_SHORT, reference->data.data());
 }
 
+void GLViewer::bindFilterMask(unsigned program,const char* sampler,const char* mode,int target,int& unit,bool enabled) {
+    int maskMode=0,maskUnit=0;
+    if(enabled&&target>=0&&target<FilterMaskCount&&m_maskActive[target]) {
+        maskMode=2;const auto& img=m_filterMasks[target];GLint maxUnits=0;glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS,&maxUnits);
+        if(img&&img->valid()&&unit<maxUnits) {
+            maskUnit=unit++;glActiveTexture(GL_TEXTURE0+maskUnit);
+            const unsigned tex=texture(img);glActiveTexture(GL_TEXTURE0+maskUnit);glBindTexture(GL_TEXTURE_2D,tex);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);maskMode=1;
+        }
+    }
+    glUniform1i(glGetUniformLocation(program,sampler),maskUnit);glUniform1i(glGetUniformLocation(program,mode),maskMode);
+}
 void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
                            unsigned tex, int matte, int alphaMode, int check, bool viewer)
 {
@@ -933,7 +956,14 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
         glActiveTexture(GL_TEXTURE0 + bgUnit);
         glBindTexture(GL_TEXTURE_2D, m_backgroundTex);
     }
-    glActiveTexture(GL_TEXTURE0);
+    int maskUnit=bgUnit+1;
+    bindFilterMask(p.id,"uGradeMask","uGradeMaskMode",int(MaskTarget::Grade),maskUnit,grade);
+    bindFilterMask(p.id,"uTextureMask","uTextureMaskMode",int(MaskTarget::Texture),maskUnit,grade);
+    bindFilterMask(p.id,"uClarityMask","uClarityMaskMode",int(MaskTarget::Clarity),maskUnit,grade);
+    const bool preview=viewer&&(&p==&m_display)&&m_maskPreview>=0;
+    bindFilterMask(p.id,"uCommonPreview","uCommonPreviewMode",m_maskPreview,maskUnit,preview);
+    glUniform1i(glGetUniformLocation(p.id,"uCommonPreviewEnabled"),preview?1:0);
+    glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);
 
     glBindVertexArray(m_vao);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);

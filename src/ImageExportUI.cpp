@@ -109,6 +109,7 @@ void App::processImageExport()
         for(const auto& l:layers)if(!l.image||!l.image->valid()){finishImageExport(false,"Missing or unreadable stack layer");return;}
         m_viewer.setComposite(layers,img->width,img->height,img->fullWidth(),img->fullHeight());
     }else{m_viewer.setImage(img);m_viewer.setMatteMode(m_matte);m_viewer.setAlphaMode(alphaModeFor(img));}
+    setViewerMasks(set);
     m_viewer.setPremultipliedOutput(false);m_viewer.setFinishing(m_exportFinishSettings,m_seq->frames[m_exportNext].number);
     std::vector<float> pixels;
     if(!m_viewer.renderFloatToMemory(m_imageExportOpt.linear,pixels)){finishImageExport(false,"GPU render failed");return;}

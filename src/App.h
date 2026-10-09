@@ -293,6 +293,18 @@ private:
     void drawAdvancedGrade();
     void pickGradeColor();
     int m_gradePick=0; // 1 neutral, 2 selective
+    void drawCommonMasks();
+    void appendFilterMasks(LoadPlan& plan);
+    void setViewerMasks(const FrameSetPtr& set);
+    bool filterMaskNeeded(int target) const;
+    std::array<std::string,FilterMaskCount> m_commonMaskKeys;
+    std::array<FilterMask,FilterMaskCount> m_observedMasks;
+    unsigned m_maskNeededBits=0;
+    int m_commonMaskPreview=-1;
+    uint64_t m_commonMaskRevision=0;
+    double m_commonMaskRefresh=0;
+    std::vector<std::unique_ptr<DirWatcher>> m_maskWatchers;
+    static constexpr unsigned kMaskChangedMsg=0x8000+30;
     void drawBackgroundMenu();
     void loadBackground(const std::wstring& path);
     ImagePtr stackImage(const FrameSetPtr& set, const StackLayer& s) const;   // filtered, else as decoded

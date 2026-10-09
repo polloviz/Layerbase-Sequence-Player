@@ -74,6 +74,9 @@ add_executable(SequencePlayer WIN32
     src/GradeShader.h
     src/GradeMath.h
     src/GradeUI.cpp
+    src/FilterMask.h
+    src/FilterMask.cpp
+    src/MaskUI.cpp
     src/Finishing.h
     src/FinishingUI.cpp
     src/FilterWidgets.h
@@ -157,4 +160,9 @@ if(SP_BUILD_GPU_TESTS)
     target_compile_options(ImageWriterTests PRIVATE /utf-8)
     target_link_libraries(ImageWriterTests PRIVATE OpenEXR::OpenEXR TIFF::TIFF ZLIB::ZLIB)
     add_test(NAME image_writer COMMAND ImageWriterTests)
+    add_executable(FilterMaskTests tools/test_filter_masks.cpp src/FilterMask.cpp)
+    target_include_directories(FilterMaskTests PRIVATE src)
+    target_compile_options(FilterMaskTests PRIVATE /utf-8)
+    target_link_libraries(FilterMaskTests PRIVATE Imath::Imath)
+    add_test(NAME filter_masks COMMAND FilterMaskTests)
 endif()

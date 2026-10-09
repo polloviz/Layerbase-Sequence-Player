@@ -38,6 +38,7 @@ bool App::saveProject(const std::wstring& path)
         auto rel=[&](const std::wstring& p){return Relative(p,path);};
         auto seq=[&](const auto& p){return p&&!p->empty()?rel(p->frames[0].path):std::string();};
         d["source"]=seq(m_seq);d["filters"]=Filters(s.filters);
+        for(int i=0;i<FilterMaskCount;++i)d["filters"]["mask"+std::to_string(i)+".path"]=rel(FromUtf8(s.filters.masks[i].path));
         auto e=d["edit"];
 #define SAVE(field) e[#field]=s.field
         SAVE(denoise);SAVE(bloom);SAVE(managed);SAVE(inputChosen);SAVE(input);SAVE(display);SAVE(view);SAVE(look);
@@ -90,6 +91,7 @@ bool App::openProject(const std::wstring& path,bool wait)
             return seq?std::make_shared<const std::vector<std::wstring>>(MatchFrames(*main,*seq)):nullptr;
         };
         EditState s;s.filters=Filters(d["filters"]);
+        for(auto& m:s.filters.masks)m.path=ToUtf8(Resolve(m.path,path));
 #define READ(field) s.field=Read(e,#field,s.field)
         READ(denoise);READ(bloom);READ(managed);READ(inputChosen);READ(input);READ(display);READ(view);READ(look);
         READ(albedo);READ(normal);READ(flow);READ(maskLayer);READ(maskInvert);

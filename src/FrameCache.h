@@ -5,6 +5,7 @@
 #include "ExrLayers.h"
 #include "Image.h"
 #include "Sequence.h"
+#include "FilterMask.h"
 
 #include <atomic>
 #include <condition_variable>
@@ -24,10 +25,12 @@ struct LayerLoad {
     DenoiseSpecPtr denoise;   // filter applied after decoding (its guides come from the same file); in `key`
     BloomSpecPtr bloom;       // Layerbase Bloom&Glare, applied after the denoise; in `key`
     std::shared_ptr<const DefireflySettings> defirefly;
+    std::shared_ptr<const FilterMask> mask; // separate raw data -> coverage layer
 };
 struct LoadPlan {
     std::vector<LayerLoad> layers;
     int proxy = 1;     // decode at 1/proxy of the file resolution (playback proxy)
+    std::array<std::string,FilterMaskCount> maskKeys;
 };
 using LoadPlanPtr = std::shared_ptr<const LoadPlan>;
 

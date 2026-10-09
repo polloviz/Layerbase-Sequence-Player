@@ -4,6 +4,7 @@
 #include "TextureUploader.h"
 #include "Finishing.h"
 #include "GradeMath.h"
+#include "FilterMask.h"
 
 #include <string>
 #include <vector>
@@ -51,6 +52,7 @@ public:
 
     // Display transform (image or working space -> display); null = passthrough.
     bool setProcessor(const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err, const OCIO::ConstGPUProcessorRcPtr& gradeInput=nullptr);
+    void setFilterMasks(const std::array<ImagePtr,FilterMaskCount>& images,const std::array<bool,FilterMaskCount>& active,int preview=-1) {m_filterMasks=images;m_maskActive=active;m_maskPreview=preview;}
     void setGrade(const GradeSettings& settings);
     void setGradeLuma(const std::array<float,3>& weights) {m_gradeLuma=weights;}
     // Input transforms of the composite layers; null = passthrough.
@@ -148,6 +150,10 @@ private:
     unsigned m_finishFbo = 0, m_finishTex[2] = {};
     int m_finishW = 0, m_finishH = 0;
     FinishingSettings m_finishing;
+    std::array<ImagePtr,FilterMaskCount> m_filterMasks;
+    std::array<bool,FilterMaskCount> m_maskActive{};
+    int m_maskPreview=-1;
+    void bindFilterMask(unsigned program,const char* sampler,const char* mode,int target,int& unit,bool enabled);
     GradeSettings m_grade;
     GradeCurveCoefficients m_gradeCurves;
     std::array<float,3> m_gradeLuma={.2126f,.7152f,.0722f};

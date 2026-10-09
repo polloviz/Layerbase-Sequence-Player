@@ -42,6 +42,7 @@ void App::drawFinishingSection()
     }
     drawAdvancedGrade();
     ImGui::EndDisabled();
+    drawCommonMasks();
     auto& f = m_settings.finishing;
     const FinishingSettings defaults;
     ImGui::SeparatorText(tr(S::FinishTitle));

@@ -151,7 +151,7 @@ ImagePtr BloomImage(const ImagePtr& img, const BloomSpec& spec, const ImagePtr& 
     if (spec.mask.source != BloomMaskSource::None) {
         // No mask for this frame: a black one, so nothing shows where the mask applies.
         int mw = 1, mh = 1;
-        std::vector<float> plane(1, spec.mask.invert ? 1.0f : 0.0f);
+        std::vector<float> plane(1, 0.0f);
         if (mask && mask->valid()) {
             plane = MaskPlane(*mask, spec.mask.channel, spec.mask.invert);
             mw = mask->width;

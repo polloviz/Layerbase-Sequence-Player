@@ -577,7 +577,7 @@ BloomSpecPtr App::makeBloomSpec(const std::vector<ExrLayer>& layers, const std::
                   p.starSharpness, p.rayTaper, p.starRotationDeg, p.glareThreshold, p.proxySize, p.padding, p.output);
     b->key = key;
 
-    // Mask: the source must exist for this layer, else there is none (and no mask key).
+    // A requested but unavailable mask remains enabled with zero coverage.
     BloomMask& m = b->mask;
     if (maskAllowed) {
         switch (m_bloomMaskSource) {
@@ -617,6 +617,7 @@ BloomSpecPtr App::makeBloomSpec(const std::vector<ExrLayer>& layers, const std::
             break;
         }
     }
+    if(maskAllowed&&m.source==BloomMaskSource::None&&(m_bloomMaskSource==BloomMaskSource::Layer||m_bloomMaskSource==BloomMaskSource::Sequence)){m.source=m_bloomMaskSource;b->key+="|m:missing"+std::to_string(int(m.source));}
     if (m.source != BloomMaskSource::None) {
         m.channel = m.source == BloomMaskSource::Crypto ? BloomMaskChannel::Alpha : (BloomMaskChannel)m_bloomMaskChannel;
         m.invert = m_bloomMaskInvert;

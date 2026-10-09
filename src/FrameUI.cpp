@@ -43,6 +43,7 @@ bool App::grabFrame(std::vector<uint8_t>& out, int& width, int& height, bool six
     }
     const ImagePtr img = baseImage(set);
     if (!img || !img->valid()) return false;
+    setViewerMasks(set);
     width = img->width;
     height = img->height;
     m_viewer.setFinishing(m_settings.finishing, m_seq->frames[m_index].number);
