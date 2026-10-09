@@ -583,3 +583,10 @@ Nessun nuovo passaggio GPU, buffer o lettura di file; grafica del selettore solo
 Temperatura caldo/freddo e tinta verde/magenta relative allo spazio RGB scene-linear OCIO, guadagni RGB fini, attivazione/reset. Nessuna scala Kelvin inventata per render privi di metadati fotografici. Il contagocce campiona un'area di A/composito prima del grade, ponderata per alpha, con raggio in pixel sorgenti; esclude vista, LUT, gamma ed esposizione. Campioni non finiti, trasparenti, non positivi o con guadagni estremi sono rifiutati. La correzione neutralizza i tre canali conservando la luminanza del campione. Esc annulla; durante export non si campiona.
 
 Parametri in preferenze, Undo/Redo e progetti. Moltiplicazione float prima del tono, senza clamp HDR/negativi e senza modificare alpha. Nessun buffer aggiuntivo durante il normale playback; solo il click sul contagocce richiede conversione e readback float del frame/proxy corrente (costo proporzionale alla risoluzione). Build Release, test GPU e test applicativo del contagocce/serializzazione superati. Nessun benchmark completo a cache fredda.
+
+
+## Colore selettivo implementato - 9 ottobre 2026
+
+Campionamento di un'area del frame A/composito e selezione indipendente con centro/intervallo di tinta, saturazione e luminanza (EV relativi al 18%), morbidezza, correzione H/S/EV e reset. La selezione legge RGB scene-linear originali prima del grade, mentre la correzione si applica al risultato del grade: cambiare una correzione non sposta il colore selezionato. Tinta circolare senza stacco sul rosso, grigi selezionabili tramite saturazione/luminanza. La luminanza non positiva non viene selezionata. Anteprima della copertura solo nel viewer, esclusa da scopes, catture ed export; alpha originale conservato.
+
+Condivide contagocce, storia, progetti e shader delle altre correzioni. Nessun nuovo buffer o analisi temporale; readback solo al campionamento esplicito. Build Release, test GPU su selezione/esclusione, alpha e anteprima esclusa dall'export, roundtrip progetti superati. Prima versione: una selezione cromatica per grade, non una lista di nodi locali. Nessun benchmark completo a cache fredda.

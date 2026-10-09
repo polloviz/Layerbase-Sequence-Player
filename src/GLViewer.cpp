@@ -28,6 +28,7 @@ static const std::string kFragmentMain = std::string(kGradeGLSL) + R"(
 in vec2 vUV;
 out vec4 fragColor;
 uniform sampler2D uImage;
+uniform int uGradeSelectPreview;
 uniform int uChannel;
 uniform int uMatte;     // 0 off, 1 ID colors, 2 overlay, 3 masked, 4 matte (mask in alpha)
 uniform int uOutAlpha;  // 0 opaque, 1 alpha with straight color, 2 alpha with premultiplied color (export)
@@ -91,6 +92,7 @@ void main() {
         return;
     }
     vec3 linear = OCIOGradeInput(vec4(src.rgb, 1.0)).rgb;
+    if(uGradeSelectPreview!=0){fragColor=vec4(vec3(GradeSelection(linear)),1);return;}
     vec4 c = OCIODisplay(vec4(ApplyGrade(linear), 1.0));
     if (uMatte == 2) c.rgb = mix(c.rgb * 0.3, c.rgb, a) + vec3(0.06, 0.12, 0.3) * a;
     if (uChannel == 1) c.rgb = c.rrr;
@@ -802,7 +804,7 @@ bool GLViewer::drawDisplay(const Program& p, float x0, float y0, float x1, float
                            unsigned tex, int matte, int alphaMode, int check, bool viewer)
 {
     // Data views and raw bad-pixel QC bypass creative finishing. B stays unchanged.
-    if (&p == &m_display && m_finishing.active() && channel != ChannelMode::Alpha && matte != 1 && matte != 4 && check != 1) {
+    if (&p == &m_display && m_finishing.active() && !(viewer&&m_grade.active()&&m_grade.selectiveEnabled&&m_grade.selectivePreview) && channel != ChannelMode::Alpha && matte != 1 && matte != 4 && check != 1) {
         if (!m_finishDisplay.id && !buildOcioProgram(m_finishDisplay, nullptr, "OCIODisplay", kPassthrough, kFragmentMain.c_str(), m_finishingError)) return false;
         const unsigned finished = finishTexture(p, tex, matte, alphaMode, viewer);
         if (!finished) return false; // never silently export an unfinished frame
@@ -849,6 +851,13 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform4f(glGetUniformLocation(p.id,"uGradeTone"),m_grade.shadows,m_grade.highlights,m_grade.blacks,m_grade.whites);
     glUniform3fv(glGetUniformLocation(p.id,"uGradeLuma"),1,m_gradeLuma.data());
     glUniform1i(glGetUniformLocation(p.id,"uGradeWhiteBalance"),m_grade.whiteBalanceEnabled?1:0);
+    glUniform1i(glGetUniformLocation(p.id,"uGradeSelective"),m_grade.selectiveEnabled?1:0);
+    glUniform1i(glGetUniformLocation(p.id,"uGradeSelectPreview"),grade&&viewer&&m_grade.selectiveEnabled&&m_grade.selectivePreview?1:0);
+    if(grade&&m_grade.selectiveEnabled) {
+        glUniform3f(glGetUniformLocation(p.id,"uGradeSelectCenter"),m_grade.selectHue,m_grade.selectSat,m_grade.selectLight);
+        glUniform4f(glGetUniformLocation(p.id,"uGradeSelectRange"),m_grade.selectHueWidth,m_grade.selectSatWidth,m_grade.selectLightWidth,m_grade.selectSoft);
+        glUniform3f(glGetUniformLocation(p.id,"uGradeSelectChange"),m_grade.selectiveHue,m_grade.selectiveSat,m_grade.selectiveEV);
+    }
     if(grade&&m_grade.whiteBalanceEnabled) {
         glUniform3fv(glGetUniformLocation(p.id,"uGradeNeutral"),1,m_grade.neutralGain.data());
         glUniform2f(glGetUniformLocation(p.id,"uGradeTempTint"),m_grade.temperature,m_grade.tint);

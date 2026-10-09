@@ -5,6 +5,15 @@ uniform int uGrade;
 uniform int uGradeWhiteBalance;
 uniform vec3 uGradeNeutral;
 uniform vec2 uGradeTempTint;
+uniform int uGradeSelective;
+uniform vec3 uGradeSelectCenter;
+uniform vec4 uGradeSelectRange;
+uniform vec3 uGradeSelectChange;
+vec3 GradeHSL(vec3 c) {
+    float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),delta=hi-lo;
+    float hue=delta<1e-8?0.0:hi==c.r?(c.g-c.b)/delta:hi==c.g?2.0+(c.b-c.r)/delta:4.0+(c.r-c.g)/delta;
+    return vec3(fract(hue/6.0+1.0)*360.0,clamp(delta/max(abs(hi),1e-8),0.0,1.0),0);
+}
 uniform vec4 uGradeBasic; // contrast, pivot, saturation, vibrance
 uniform vec4 uGradeTone; // shadows, highlights, blacks, whites (stops)
 uniform vec3 uGradeLuma;
@@ -20,6 +29,15 @@ uniform float uGradeMixSoft[8];
 uniform int uGradeWheels;
 uniform vec3 uGradeWheel[4]; // hue, amount, luminance
 uniform vec2 uGradeWheelRange; // balance, blending width in stops
+float GradeSelection(vec3 c) {
+    float light=dot(c,uGradeLuma);if(light<=1e-8)return 0.0;
+    vec3 value=GradeHSL(c);value.z=log2(light/.18);
+    vec3 d=abs(value-uGradeSelectCenter);d.x=min(d.x,360.0-d.x);
+    vec3 weight=vec3(1)-smoothstep(uGradeSelectRange.xyz*(1-uGradeSelectRange.w),uGradeSelectRange.xyz,d);
+    if(uGradeSelectRange.x>=180.0||value.y<.01)weight.x=1;
+    if(uGradeSelectRange.y>=1.0)weight.y=1;
+    return weight.x*weight.y*weight.z;
+}
 vec3 GradeHueRGB(float hue) {
     hue=fract(hue);
     return clamp(abs(fract(hue+vec3(0,2.0/3.0,1.0/3.0))*6.0-3.0)-1.0,0.0,1.0);
@@ -81,6 +99,7 @@ float GradeCurve(float v,int channel) {
 }
 vec3 ApplyGrade(vec3 c) {
     if(uGrade==0)return c;
+    float selectiveMask=uGradeSelective!=0?GradeSelection(c):0;
     if(uGradeWhiteBalance!=0) {
         vec3 balance=exp2(vec3(uGradeTempTint.x,-uGradeTempTint.y,-uGradeTempTint.x));
         if(any(notEqual(uGradeTempTint,vec2(0))))balance/=dot(balance,uGradeLuma);
@@ -110,6 +129,13 @@ vec3 ApplyGrade(vec3 c) {
     }
     if(uGradeMixer!=0)c=GradeMixer(c);
     if(uGradeWheels!=0)c=GradeWheels(c);
+    if(selectiveMask>0.0&&any(notEqual(uGradeSelectChange,vec3(0)))) {
+        float y=dot(c,uGradeLuma),lo=min(c.r,min(c.g,c.b)),delta=max(c.r,max(c.g,c.b))-lo;
+        vec3 shifted=vec3(lo)+delta*GradeHueRGB((GradeHSL(c).x+uGradeSelectChange.x)/360.0);
+        shifted+=vec3(y-dot(shifted,uGradeLuma));
+        vec3 adjusted=(vec3(y)+(shifted-vec3(y))*max(0.0,1.0+uGradeSelectChange.y*.01))*exp2(uGradeSelectChange.z);
+        c=mix(c,adjusted,selectiveMask);
+    }
     return c;
 }
 )";

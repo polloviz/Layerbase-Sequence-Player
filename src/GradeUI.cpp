@@ -124,6 +124,28 @@ void App::drawAdvancedGrade() {
         if(ImGui::Button(tr(S::FinishReset))){g.temperature=g.tint=0;g.neutralGain={1,1,1};}
         ImGui::TreePop();
     }
+    if(test&&wcscmp(test,L"selective")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
+    if(ImGui::TreeNode("##selective","%s",tr(S::GradeSelective))) {
+        FilterCheckbox(tr(S::GradeSelectiveEnable),&g.selectiveEnabled);
+        ImGui::TextWrapped("%s",tr(S::GradeSelectiveHint));
+        if(ImGui::Button(tr(S::GradePickColor))){m_gradePick=2;m_playDir=0;}
+        if(m_gradePick==2){ImGui::TextWrapped("%s",tr(S::GradePickHint));if(ImGui::Button(tr(S::Cancel)))m_gradePick=0;}
+        FilterCheckbox(tr(S::GradeSelectPreview),&g.selectivePreview);
+        if(ImGui::TreeNode("##selection","%s",tr(S::GradeSelectRange))) {
+            GradeSlider(S::GradeSelectHue,g.selectHue,0,360,"%.1f deg");
+            GradeSlider(S::GradeSelectSat,g.selectSat,0,1);
+            GradeSlider(S::GradeSelectLight,g.selectLight,-32,32,"%+.2f EV");
+            GradeSlider(S::GradeHueWidth,g.selectHueWidth,1,180,"%.1f deg");
+            GradeSlider(S::GradeSatWidth,g.selectSatWidth,.01f,1);
+            GradeSlider(S::GradeLightWidth,g.selectLightWidth,.1f,64,"%.2f EV");
+            GradeSlider(S::FinishSoft,g.selectSoft,.05f,1);ImGui::TreePop();
+        }
+        GradeSlider(S::GradeHue,g.selectiveHue,-180,180,"%+.1f deg");
+        GradeSlider(S::GradeSaturation,g.selectiveSat,-100,100,"%+.1f%%");
+        GradeSlider(S::GradeLuminance,g.selectiveEV,-4,4,"%+.2f EV");
+        if(ImGui::Button(tr(S::FinishReset))){g.selectiveHue=g.selectiveSat=g.selectiveEV=0;g.selectivePreview=false;}
+        ImGui::TreePop();
+    }
     if(test&&wcscmp(test,L"curves")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
     if(ImGui::TreeNode("##curves","%s",tr(S::GradeCurves))) {
         FilterCheckbox(tr(S::GradeCurvesEnable),&g.curvesEnabled);
@@ -179,7 +201,7 @@ void App::drawAdvancedGrade() {
 
 void App::pickGradeColor() {
     const int kind=m_gradePick;m_gradePick=0;
-    if(kind!=1||!m_shown||!m_shown->valid()||!m_colorManaged||m_color.workingSpace().empty()||m_matte!=MatteMode::Off||m_hoverB||exporting())return;
+    if(!kind||!m_shown||!m_shown->valid()||!m_colorManaged||m_color.workingSpace().empty()||m_matte!=MatteMode::Off||m_hoverB||exporting())return;
     std::string error;
     const auto conversion=m_color.buildConversion(stackActive()?m_color.workingSpace():m_color.input,m_color.workingSpace());
     if(!conversion||!m_viewer.setLinearExportProcessor(conversion,error)){showToast(error.empty()?m_color.error():error,true);return;}
@@ -198,6 +220,13 @@ void App::pickGradeColor() {
     }
     const auto weights=m_color.workingLuma();double luminance=0;
     for(int c=0;c<3;++c)luminance+=sum[c]*weights[c];
+    if(kind==2) {
+        if(coverage<=0||luminance<=coverage*1e-8){showToast(tr(S::GradePickInvalid),true);return;}
+        const double hi=*std::max_element(sum.begin(),sum.end()),lo=*std::min_element(sum.begin(),sum.end()),delta=hi-lo;
+        double hue=delta<1e-8?0:hi==sum[0]?(sum[1]-sum[2])/delta:hi==sum[1]?2+(sum[2]-sum[0])/delta:4+(sum[0]-sum[1])/delta;
+        auto& g=m_settings.grade;g.selectHue=float(std::fmod(hue/6+1,1)*360);g.selectSat=float(std::clamp(delta/std::max(std::abs(hi),1e-8),0.0,1.0));
+        g.selectLight=std::clamp(float(std::log2(luminance/coverage/.18)),-32.f,32.f);g.enabled=g.selectiveEnabled=true;return;
+    }
     if(coverage<=0||*std::min_element(sum.begin(),sum.end())<=coverage*1e-6){showToast(tr(S::GradePickInvalid),true);return;}
     std::array<float,3> gains;
     for(int c=0;c<3;++c){gains[c]=float(luminance/sum[c]);if(!std::isfinite(gains[c])||gains[c]<.01f||gains[c]>100){showToast(tr(S::GradePickInvalid),true);return;}}

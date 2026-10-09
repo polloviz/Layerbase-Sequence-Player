@@ -218,6 +218,15 @@ int main(int argc, char**) {
         mixed=gradeFloat(solid(8,1,1));require(closeEnough(mixed[0],16)&&closeEnough(mixed[1],2),"mixer luminance retains HDR range");
         auto neg=gradeFloat(solid(-2,-3,-4));require(neg[0]==-2&&neg[1]==-3&&neg[2]==-4,"mixer protects nonpositive luminance");
         grade=GradeSettings{};grade.enabled=grade.whiteBalanceEnabled=true;viewer.setGrade(grade);
+        grade.selectiveEnabled=true;grade.selectiveEV=1;grade.selectHue=0;grade.selectHueWidth=20;
+        auto selectedRed=gradeFloat(solid(.8f,.1f,.1f,.5f));
+        require(closeEnough(selectedRed[0],1.6f)&&selectedRed[3]==.5f,"selective correction targets red and preserves alpha");
+        auto unselectedBlue=gradeFloat(solid(.1f,.1f,.8f));require(closeEnough(unselectedBlue[2],.8f),"selective correction leaves other hues unchanged");
+        grade.selectivePreview=true;auto previewExport=gradeFloat(solid(.8f,.1f,.1f,.5f));
+        require(previewExport==selectedRed,"selection preview must never leak into export");
+        viewer.draw(64,64,0,0,64,64,1,0,0,ChannelMode::RGB);float maskPixel[4];glReadPixels(32,32,1,1,GL_RGBA,GL_FLOAT,maskPixel);
+        require(maskPixel[0]>.99f&&maskPixel[1]>.99f&&maskPixel[2]>.99f,"selection preview shows coverage in viewer");
+        grade=GradeSettings{};grade.enabled=grade.whiteBalanceEnabled=true;viewer.setGrade(grade);
         require(render(gray)==base,"neutral white balance exact bypass");
         grade.temperature=1;auto warm=gradeFloat(solid(.25f,.25f,.25f,.5f));
         require(warm[0]>warm[2]&&closeEnough(warm[0]*.2126f+warm[1]*.7152f+warm[2]*.0722f,.25f),"warm balance preserves neutral luminance");

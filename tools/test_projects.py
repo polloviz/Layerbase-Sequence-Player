@@ -18,7 +18,7 @@ def run(source,target,expected=0,args=(),**extra):
     p=subprocess.run([str(app),str(source),*args],env=env,startupinfo=startup,timeout=30)
     assert p.returncode==expected,(source,p.returncode,expected)
 first=root/'edit.lbsp';second=root/'again.lbsp'
-run(root/'beauty.1001.png',first,SP_TEST_FINISH='sharpen,deband,vignette,grain,defirefly',SP_TEST_STACK=str(root/'pass.1001.png'),SP_TEST_GRADE='1',SP_TEST_GRADE_ADVANCED='whitebalance,curves,mixer,wheels')
+run(root/'beauty.1001.png',first,SP_TEST_FINISH='sharpen,deband,vignette,grain,defirefly',SP_TEST_STACK=str(root/'pass.1001.png'),SP_TEST_GRADE='1',SP_TEST_GRADE_ADVANCED='whitebalance,selective,curves,mixer,wheels')
 run(first,second)
 text=first.read_text(encoding='utf-8');assert text==second.read_text(encoding='utf-8'),'state changed on reopen'
 assert str(root) not in text,'media paths should be relative'
@@ -26,6 +26,9 @@ pick=root/'neutral.lbsp'
 pick_env={k:v for k,v in os.environ.items() if not k.startswith('SP_TEST_')};pick_env['SP_TEST_PICK_SAVE']=str(pick)
 picked=subprocess.run([str(app),str(root/'beauty.1001.png')],env=pick_env,startupinfo=startup,timeout=30)
 assert picked.returncode==0 and 'grade.whiteBalanceEnabled: true' in pick.read_text(),'neutral picker failed'
+pick_env['SP_TEST_PICK_SELECTIVE']='1';pick_env['SP_TEST_PICK_SAVE']=str(root/'selected-color.lbsp')
+picked=subprocess.run([str(app),str(root/'beauty.1001.png')],env=pick_env,startupinfo=startup,timeout=30)
+assert picked.returncode==0 and 'grade.selectiveEnabled: true' in (root/'selected-color.lbsp').read_text(),'color picker failed'
 legacy=root/'legacy.lbsp'
 legacy.write_text('\n'.join(line for line in text.splitlines() if not any(key in line for key in ['grade.curve','grade.mixer','grade.wheel']))+'\n',encoding='utf-8')
 run(legacy,root/'legacy-result.lbsp')

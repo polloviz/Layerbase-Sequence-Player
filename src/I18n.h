@@ -4,6 +4,17 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(GradeSelective, "Selective color", "Colore selettivo") \
+    X(GradeSelectiveEnable, "Enable selective color", "Attiva colore selettivo") \
+    X(GradeSelectiveHint, "Select original working RGB before grading, then correct the graded result. Soft hue/saturation/luminance ranges; luminance is relative to 18% gray. Preview is viewer-only.", "Seleziona RGB di lavoro prima del grade e correggi il risultato elaborato. Intervalli morbidi di tinta/saturazione/luminanza; luminanza relativa al grigio 18%. Anteprima solo nel viewer.") \
+    X(GradePickColor, "Pick color", "Campiona colore") \
+    X(GradeSelectPreview, "Preview selection", "Anteprima selezione") \
+    X(GradeSelectRange, "Selection ranges", "Intervalli di selezione") \
+    X(GradeSelectHue, "Selected hue", "Tinta selezionata") \
+    X(GradeSelectSat, "Selected saturation", "Saturazione selezionata") \
+    X(GradeSelectLight, "Selected luminance", "Luminanza selezionata") \
+    X(GradeSatWidth, "Saturation half-width", "Semiampiezza saturazione") \
+    X(GradeLightWidth, "Luminance half-width", "Semiampiezza luminanza") \
     X(GradeWhiteBalance, "White balance", "Bilanciamento del bianco") \
     X(GradeWhiteBalanceEnable, "Enable white balance", "Attiva bilanciamento") \
     X(GradeWhiteBalanceHint, "Relative warm/cool and green/magenta in working RGB, not photographic Kelvin. Pick a neutral patch on A to balance RGB before grading. Fine gains remain editable.", "Caldo/freddo e verde/magenta relativi nello spazio RGB di lavoro, senza scala Kelvin fotografica. Campiona un'area neutra su A prima del grade. Guadagni RGB regolabili.") \

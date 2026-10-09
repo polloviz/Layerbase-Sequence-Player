@@ -225,3 +225,6 @@ Formats: `png16`, `tiff16`, `exr-half`, `exr-float`. Optional `--no-image-alpha`
 
 
 - White balance: relative working-RGB temperature/tint, fine RGB gains and alpha-weighted neutral area picker on A/the composite. No assumed photographic Kelvin metadata. Picker samples before grade/view/LUT/exposure, using the current frame/proxy and a source-pixel radius; invalid/transparent/nonpositive samples are rejected. Esc cancels. Included in projects/history; normal playback adds no buffers, while an explicit pick performs a float working-space readback.
+
+
+- Selective color: one sampled color region with circular hue, saturation and luminance-EV ranges, feathering, H/S/EV correction and viewer-only coverage preview. Selection is evaluated on original working RGB before grade; correction is applied after the other grading controls. Nonpositive luminance is excluded. Shares area picker, history and project/export state; previews never enter deliveries.

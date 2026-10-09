@@ -29,6 +29,10 @@ struct GradeSettings {
     float temperature=0,tint=0; // relative working-RGB adjustments, not Kelvin
     std::array<float,3> neutralGain{{1,1,1}};
     int pickRadius=2; // source pixels
+    bool selectiveEnabled=false,selectivePreview=false;
+    float selectHue=0,selectSat=1,selectLight=0;
+    float selectHueWidth=30,selectSatWidth=.5f,selectLightWidth=4,selectSoft=.5f;
+    float selectiveHue=0,selectiveSat=0,selectiveEV=0;
     bool curvesEnabled=false;
     std::array<GradeCurve,4> curves; // master, R, G, B; log2(1 + value/.18) / 8
     std::array<float,4> curveTone{}; // parametric zones, stops
@@ -49,6 +53,11 @@ template<class T,class F> void VisitGradeFields(T& g,F f) {
     f("grade.temperature",g.temperature,-2,2);f("grade.tint",g.tint,-2,2);
     f("grade.pickRadius",g.pickRadius,0,16);
     for(int i=0;i<3;++i)f(("grade.neutralGain"+std::to_string(i)).c_str(),g.neutralGain[i],.01,100);
+    f("grade.selectiveEnabled",g.selectiveEnabled,0,1);f("grade.selectivePreview",g.selectivePreview,0,1);
+    f("grade.selectHue",g.selectHue,0,360);f("grade.selectSat",g.selectSat,0,1);f("grade.selectLight",g.selectLight,-32,32);
+    f("grade.selectHueWidth",g.selectHueWidth,1,180);f("grade.selectSatWidth",g.selectSatWidth,.01,1);f("grade.selectLightWidth",g.selectLightWidth,.1,64);
+    f("grade.selectSoft",g.selectSoft,.05,1);
+    f("grade.selectiveHue",g.selectiveHue,-180,180);f("grade.selectiveSat",g.selectiveSat,-100,100);f("grade.selectiveEV",g.selectiveEV,-4,4);
     f("grade.contrast",g.contrast,.25,4);f("grade.pivot",g.pivot,.01,1);
     f("grade.shadows",g.shadows,-2,2);f("grade.highlights",g.highlights,-2,2);
     f("grade.blacks",g.blacks,-2,2);f("grade.whites",g.whites,-2,2);

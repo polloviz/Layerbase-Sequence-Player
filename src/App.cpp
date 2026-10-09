@@ -180,6 +180,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     if(const auto* advanced=_wgetenv(L"SP_TEST_GRADE_ADVANCED")) {
         auto& g=m_settings.grade;g.enabled=true;
         if(wcsstr(advanced,L"whitebalance")){g.whiteBalanceEnabled=true;g.temperature=.3f;g.tint=-.15f;g.neutralGain={1.05f,.98f,.92f};}
+        if(wcsstr(advanced,L"selective")){g.selectiveEnabled=true;g.selectHueWidth=180;g.selectSatWidth=1;g.selectLightWidth=64;g.selectiveHue=15;g.selectiveEV=.3f;}
         if(wcsstr(advanced,L"curves")) {
             g.curvesEnabled=true;g.curves[0].count=3;g.curves[0].points={{{0,0},{.25f,.3f},{1,1}}};
             g.curveTone={.1f,-.15f,.2f,-.1f};g.curveSplit={-5,.25f,5};
@@ -1350,8 +1351,9 @@ void App::frame()
     if(const auto* target=_wgetenv(L"SP_TEST_PICK_SAVE")) {
         static bool tested=false;
         if(!tested&&m_shown&&m_shown->valid()&&!m_opening){
-            tested=true;m_hoverX=m_shown->fullWidth()/2;m_hoverY=m_shown->fullHeight()/2;m_hoverB=false;m_gradePick=1;
-            pickGradeColor();m_exitCode=m_settings.grade.whiteBalanceEnabled&&saveProject(target)?0:1;PostMessageW(m_hwnd,WM_CLOSE,0,0);
+            tested=true;m_hoverX=m_shown->fullWidth()/2;m_hoverY=m_shown->fullHeight()/2;m_hoverB=false;
+            const bool selective=_wgetenv(L"SP_TEST_PICK_SELECTIVE")!=nullptr;m_gradePick=selective?2:1;
+            pickGradeColor();m_exitCode=(selective?m_settings.grade.selectiveEnabled:m_settings.grade.whiteBalanceEnabled)&&saveProject(target)?0:1;PostMessageW(m_hwnd,WM_CLOSE,0,0);
         }
     }
     m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
