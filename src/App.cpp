@@ -37,6 +37,8 @@ static double Now()
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    struct ContextRestore{ImGuiContext* old=ImGui::GetCurrentContext();~ContextRestore(){ImGui::SetCurrentContext(old);}} restore;
+    if(g_app&&g_app->mainGui())ImGui::SetCurrentContext(g_app->mainGui());
     if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam)) return 1;
     if (g_app) {
         bool handled = false;
@@ -308,6 +310,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         Log("history integration: %s",undone&&redone?"PASS":"FAIL");
         m_exitCode=undone&&redone?0:1; PostMessageW(m_hwnd,WM_CLOSE,0,0);
     }
+    if(_wgetenv(L"SP_TEST_DUAL"))toggleDualScreen();
     frame();
     Log("first frame presented");
     if (!m_batchMode && m_settings.checkUpdates && std::time(nullptr) - m_settings.lastUpdateCheck >= 24 * 3600)
@@ -417,7 +420,7 @@ bool App::createGLContext()
 void App::initImGui()
 {
     IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
+    m_mainGui=ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
@@ -490,6 +493,7 @@ void App::applyStyle(float dpi)
 
 void App::shutdown()
 {
+    closeDualScreen();
     if(m_imageWrite.valid())m_imageWrite.wait(); // finish the in-flight file; leave completed partials
     m_settings.loopMode = (int)m_loop;
     if (!m_batchMode) m_settings.save();
@@ -516,6 +520,7 @@ long long App::handleMessage(HWND hwnd, unsigned msg, unsigned long long wParam,
 {
     handled = true;
     switch (msg) {
+    case WM_DISPLAYCHANGE: if(m_videoHwnd)defer([this]{checkDualMonitors();}); return 0;
     case WM_SIZE:
         if (m_ready && !m_inFrame && wParam != SIZE_MINIMIZED) frame();
         return 0;
@@ -583,6 +588,7 @@ long long App::handleMessage(HWND hwnd, unsigned msg, unsigned long long wParam,
         if ((wParam & 0xFFF0) == SC_KEYMENU && lParam == 0) return 0;
         break;
     case WM_CLOSE: {
+        closeDualScreen();
         // Save placement while the window still exists.
         WINDOWPLACEMENT wp{ sizeof(wp) };
         if (!m_fullscreen && GetWindowPlacement(hwnd, &wp)) {
@@ -940,6 +946,7 @@ void App::seek(int index)
 
 void App::toggleFullscreen()
 {
+    if(m_videoHwnd){m_videoClean=!m_videoClean;return;}
     if (!m_fullscreen) {
         WINDOWPLACEMENT wp{ sizeof(wp) };
         GetWindowPlacement(m_hwnd, &wp);
@@ -1213,7 +1220,7 @@ void App::handleShortcuts()
     if (pressed(ImGuiKey_Z)) setCheck(CheckMode::Zebra);
     if (pressed(ImGuiKey_H) && m_seq) m_scopesOpen = !m_scopesOpen;
 
-    if (pressed(ImGuiKey_Tab)) m_uiVisible = !m_uiVisible;
+    if (pressed(ImGuiKey_Tab)){if(m_videoHwnd)m_videoClean=!m_videoClean;else m_uiVisible=!m_uiVisible;}
     if (pressed(ImGuiKey_F11) || pressed(ImGuiKey_Enter)) defer([this] { toggleFullscreen(); });
     if (pressed(ImGuiKey_Escape) && m_fullscreen) defer([this] { toggleFullscreen(); });
 }
@@ -1358,7 +1365,7 @@ static void DumpBackbuffer(int w, int h)
 
 void App::frame()
 {
-    if (m_inFrame) return;
+    if (m_inFrame||m_dualChanging) return;
     m_inFrame = true;
     wglMakeCurrent(m_hdc, m_glrc);
     if (m_refreshFirst > 0.0 && (Now() >= m_refreshDue || Now() - m_refreshFirst > 1.5)) refreshSequence();
@@ -1424,7 +1431,9 @@ void App::frame()
     handleShortcuts();
     drawUI();
     drawImageExportDialog();
-    trackEdits(ImGui::IsAnyItemActive() || ImGui::IsMouseDown(ImGuiMouseButton_Left));
+    m_controlsModal=ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopupId|ImGuiPopupFlags_AnyPopupLevel);
+    m_controlsDragging=ImGui::IsAnyItemActive() || ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    trackEdits(m_videoDragging || m_controlsDragging);
     // UI changes affect this draw, without invalidating or rereading decoded images.
     m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
     m_viewer.setBackground(m_settings.background, m_backgroundReference);
@@ -1441,7 +1450,7 @@ void App::frame()
         const int viewW = std::max(1, fbW - (int)m_panelW);
         const double drawStart = Now();
         m_viewer.setReframe(m_settings.reframe,reframePreview());
-        m_viewer.draw(fbW, fbH, 0, bottom, viewW, std::max(1, fbH - top - bottom), m_zoom, m_panX, m_panY, m_channel);
+        if(!m_videoHwnd)m_viewer.draw(fbW, fbH, 0, bottom, viewW, std::max(1, fbH - top - bottom), m_zoom, m_panX, m_panY, m_channel);
         viewerMs += (Now() - drawStart) * 1000.0;
         m_viewerMsMax = std::max(m_viewerMsMax, viewerMs);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
@@ -1457,7 +1466,9 @@ void App::frame()
                 dumped = true;
             }
         }
+        if(m_videoHwnd){using SwapFn=BOOL(WINAPI*)(int);if(auto fn=(SwapFn)wglGetProcAddress("wglSwapIntervalEXT"))fn(0);}
         SwapBuffers(m_hdc);
     }
+    if(m_videoHwnd)drawVideoWindow();
     m_inFrame = false;
 }

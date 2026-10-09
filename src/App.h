@@ -23,6 +23,7 @@ typedef struct HWND__* HWND;
 typedef struct HDC__* HDC;
 typedef struct HGLRC__* HGLRC;
 struct ImFont;
+struct ImGuiContext;
 
 struct StartupOptions {
     ImageSequenceOptions imageExport;
@@ -83,6 +84,8 @@ public:
 
     int run(const std::wstring& initialPath, double fpsOverride, bool autoplay, const StartupOptions& opts);
 
+    ImGuiContext* mainGui() const{return m_mainGui;}
+    long long handleVideoMessage(HWND hwnd,unsigned msg,unsigned long long wParam,long long lParam);
     // Called from the window procedure.
     long long handleMessage(HWND hwnd, unsigned msg, unsigned long long wParam, long long lParam, bool& handled);
 
@@ -157,6 +160,12 @@ private:
     void step(int delta);
     void seek(int index);
     void toggleFullscreen();
+    void toggleDualScreen();
+    void closeDualScreen();
+    void drawDualButton();
+    void drawDualStatus();
+    void drawVideoWindow();
+    void checkDualMonitors();
     void applyLanguage();
     void applyCacheBudget();
     void showToast(const std::string& text, bool error = false);
@@ -384,6 +393,18 @@ private:
     int nextIndex(int from, int dir, bool& reverse) const;
 
     // window / GL
+    HWND m_videoHwnd=nullptr;
+    HDC m_videoDC=nullptr;
+    ImGuiContext* m_mainGui=nullptr;
+    ImGuiContext* m_videoGui=nullptr;
+    ImFont* m_videoFont=nullptr;
+    bool m_dualChanging=false,m_videoClean=true,m_videoDragging=false,m_controlsDragging=false;
+    float m_dualSplit=.5f;
+    bool m_dualSavedMax=false,m_dualSavedUI=true,m_dualSavedFit=true,m_controlsModal=false;
+    std::array<float,3> m_dualSavedView{};
+    std::array<bool,4> m_dualSavedPanels{};
+    std::array<long,4> m_dualSavedRect{};
+    std::wstring m_videoDevice,m_controlDevice;
     HWND m_hwnd = nullptr;
     HDC m_hdc = nullptr;
     HGLRC m_glrc = nullptr;

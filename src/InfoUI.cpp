@@ -42,7 +42,7 @@ void App::drawInfoPanel(float x, float y, float w, float h)
 
     ImGui::TextUnformatted(tr(S::Metadata));
     ImGui::SameLine(ImGui::GetContentRegionAvail().x + ImGui::GetStyle().WindowPadding.x - ImGui::GetFrameHeight() * 0.6f);
-    if (ImGui::SmallButton("x")) m_infoPanel = false;
+    if (!m_videoHwnd && ImGui::SmallButton("x")) m_infoPanel = false;
 
     // Read again when the frame (or its file) changes; a few times a second while playing.
     // Only once the frame is decoded: the file is then local (an online-only cloud file would

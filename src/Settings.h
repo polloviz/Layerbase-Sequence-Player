@@ -22,6 +22,7 @@ struct Settings : FilterSettings {
     bool confirmReplace = true;              // ask before another sequence replaces the open one
     std::string frameSaveDir;                // last folder of "Save frame as"
     std::string frameSaveExt = ".png";
+    std::string videoMonitor,controlMonitor; // empty: primary video, other monitor controls
     float filterPanelWidth = 420;           // logical pixels, user-resizable
     bool liveRefresh = true;                 // follow the folder of the open sequence while it renders
     // Viewer guides

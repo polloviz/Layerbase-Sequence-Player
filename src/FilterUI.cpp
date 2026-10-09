@@ -365,10 +365,10 @@ void App::drawFilterPanel(float x, float y, float w, float h)
 
     ImGui::TextUnformatted(tr(S::Filters));
     ImGui::SameLine(ImGui::GetContentRegionAvail().x + ImGui::GetStyle().WindowPadding.x - ImGui::GetFrameHeight() * 0.6f);
-    if (ImGui::SmallButton("x")) m_filterPanel = false;
+    if (!m_videoHwnd && ImGui::SmallButton("x")) m_filterPanel = false;
     ImGui::Spacing();
 
-    ImGui::TextDisabled("%s",tr(S::GradePanelHint));
+    ImGui::TextDisabled("%s",tr(m_videoHwnd?S::DualPanelHint:S::GradePanelHint));
     if(ImGui::BeginTabBar("##filterTabs",ImGuiTabBarFlags_FittingPolicyScroll)) {
         auto tab=[&](const char* label,const char* id,auto draw,bool select=false){
             std::string title=std::string(label)+"###"+id;

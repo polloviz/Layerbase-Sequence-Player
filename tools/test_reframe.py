@@ -1,4 +1,4 @@
-﻿"""Real app reframe exports and project integration; outputs isolated under build/."""
+"""Real app reframe exports and project integration; outputs isolated under build/."""
 from pathlib import Path
 import os,shutil,struct,subprocess,sys,tempfile,zlib
 base=Path(__file__).resolve().parents[1]/'build'/'reframe-tests';base.mkdir(exist_ok=True)
@@ -18,13 +18,13 @@ for linear in [False,True]:
  results=[]
  for proxy in [1,4]:
   target=root/f'images-{linear}-{proxy}'
-  subprocess.run([str(app),str(root/'source.1001.png'),'--export-images',str(target),'--image-format','exr-float','--proxy',str(proxy),*(['--linear'] if linear else [])],env=env(SP_TEST_REFRAME='rotate,size',SP_TEST_FINISH='grain,vignette',SP_TEST_GRADE='1'),startupinfo=startup,check=True,timeout=40)
+  subprocess.run([str(app),str(root/'source.1001.png'),'--export-images',str(target),'--image-format','exr-float','--proxy',str(proxy),*(['--linear'] if linear else [])],env=env(SP_TEST_REFRAME='rotate,size',SP_TEST_FINISH='grain,vignette',SP_TEST_GRADE='1',**({'SP_TEST_DUAL':'window'} if proxy==4 else {})),startupinfo=startup,check=True,timeout=40)
   w,h,p=read(target/'frame.1001.exr');assert (w,h)==(16,12);assert all(0<=a<=1 for a in p[3::4]);results.append(p)
  assert results[0]==results[1],'reframe export must ignore playback proxy'
 movies=[]
 for proxy in [1,4]:
  out=root/f'movie-{proxy}.mov'
- subprocess.run([str(app),str(root/'source.1001.png'),'--export',str(out),'--codec','prores-4444','--alpha','--proxy',str(proxy)],env=env(SP_TEST_REFRAME='rotate,size',SP_TEST_FINISH='grain,vignette'),startupinfo=startup,check=True,timeout=60)
+ subprocess.run([str(app),str(root/'source.1001.png'),'--export',str(out),'--codec','prores-4444','--alpha','--proxy',str(proxy)],env=env(SP_TEST_REFRAME='rotate,size',SP_TEST_FINISH='grain,vignette',**({'SP_TEST_DUAL':'window'} if proxy==4 else {})),startupinfo=startup,check=True,timeout=60)
  decoded=subprocess.run([str(ffmpeg),'-v','error','-i',str(out),'-f','rawvideo','-pix_fmt','rgba64le','-'],capture_output=True,check=True).stdout
  assert len(decoded)==16*12*8*2,'movie output dimensions';movies.append(decoded)
 assert movies[0]==movies[1],'movie proxy parity'

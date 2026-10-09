@@ -76,7 +76,7 @@ add_executable(SequencePlayer WIN32
     src/GradeUI.cpp
     src/FilterMask.h
     src/FilterMask.cpp
-    src/MaskUI.cpp src/ReframeUI.cpp src/Reframe.h
+    src/MaskUI.cpp src/DualScreen.cpp src/ReframeUI.cpp src/Reframe.h
     src/Finishing.h
     src/FinishingUI.cpp
     src/FilterWidgets.h

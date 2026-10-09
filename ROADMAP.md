@@ -23,6 +23,7 @@ La priorità è aggiungere strumenti di finitura e un color grade con profondit�
 - [ ] Cache persistente su disco.
 - [x] Selettore di sfondo per verifica dell'alpha — nero, bianco, colore, checkerboard e riferimento.
 - [x] Reframe interattivo - crop, scala, offset, rotazione e risoluzione di uscita; prima versione manuale.
+- [x] Doppio schermo - video sul principale, controlli sul secondo, monitor selezionabili e ritorno alla finestra singola.
 - [ ] Motion blur da motion vector oppure da movimento stimato tra i frame, anche senza pass dedicato.
 - [ ] Retime e slow motion, anche con interpolazione optical flow.
 - [ ] Rilevamento e navigazione degli stacchi.
@@ -626,3 +627,12 @@ Pulsante Reframe con editor della sorgente: otto maniglie per crop simmetrico ri
 Trasformazione GPU dopo grade, filtri, maschere e vignettatura: tutti restano ancorati alla sorgente. Ricampionamento bilineare con pesatura RGB premoltiplicata per evitare colori nascosti ai bordi alpha; valori HDR/negativi conservati. Float intermedi solo quando il reframe viene usato. Catture, immagini display/lineari e filmati usano la stessa matrice, a piena risoluzione durante export. Parametri in Undo/Redo e progetto; reset su nuova sequenza ordinaria, mantenuti nelle conversioni batch. Limite di uscita: 16384 pixel per asse e 64 megapixel.
 
 Prima versione: il confronto A/B e le anteprime di selezione restano nelle coordinate originali; il reframe continua ad applicarsi alla consegna. Nessun keyframe/tracking; riduzione con bilineare, senza kernel antialias multiscala dedicato. Build Release, cinque suite CTest, test applicativi di progetti e test_reframe.py: crop/rotazione, bordi, HDR/alpha, interpolazione senza contaminazione RGB, EXR lineare/display e ProRes 4444, indipendenza dal proxy. Pannello e maniglie verificati visivamente.
+
+
+## Doppio schermo - 9 ottobre 2026
+
+Pulsante nella barra superiore: video a schermo intero sul monitor principale, controlli sul secondo come richiesto. Menu adiacente per scegliere i monitor, scambiarli e mostrare solo l'immagine. Scelte dei dispositivi ricordate nelle preferenze; attivazione sempre esplicita. Filtri e grade affiancati a metadati, stack o Cryptomatte, con divisore trascinabile e doppio clic per tornare a meta larghezza. Timeline, scopes e finestre di controllo restano sul monitor dei controlli; zoom, pan, contagocce e maniglie Reframe operano sul video. Tab mostra/nasconde gli overlay; aprire Reframe li riattiva.
+
+Finestra Win32 dedicata con contesto ImGui indipendente per input e DPI, ma un solo contesto OpenGL, viewer, sequenza e cache: nessuna doppia decodifica o copia aggiuntiva dei frame per il secondo monitor. Stessa vista OCIO scelta dall'utente, senza trasformazioni colore automatiche per monitor. Export indipendente dalle finestre. Chiudere il video, premere Esc al suo interno o disattivare il pulsante ripristina posizione, pannelli e navigazione della finestra singola. Gestito il ritorno alla finestra singola su perdita di un monitor e il fallimento di inizializzazione GL.
+
+Verifiche: build Release, cinque suite CTest; test applicativo di apertura/chiusura/riapertura, conservazione di grade/reframe/progetto e collocazione sui due monitor disponibili. Controllo visivo di video e pannelli italiani. EXR lineare/display e ProRes confrontati tra finestra singola e doppia con proxy diversi. Restano da verificare fisicamente scollegamento del cavo e configurazioni con monitor su GPU differenti; nessun benchmark prestazionale sistematico aggiuntivo.

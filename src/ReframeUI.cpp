@@ -6,7 +6,7 @@
 #include <cmath>
 
 bool App::reframePreview() const {
-    return m_settings.reframe.enabled&&!m_reframeEditing&&!compareActive()&&m_commonMaskPreview<0&&
+    return m_settings.reframe.enabled&&(!m_reframeEditing||(m_videoHwnd&&m_videoClean))&&!compareActive()&&m_commonMaskPreview<0&&
         !(m_settings.grade.active()&&m_settings.grade.selectiveEnabled&&m_settings.grade.selectivePreview);
 }
 std::pair<int,int> App::viewImageSize() const {
@@ -22,7 +22,7 @@ void App::drawReframe() {
     auto& r=m_settings.reframe;const auto before=r;
     const int sw=m_shown->fullWidth(),sh=m_shown->fullHeight();
     FilterCheckbox(tr(S::ReframeEnable),&r.enabled);
-    if(FilterCheckbox(tr(S::ReframeEdit),&m_reframeEditing)){m_fit=true;m_reframeDrag=-1;}
+    if(FilterCheckbox(tr(S::ReframeEdit),&m_reframeEditing)){m_fit=true;m_reframeDrag=-1;if(m_reframeEditing)m_videoClean=false;}
     ImGui::TextWrapped("%s",tr(S::ReframeHint));
     if(compareActive())ImGui::TextWrapped("%s",tr(S::ReframeCompare));
     auto aspect=[&]{if(r.aspect>0)r.height=std::clamp(r.width*sw/(r.aspect*sh),.001f,4.f);};
@@ -47,7 +47,7 @@ void App::drawReframe() {
     const auto output=r.size(sw,sh);ImGui::Text("%d x %d px",output.first,output.second);
     if(int64_t(output.first)*output.second>67108864)ImGui::TextWrapped("%s",tr(S::ReframeTooLarge));
     if(ImGui::Button(tr(S::FinishReset)))r=ReframeSettings{};
-    ImGui::SameLine();if(ImGui::Button(tr(S::ReframePreview))){r.enabled=true;m_reframeEditing=false;m_reframeDrag=-1;m_fit=true;}
+    ImGui::SameLine();if(ImGui::Button(tr(S::ReframePreview))){r.enabled=true;m_reframeEditing=false;m_reframeDrag=-1;m_fit=true;if(m_videoHwnd)m_videoClean=true;}
     if(r!=before)m_renderFrames=3;
     ImGui::EndDisabled();ImGui::End();
     if(!m_reframePanel){m_reframeEditing=false;m_reframeDrag=-1;m_fit=true;}

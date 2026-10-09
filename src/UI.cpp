@@ -146,6 +146,25 @@ void App::drawUI()
     drawDenoiseDownload();
 
     const float vh = std::max(1.0f, vp->Size.y - m_topBarH - m_bottomBarH);
+    if(m_videoHwnd) {
+        m_panelW=vp->Size.x;
+        const float left=vp->Size.x*m_dualSplit;
+        ImGui::SetNextWindowPos(ImVec2(vp->Pos.x+left-3*m_dpiScale,vp->Pos.y+m_topBarH));
+        ImGui::SetNextWindowSize(ImVec2(6*m_dpiScale,vh));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
+        ImGui::Begin("##dualSplitter",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground);
+        ImGui::InvisibleButton("##resize",ImVec2(6*m_dpiScale,vh));
+        if(ImGui::IsItemHovered()||ImGui::IsItemActive())ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        if(ImGui::IsItemActive())m_dualSplit=std::clamp(m_dualSplit+ImGui::GetIO().MouseDelta.x/vp->Size.x,.35f,.75f);
+        if(ImGui::IsItemHovered()&&ImGui::IsMouseDoubleClicked(0))m_dualSplit=.5f;
+        ImGui::End();ImGui::PopStyleVar();
+        drawFilterPanel(vp->Pos.x,vp->Pos.y+m_topBarH,left,vh);
+        const float rx=vp->Pos.x+left,ry=vp->Pos.y+m_topBarH,rw=vp->Size.x-left;
+        if(m_stackPanel)drawStackPanel(rx,ry,rw,vh);
+        else if(m_cryptoPanel)drawCryptoPanel(rx,ry,rw,vh);
+        else drawInfoPanel(rx,ry,rw,vh);
+        drawDualStatus();pollUpdateCheck();drawUpdateBanner();drawCommandPalette();return;
+    }
     if (m_cryptoPanel || m_stackPanel) m_infoPanel = false;   // one side panel at a time
     if (m_cryptoPanel || m_stackPanel || m_infoPanel) m_filterPanel = false;   // its button closes the others
     const bool panel = m_uiVisible && m_seq && (m_cryptoPanel || m_stackPanel || m_infoPanel || m_filterPanel);
@@ -208,7 +227,8 @@ void App::drawTopBar()
     const float labels = DimLabelWidth(tr(S::Input)) + DimLabelWidth(tr(S::Display)) + DimLabelWidth(tr(S::View)) +
                          (hasLooks ? DimLabelWidth(tr(S::Look)) : 0);
     const float windowW = ImGui::GetWindowWidth();
-    const float fixedRight = wExp + wGam + wLut + wToggle + st.ItemSpacing.x * 4;
+    const float wDual=ImGui::CalcTextSize(tr(S::DualScreen)).x+st.FramePadding.x*4+22*s+st.ItemSpacing.x;
+    const float fixedRight = wExp + wGam + wLut + wToggle + wDual + st.ItemSpacing.x * 5;
     const float avail = windowW - 2 * st.WindowPadding.x - frameH - labels - fixedRight - st.ItemSpacing.x * (hasLooks ? 6 : 5) - 16 * s;
     const float want = w[0] + w[1] + w[2] + w[3] + w[4];
     if (want > avail) {
@@ -253,6 +273,7 @@ void App::drawTopBar()
     }
     if (on) ImGui::PopStyleColor();
     ImGui::SetItemTooltip("%s", tr(S::ColorManaged));
+    ImGui::SameLine();drawDualButton();
 
     ImGui::End();
 }
@@ -700,25 +721,26 @@ void App::drawTransport()
         ImGui::SameLine();
         if (m_infoPanel) ImGui::PushStyleColor(ImGuiCol_Button, onColor);
         if (ImGui::Button(tr(S::Info))) {
-            m_infoPanel = !m_infoPanel;
+            m_infoPanel = m_videoHwnd || !m_infoPanel;
             if (m_infoPanel) m_cryptoPanel = m_stackPanel = false;
         }
         if (m_infoPanel) ImGui::PopStyleColor();
         ImGui::SetItemTooltip("%s  (Ctrl+I)", tr(S::Metadata));
         ImGui::SameLine();
 
-        const bool filtersOn = m_filterPanel || denoiseInUse() || bloomInUse();
+        const bool filtersOn = m_videoHwnd || m_filterPanel || denoiseInUse() || bloomInUse();
         if (filtersOn) ImGui::PushStyleColor(ImGuiCol_Button, onColor);
         if (ImGui::Button(tr(S::Filters))) {
-            m_filterPanel = !m_filterPanel;
-            if (m_filterPanel) m_cryptoPanel = m_stackPanel = m_infoPanel = false;
+            if(m_videoHwnd)ImGui::SetWindowFocus("##filters");
+            else {m_filterPanel = !m_filterPanel;
+                if (m_filterPanel) m_cryptoPanel = m_stackPanel = m_infoPanel = false;}
         }
         if (filtersOn) ImGui::PopStyleColor();
         ImGui::SetItemTooltip("%s", tr(S::Denoise));
         ImGui::SameLine();
 
         if(m_settings.reframe.enabled)ImGui::PushStyleColor(ImGuiCol_Button,onColor);
-        if(ImGui::Button("Reframe")){m_reframePanel=!m_reframePanel;if(m_reframePanel){m_playDir=0;m_reframeEditing=true;m_fit=true;}else m_reframeEditing=false;}
+        if(ImGui::Button("Reframe")){m_reframePanel=!m_reframePanel;if(m_reframePanel){m_playDir=0;m_reframeEditing=true;m_videoClean=false;m_fit=true;}else m_reframeEditing=false;}
         if(m_settings.reframe.enabled)ImGui::PopStyleColor();ImGui::SameLine();
         const bool stackOn = m_stackPanel || stackActive();
         if (stackOn) ImGui::PushStyleColor(ImGuiCol_Button, onColor);

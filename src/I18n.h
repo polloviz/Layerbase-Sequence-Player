@@ -4,6 +4,15 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(DualScreen, "Dual screen", "Doppio schermo") \
+    X(DualNeedMonitors, "Connect two monitors to enable dual screen.", "Collega due monitor per attivare il doppio schermo.") \
+    X(DualFailed, "Cannot share the video renderer with this monitor. Single window retained.", "Impossibile condividere il renderer con questo monitor. Ripristinata la finestra unica.") \
+    X(DualDisconnected, "Monitor disconnected: single window restored.", "Monitor scollegato: ripristinata la finestra unica.") \
+    X(DualHint, "Video on the primary monitor, controls on the other. Use the arrow to choose monitors. Close video or press Esc there to return.", "Video sul monitor principale, controlli sull'altro. La freccia permette di scegliere i monitor. Chiudi il video o premi Esc sul video per tornare.") \
+    X(DualControls, "Controls monitor", "Monitor controlli") \
+    X(DualVideo, "Video monitor", "Monitor video") \
+    X(DualSwap, "Swap screens", "Scambia schermi") \
+    X(DualClean, "Image only (F11 on video)", "Solo immagine (F11 sul video)") \
     X(ReframeEnable, "Enable output framing", "Attiva inquadratura di uscita") \
     X(ReframeEdit, "Edit handles on source", "Modifica maniglie sulla sorgente") \
     X(ReframeHint, "Drag inside to move, handles to resize around the center, the round handle to rotate. Escape cancels a drag. Wheel/middle drag navigate the viewer. Filters and masks precede framing; pixel readouts show source coordinates.", "Trascina dentro per spostare, le maniglie per ridimensionare dal centro, il cerchio per ruotare. Esc annulla il trascinamento. Rotella/tasto centrale navigano il viewer. Filtri e maschere precedono il reframe; coordinate pixel della sorgente.") \
@@ -24,6 +33,7 @@ enum class Lang { English = 0, Italian = 1 };
     X(ReframePreview, "Output preview", "Anteprima di uscita") \
     X(ReframeOverlay, "REFRAME - source coordinates", "REFRAME - coordinate sorgente") \
     X(GradePanelHint, "Drag the left edge to resize. Ctrl+click a value to type.", "Trascina il bordo sinistro per ridimensionare. Ctrl+clic su un valore per scriverlo.") \
+    X(DualPanelHint, "Drag the divider to resize. Ctrl+click a value to type.", "Trascina il divisore per ridimensionare. Ctrl+clic su un valore per scriverlo.") \
     X(CommonMasks, "Filter masks", "Maschere filtri") \
     X(CommonMasksHint, "One mask per filter, shared by its AOV instances. Grade masks point corrections; texture and clarity have their own masks. Luma uses raw Rec.709 RGB weights. External frames match source frame numbers exactly; gaps give zero coverage. Preview is viewer-only.", "Una maschera per filtro, condivisa tra le sue istanze AOV. Grade limita le correzioni puntuali; texture e clarity hanno maschere proprie. Luma usa pesi Rec.709 sui dati RGB grezzi. Frame esterni abbinati per numero; frame mancanti: copertura zero. Anteprima solo nel viewer.") \
     X(MaskGlobal, "Global (no mask)", "Globale (senza maschera)") \
