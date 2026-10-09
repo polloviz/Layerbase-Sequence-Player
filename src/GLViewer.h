@@ -54,7 +54,7 @@ public:
     // Display transform (image or working space -> display); null = passthrough.
     bool setProcessor(const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err, const OCIO::ConstGPUProcessorRcPtr& gradeInput=nullptr);
     void setFilterMasks(const std::array<ImagePtr,FilterMaskCount>& images,const std::array<bool,FilterMaskCount>& active,int preview=-1) {m_filterMasks=images;m_maskActive=active;m_maskPreview=preview;}
-    void setReframe(const ReframeSettings& settings,bool preview=true){m_reframe=settings;m_reframePreview=preview;}
+    void setReframe(const ReframeSettings& settings,bool preview=true,bool editor=false){m_reframe=settings;m_reframePreview=preview;m_reframeEditor=editor;}
     void setGrade(const GradeSettings& settings);
     void setGradeLuma(const std::array<float,3>& weights) {m_gradeLuma=weights;}
     // Input transforms of the composite layers; null = passthrough.
@@ -158,6 +158,7 @@ private:
     void bindFilterMask(unsigned program,const char* sampler,const char* mode,int target,int& unit,bool enabled);
     ReframeSettings m_reframe;
     bool m_reframePreview=true;
+    bool m_reframeEditor=false;
     GradeSettings m_grade;
     GradeCurveCoefficients m_gradeCurves;
     std::array<float,3> m_gradeLuma={.2126f,.7152f,.0722f};

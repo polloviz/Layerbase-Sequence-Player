@@ -6,13 +6,16 @@
 #include <cmath>
 
 bool App::reframePreview() const {
-    return m_settings.reframe.enabled&&(!m_reframeEditing||(m_videoHwnd&&m_videoClean))&&!compareActive()&&m_commonMaskPreview<0&&
+    return m_settings.reframe.enabled&&!compareActive()&&m_commonMaskPreview<0&&
         !(m_settings.grade.active()&&m_settings.grade.selectiveEnabled&&m_settings.grade.selectivePreview);
+}
+bool App::reframeEditor() const {
+    return m_reframeEditing&&!(m_videoHwnd&&m_videoClean)&&!compareActive();
 }
 std::pair<int,int> App::viewImageSize() const {
     if(!m_shown||!m_shown->valid())return {0,0};
     const int w=m_shown->fullWidth(),h=m_shown->fullHeight();
-    return reframePreview()?m_settings.reframe.size(w,h):std::pair<int,int>{w,h};
+    return reframePreview()&&!reframeEditor()?m_settings.reframe.size(w,h):std::pair<int,int>{w,h};
 }
 void App::drawReframe() {
     if(!m_reframePanel||!m_shown||!m_shown->valid())return;
@@ -30,7 +33,7 @@ void App::drawReframe() {
     const float ratios[]={0,16.f/9,9.f/16,1,4.f/3,2.39f};
     int preset=0;for(int i=1;i<6;++i)if(std::abs(r.aspect-ratios[i])<.001f)preset=i;
     ImGui::SetNextItemWidth(-1);
-    if(ImGui::Combo("##aspect",&preset,labels,6)){r.aspect=ratios[preset];aspect();r.outputWidth=r.outputHeight=0;}
+    if(ImGui::Combo("##aspect",&preset,labels,6)){r.fitAspect(ratios[preset],sw,sh);r.enabled=true;}
     auto field=[&](const char* label,float& value,float lo,float hi,const char* format){
         ImGui::TextUnformatted(label);ImGui::SetNextItemWidth(-1);
         ImGui::PushID(label);bool changed=ImGui::DragFloat("##value",&value,.001f,lo,hi,format,ImGuiSliderFlags_AlwaysClamp);ImGui::PopID();return changed;
@@ -38,7 +41,9 @@ void App::drawReframe() {
     field(tr(S::ReframeCenterX),r.centerX,-4,5,"%.4f");field(tr(S::ReframeCenterY),r.centerY,-4,5,"%.4f");
     if(field(tr(S::ReframeWidth),r.width,.001f,4,"%.4f"))aspect();
     ImGui::BeginDisabled(r.aspect>0);field(tr(S::ReframeHeight),r.height,.001f,4,"%.4f");ImGui::EndDisabled();
-    field(tr(S::ReframeScale),r.scale,.1f,16,"%.3fx");field(tr(S::ReframeRotation),r.rotation,-180,180,"%.2f deg");
+    field(tr(S::ReframeScale),r.scale,.1f,16,"%.3fx");
+    float videoRotation=-r.rotation;
+    if(field(tr(S::ReframeRotation),videoRotation,-180,180,"%.2f deg"))r.rotation=-videoRotation;
     const char* edges[]={tr(S::ReframeTransparent),tr(S::ReframeBlack),tr(S::ReframeExtend)};
     ImGui::TextUnformatted(tr(S::ReframeEdges));ImGui::SetNextItemWidth(-1);ImGui::Combo("##edges",&r.border,edges,3);
     ImGui::TextWrapped("%s",tr(S::ReframeResolution));
@@ -57,13 +62,12 @@ void App::drawReframeOverlay(float x,float y,float w,float h) {
     auto& r=m_settings.reframe;const auto rect=imageRect(x,y,w,h);
     const float sw=float(m_shown->fullWidth()),sh=float(m_shown->fullHeight());
     auto screen=[&](float u,float v){return ImVec2(rect.x0+u*sw*m_zoom,rect.y0+v*sh*m_zoom);};
-    const auto matrix=r.matrix(int(sw),int(sh));
-    auto point=[&](float u,float v){return screen(matrix[0]*u+matrix[1]*v+matrix[2],matrix[3]*u+matrix[4]*v+matrix[5]);};
+    // Axis-aligned output gate; the source rotates/scales beneath it.
+    auto point=[&](float u,float v){return screen(.5f+(u-.5f)*r.width,.5f+(v-.5f)*r.height);};
     ImVec2 p[10]={point(0,0),point(.5f,0),point(1,0),point(1,.5f),point(1,1),point(.5f,1),point(0,1),point(0,.5f),point(.5f,.5f),point(.5f,0)};
-    const float angle=r.rotation*3.14159265358979323846f/180;
-    p[9].x+=std::sin(angle)*30*m_dpiScale;p[9].y-=std::cos(angle)*30*m_dpiScale;
+    p[9].y-=30*m_dpiScale;
     auto* dl=ImGui::GetBackgroundDrawList();dl->PushClipRect(ImVec2(x,y),ImVec2(x+w,y+h),true);
-    // Dim each outside half-plane; clipping keeps the rotated crop itself clear.
+    // Dim the area outside the fixed output gate.
     for(int edge=0;edge<8;edge+=2) {
         const auto a=p[edge],b=p[(edge+2)%8];
         auto side=[&](ImVec2 q){return (b.x-a.x)*(q.y-a.y)-(b.y-a.y)*(q.x-a.x);};
@@ -85,8 +89,8 @@ void App::drawReframeOverlay(float x,float y,float w,float h) {
     const float mx=(mouse.x-rect.x0)/m_zoom,my=(mouse.y-rect.y0)/m_zoom;
     int hit=-1;float distance=100*m_dpiScale*m_dpiScale;
     for(int i=0;i<10;++i){float d=(p[i].x-mouse.x)*(p[i].x-mouse.x)+(p[i].y-mouse.y)*(p[i].y-mouse.y);if(d<distance){hit=i;distance=d;}}
-    const float dx=mx-r.centerX*sw,dy=my-r.centerY*sh;
-    if(hit<0&&std::abs(dx*std::cos(angle)+dy*std::sin(angle))<r.width*sw/r.scale*.5f&&std::abs(-dx*std::sin(angle)+dy*std::cos(angle))<r.height*sh/r.scale*.5f)hit=8;
+    const float dx=mx-.5f*sw,dy=my-.5f*sh;
+    if(hit<0&&std::abs(dx)<r.width*sw*.5f&&std::abs(dy)<r.height*sh*.5f)hit=8;
     if(!exporting()&&!m_batchRunning&&!io.WantCaptureMouse&&inside&&hit>=0) {
         ImGui::SetMouseCursor(hit==8?ImGuiMouseCursor_ResizeAll:ImGuiMouseCursor_Hand);
         if(ImGui::IsMouseClicked(0)){m_reframeDrag=hit;m_reframeStart=r;m_reframeMouseX=mx;m_reframeMouseY=my;m_playDir=0;r.enabled=true;}
@@ -95,14 +99,21 @@ void App::drawReframeOverlay(float x,float y,float w,float h) {
         if(ImGui::IsKeyPressed(ImGuiKey_Escape)){r=m_reframeStart;m_reframeDrag=-1;return;}
         if(!ImGui::IsMouseDown(0)){m_reframeDrag=-1;return;}
         const auto& start=m_reframeStart;
-        if(m_reframeDrag==8){r.centerX=std::clamp(start.centerX+(mx-m_reframeMouseX)/sw,-4.f,5.f);r.centerY=std::clamp(start.centerY+(my-m_reframeMouseY)/sh,-4.f,5.f);}
-        else if(m_reframeDrag==9)r.rotation=std::remainder(std::atan2(my-start.centerY*sh,mx-start.centerX*sw)*180/3.14159265358979323846f+90,360.f);
-        else {
+        if(m_reframeDrag==8){
             const float a=start.rotation*3.14159265358979323846f/180;
-            const float lx=(mx-start.centerX*sw)*std::cos(a)+(my-start.centerY*sh)*std::sin(a);
-            const float ly=-(mx-start.centerX*sw)*std::sin(a)+(my-start.centerY*sh)*std::cos(a);
-            if(m_reframeDrag!=1&&m_reframeDrag!=5)r.width=std::clamp(std::abs(lx)*2*start.scale/sw,.001f,4.f);
-            if(m_reframeDrag!=3&&m_reframeDrag!=7)r.height=std::clamp(std::abs(ly)*2*start.scale/sh,.001f,4.f);
+            const float dx=mx-m_reframeMouseX,dy=my-m_reframeMouseY;
+            r.centerX=std::clamp(start.centerX-(dx*std::cos(a)-dy*std::sin(a))/(sw*start.scale),-4.f,5.f);
+            r.centerY=std::clamp(start.centerY-(dx*std::sin(a)+dy*std::cos(a))/(sh*start.scale),-4.f,5.f);
+        }
+        else if(m_reframeDrag==9){
+            const float initial=std::atan2(m_reframeMouseY-.5f*sh,m_reframeMouseX-.5f*sw);
+            const float current=std::atan2(my-.5f*sh,mx-.5f*sw);
+            r.rotation=std::remainder(start.rotation-(current-initial)*180/3.14159265358979323846f,360.f);
+        }
+        else {
+            const float lx=mx-.5f*sw,ly=my-.5f*sh;
+            if(m_reframeDrag!=1&&m_reframeDrag!=5)r.width=std::clamp(std::abs(lx)*2/sw,.001f,4.f);
+            if(m_reframeDrag!=3&&m_reframeDrag!=7)r.height=std::clamp(std::abs(ly)*2/sh,.001f,4.f);
             if(r.aspect>0){if(m_reframeDrag==1||m_reframeDrag==5)r.width=std::clamp(r.height*r.aspect*sh/sw,.001f,4.f);else r.height=std::clamp(r.width*sw/(r.aspect*sh),.001f,4.f);}
         }
     }

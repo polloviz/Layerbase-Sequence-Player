@@ -15,10 +15,16 @@ struct ReframeSettings {
         return {outputWidth?outputWidth:std::clamp(int(std::lround(w*width)),1,16384),
                 outputHeight?outputHeight:std::clamp(int(std::lround(h*height)),1,16384)};
     }
-    std::array<float,6> matrix(int w,int h) const {
+    void fitAspect(float ratio,int w,int h) {
+        aspect=ratio;
+        if(ratio>0&&w>0&&h>0){width=std::min(1.f,ratio*h/w);height=std::min(1.f,w/(ratio*h));}
+        outputWidth=outputHeight=0;
+    }
+    std::array<float,6> matrix(int w,int h,bool editor=false) const {
         const float a=rotation*3.14159265358979323846f/180,c=std::cos(a),s=std::sin(a);
-        const float xx=width/scale*c,xy=-height/scale*s*h/std::max(1,w);
-        const float yx=width/scale*s*w/std::max(1,h),yy=height/scale*c;
+        const float cw=editor?1.f:width,ch=editor?1.f:height;
+        const float xx=cw/scale*c,xy=-ch/scale*s*h/std::max(1,w);
+        const float yx=cw/scale*s*w/std::max(1,h),yy=ch/scale*c;
         return {xx,xy,centerX-.5f*(xx+xy),yx,yy,centerY-.5f*(yx+yy)};
     }
 };

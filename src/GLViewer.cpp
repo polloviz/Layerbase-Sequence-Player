@@ -725,7 +725,7 @@ void GLViewer::draw(int fbW, int fbH, int vx, int vy, int vw, int vh,
         fullH = m_image->fullHeight();
     }
 
-    if(m_reframe.enabled&&m_reframePreview){auto size=m_reframe.size(fullW,fullH);fullW=size.first;fullH=size.second;}
+    if(m_reframe.enabled&&m_reframePreview&&!m_reframeEditor){auto size=m_reframe.size(fullW,fullH);fullW=size.first;fullH=size.second;}
     glViewport(0, 0, fbW, fbH);
     glEnable(GL_SCISSOR_TEST);
     glScissor(vx, vy, vw, vh);
@@ -915,7 +915,7 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform1i(p.locCheck, check);
     glUniform1i(glGetUniformLocation(p.id,"uReframe"),reframe?1:0);
     if(reframe) {
-        const auto matrix=m_reframe.matrix(m_useComp?m_compFullW:m_image->fullWidth(),m_useComp?m_compFullH:m_image->fullHeight());
+        const auto matrix=m_reframe.matrix(m_useComp?m_compFullW:m_image->fullWidth(),m_useComp?m_compFullH:m_image->fullHeight(),viewer&&m_reframeEditor);
         glUniform3fv(glGetUniformLocation(p.id,"uReframeX"),1,matrix.data());glUniform3fv(glGetUniformLocation(p.id,"uReframeY"),1,matrix.data()+3);
         glUniform1i(glGetUniformLocation(p.id,"uReframeBorder"),m_reframe.border);
     }

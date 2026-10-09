@@ -1234,7 +1234,8 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
     const float hw = std::floor(vw / 2);   // side by side: each image gets half of the viewer
 
     if (m_fit && imgW > 0) {
-        m_zoom = std::min((sbs ? hw : vw) / imgW, vh / imgH);
+        const float margin=reframeEditor()?40*m_dpiScale:0;
+        m_zoom = std::min(std::max(1.f,(sbs ? hw : vw)-2*margin) / imgW, std::max(1.f,vh-2*margin) / imgH);
         m_panX = m_panY = 0;
     }
 
@@ -1305,7 +1306,7 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
         int iy = (int)std::floor((m.y - r.y0) / m_zoom);
         const bool withinFrame=ix>=0&&iy>=0&&ix<imgW&&iy<imgH;
         if(reframePreview()&&withinFrame) {
-            const auto a=m_settings.reframe.matrix(img->fullWidth(),img->fullHeight());
+            const auto a=m_settings.reframe.matrix(img->fullWidth(),img->fullHeight(),reframeEditor());
             const float u=(ix+.5f)/imgW,v=(iy+.5f)/imgH;
             ix=int(std::floor((a[0]*u+a[1]*v+a[2])*img->fullWidth()));iy=int(std::floor((a[3]*u+a[4]*v+a[5])*img->fullHeight()));
         }
@@ -1387,7 +1388,7 @@ void App::frame()
         }
     }
     applyBloomPreview();
-    m_viewer.setReframe(m_settings.reframe,reframePreview());
+    m_viewer.setReframe(m_settings.reframe,reframePreview(),reframeEditor());
     processBatch();
     processExport();
     processImageExport();
@@ -1449,7 +1450,7 @@ void App::frame()
         glClear(GL_COLOR_BUFFER_BIT);
         const int viewW = std::max(1, fbW - (int)m_panelW);
         const double drawStart = Now();
-        m_viewer.setReframe(m_settings.reframe,reframePreview());
+        m_viewer.setReframe(m_settings.reframe,reframePreview(),reframeEditor());
         if(!m_videoHwnd)m_viewer.draw(fbW, fbH, 0, bottom, viewW, std::max(1, fbH - top - bottom), m_zoom, m_panX, m_panY, m_channel);
         viewerMs += (Now() - drawStart) * 1000.0;
         m_viewerMsMax = std::max(m_viewerMsMax, viewerMs);

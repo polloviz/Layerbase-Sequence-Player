@@ -388,6 +388,26 @@ int main(int argc, char**) {
         framing.outputWidth=20;framing.outputHeight=12;viewer.setReframe(framing);require(viewer.setLinearExportProcessor(nullptr,err),"reframe linear program");
         require(viewer.renderFloatToMemory(true,crop)&&crop.size()==20*12*4,"explicit linear output size");viewer.releaseLinearExport();
         viewer.setReframe(ReframeSettings{});
+        // Portrait presets crop a square sideways, without adding empty rows.
+        framing=ReframeSettings{};framing.enabled=true;framing.fitAspect(9.f/16,64,64);
+        require(framing.width==9.f/16&&framing.height==1,"portrait preset fills source height");
+        auto opaqueCoordinates=makeImage([](int x,int y,float* c){c[0]=x/64.f;c[1]=y/64.f;c[2]=.25f;c[3]=1;});
+        viewer.setImage(opaqueCoordinates);viewer.setReframe(framing);
+        require(viewer.renderFloatToMemory(false,crop)&&crop.size()==36*64*4,"portrait output dimensions");
+        for(size_t i=3;i<crop.size();i+=4)require(crop[i]==1,"portrait crop has no transparent bars");
+        require(closeEnough(crop[0],14/64.f)&&closeEnough(crop[1],0)&&closeEnough(crop[(63*36)*4+1],63/64.f),"portrait cuts sides and keeps full height");
+        framing.fitAspect(16.f/9,64,64);require(framing.width==1&&framing.height==9.f/16,"landscape preset fills source width");
+        framing.fitAspect(9.f/16,64,128);require(framing.width==1&&closeEnough(framing.height,8.f/9),"preset adapts to taller source");
+        framing.fitAspect(9.f/16,64,64);framing.rotation=-17;framing.scale=1.3f;framing.centerX=.45f;framing.centerY=.55f;
+        viewer.setReframe(framing,true,true);
+        require(viewer.renderFloatToMemory(false,crop)&&crop.size()==36*64*4,"editor mode never changes export framing");
+        viewer.draw(64,64,0,0,64,64,1,0,0,ChannelMode::RGB);
+        std::vector<unsigned char> editor(64*64*4);glReadPixels(0,0,64,64,GL_RGBA,GL_UNSIGNED_BYTE,editor.data());
+        for(int y=16;y<=48;y+=16)for(int x=6;x<=30;x+=12)for(int k=0;k<3;++k)
+            require(closeEnough(editor[((63-y)*64+x+14)*4+k]/255.f,crop[(y*36+x)*4+k],.008f),"fixed editor gate matches rotated/scaled/translated export");
+        viewer.setReframe(framing);std::vector<float> preview;
+        require(viewer.renderFloatToMemory(false,preview)&&preview==crop,"editor and output export are identical");
+        viewer.setReframe(ReframeSettings{});
         if (argc > 1) {
             // Includes GPU processing and synchronous RGBA16 readback, not decode/encode.
             for (const auto size : {std::pair<int,int>{1920,1080}, {3840,2160}}) {

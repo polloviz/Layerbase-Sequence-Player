@@ -642,3 +642,12 @@ Verifiche: build Release, cinque suite CTest; test applicativo di apertura/chius
 Riprodotto il crash segnalato attivando il doppio schermo senza media: il pannello metadati accedeva alla sequenza assente. Il dump della riproduzione coincide con l'indirizzo di errore dei crash segnalati. Ora il monitor dei controlli mostra la schermata di apertura finche non esiste una sequenza, il monitor video resta vuoto e il pannello metadati verifica sequenza e indice prima di accedere ai frame.
 
 Regressione verificata sulla vecchia build (access violation), poi superata sulla build corretta. Test estesi a viewer vuoto, attivazione dopo i primi frame tramite la stessa coda usata dal pulsante, chiusura/riapertura e apertura di media dopo l'attivazione; incluse prove sui due monitor disponibili. Build Release e cinque suite CTest superate. I precedenti test del doppio schermo usavano sempre una sequenza aperta e non coprivano questo caso.
+
+
+### Reframe: preset pieni e rotazione del video - 9 ottobre 2026
+
+I preset scelgono ora il rettangolo massimo del rapporto richiesto contenuto nella sorgente: da quadrato a 9:16 si conserva tutta l'altezza e si tagliano i lati, senza estendere il crop sopra e sotto. Il riquadro e le guide restano allineati agli assi; la maniglia circolare ruota il video al loro interno. Il trascinamento interno sposta il video, tenendo conto di rotazione e scala. Le maniglie laterali modificano il crop indipendentemente dalla scala del contenuto. Margine nell'adattamento del viewer per mantenere accessibile la maniglia superiore.
+
+L'editor visualizza la stessa trasformazione della consegna su una superficie delle dimensioni sorgenti, mantenendo visibile il materiale esterno al crop. Scopes, catture ed export conservano le dimensioni di uscita. Coordinate dell'inspector e contagocce rimappate alla sorgente anche durante la modifica. La matrice e i valori salvati nei progetti restano compatibili; il campo rotazione mostra l'angolo del video anziche quello inverso di campionamento.
+
+Verifiche: cinque suite CTest, casi GPU quadrato/verticale/orizzontale e 9:16 senza fasce trasparenti; confronto di pixel fra riquadro fisso dell'editor ed export con rotazione, scala e traslazione. Test applicativi EXR lineare/display, ProRes, proxy e doppio schermo superati. Editor controllato visivamente su una griglia ruotata.

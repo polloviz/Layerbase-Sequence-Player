@@ -45,7 +45,7 @@ bool App::grabFrame(std::vector<uint8_t>& out, int& width, int& height, bool six
     if (!img || !img->valid()) return false;
     setViewerMasks(set);
     const auto size=m_settings.reframe.size(img->width,img->height);width=size.first;height=size.second;
-    m_viewer.setReframe(m_settings.reframe,reframePreview());
+    m_viewer.setReframe(m_settings.reframe,reframePreview(),reframeEditor());
     m_viewer.setFinishing(m_settings.finishing, m_seq->frames[m_index].number);
     // The viewer shows the playback frame again on the next redraw.
     if (stackActive()) {

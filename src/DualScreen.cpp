@@ -158,7 +158,7 @@ void App::drawVideoWindow() {
     if(!m_controlsModal&&!m_videoClean)drawReframeOverlay(0,0,float(w),float(h));
     // The empty-state Open buttons belong to the controls window.
     m_videoDragging=ImGui::IsAnyItemActive()||ImGui::IsMouseDown(0);trackEdits(m_videoDragging||m_controlsDragging);
-    ImGui::Render();m_viewer.setReframe(m_settings.reframe,reframePreview());
+    ImGui::Render();m_viewer.setReframe(m_settings.reframe,reframePreview(),reframeEditor());
     m_viewer.draw(w,h,0,0,w,h,m_zoom,m_panX,m_panY,m_channel);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     if(_wgetenv(L"SP_TEST_DUAL")) {

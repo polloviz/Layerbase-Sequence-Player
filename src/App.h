@@ -301,6 +301,7 @@ private:
     void drawReframe();
     void drawReframeOverlay(float x,float y,float w,float h);
     bool reframePreview() const;
+    bool reframeEditor() const;
     std::pair<int,int> viewImageSize() const;
     bool m_reframePanel=false,m_reframeEditing=false;
     int m_reframeDrag=-1;
