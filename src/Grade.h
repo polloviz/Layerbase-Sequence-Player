@@ -25,6 +25,10 @@ struct GradeSettings {
     float contrast=1,pivot=.18f;
     float shadows=0,highlights=0,blacks=0,whites=0; // weighted exposure adjustments (stops)
     float saturation=1,vibrance=0;
+    bool whiteBalanceEnabled=false;
+    float temperature=0,tint=0; // relative working-RGB adjustments, not Kelvin
+    std::array<float,3> neutralGain{{1,1,1}};
+    int pickRadius=2; // source pixels
     bool curvesEnabled=false;
     std::array<GradeCurve,4> curves; // master, R, G, B; log2(1 + value/.18) / 8
     std::array<float,4> curveTone{}; // parametric zones, stops
@@ -41,6 +45,10 @@ struct GradeSettings {
 // Used by preferences and projects; additions default safely in older projects.
 template<class T,class F> void VisitGradeFields(T& g,F f) {
     f("grade.enabled",g.enabled,0,1);f("grade.bypass",g.bypass,0,1);
+    f("grade.whiteBalanceEnabled",g.whiteBalanceEnabled,0,1);
+    f("grade.temperature",g.temperature,-2,2);f("grade.tint",g.tint,-2,2);
+    f("grade.pickRadius",g.pickRadius,0,16);
+    for(int i=0;i<3;++i)f(("grade.neutralGain"+std::to_string(i)).c_str(),g.neutralGain[i],.01,100);
     f("grade.contrast",g.contrast,.25,4);f("grade.pivot",g.pivot,.01,1);
     f("grade.shadows",g.shadows,-2,2);f("grade.highlights",g.highlights,-2,2);
     f("grade.blacks",g.blacks,-2,2);f("grade.whites",g.whites,-2,2);

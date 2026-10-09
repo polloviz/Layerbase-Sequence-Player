@@ -291,6 +291,8 @@ private:
     void drawDenoiseSection();
     void drawFinishingSection();
     void drawAdvancedGrade();
+    void pickGradeColor();
+    int m_gradePick=0; // 1 neutral, 2 selective
     void drawBackgroundMenu();
     void loadBackground(const std::wstring& path);
     ImagePtr stackImage(const FrameSetPtr& set, const StackLayer& s) const;   // filtered, else as decoded

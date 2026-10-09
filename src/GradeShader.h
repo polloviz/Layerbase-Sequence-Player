@@ -2,6 +2,9 @@
 // Kept in one function for the display pipeline and linear HDR exports.
 inline constexpr const char* kGradeGLSL=R"(
 uniform int uGrade;
+uniform int uGradeWhiteBalance;
+uniform vec3 uGradeNeutral;
+uniform vec2 uGradeTempTint;
 uniform vec4 uGradeBasic; // contrast, pivot, saturation, vibrance
 uniform vec4 uGradeTone; // shadows, highlights, blacks, whites (stops)
 uniform vec3 uGradeLuma;
@@ -78,6 +81,11 @@ float GradeCurve(float v,int channel) {
 }
 vec3 ApplyGrade(vec3 c) {
     if(uGrade==0)return c;
+    if(uGradeWhiteBalance!=0) {
+        vec3 balance=exp2(vec3(uGradeTempTint.x,-uGradeTempTint.y,-uGradeTempTint.x));
+        if(any(notEqual(uGradeTempTint,vec2(0))))balance/=dot(balance,uGradeLuma);
+        c*=uGradeNeutral*balance;
+    }
     float pivot=max(uGradeBasic.y,0.0001);
     // Signed power keeps negative HDR values rather than clipping them.
     if(uGradeBasic.x!=1.0)c=sign(c)*pivot*pow(abs(c)/pivot,vec3(uGradeBasic.x));

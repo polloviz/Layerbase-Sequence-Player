@@ -65,7 +65,7 @@ linear_finish=run('linear-finish','exr-float',('--linear','--proxy','4'),SP_TEST
 assert exr(linear_finish/'frame.1001.exr')[2]==linear_px,'display finishing leaked into linear export'
 graded=run('linear-grade','exr-float',('--linear',),SP_TEST_GRADE='1')
 assert exr(graded/'frame.1001.exr')[2]!=linear_px,'grade missing from linear export'
-for module in ['curves','mixer','wheels','curves,mixer,wheels']:
+for module in ['whitebalance','curves','mixer','wheels','whitebalance,curves,mixer,wheels']:
     advanced=run('advanced-'+module,'exr-float',('--linear',),SP_TEST_GRADE_ADVANCED=module)
     again=run('advanced-proxy-'+module,'exr-float',('--linear','--proxy','4'),SP_TEST_GRADE_ADVANCED=module)
     advanced_px=exr(advanced/'frame.1001.exr')[2]

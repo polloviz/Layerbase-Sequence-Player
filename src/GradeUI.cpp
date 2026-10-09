@@ -2,6 +2,7 @@
 #include "I18n.h"
 #include "FilterWidgets.h"
 #include "GradeMath.h"
+#include "Platform.h"
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
@@ -109,6 +110,20 @@ void CurveEditor(GradeSettings& grade,int channel) {
 void App::drawAdvancedGrade() {
     auto& g=m_settings.grade;
     const auto* test=_wgetenv(L"SP_TEST_GRADE_UI");
+    if(test&&wcscmp(test,L"whitebalance")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
+    if(ImGui::TreeNode("##whitebalance","%s",tr(S::GradeWhiteBalance))) {
+        FilterCheckbox(tr(S::GradeWhiteBalanceEnable),&g.whiteBalanceEnabled);
+        ImGui::TextWrapped("%s",tr(S::GradeWhiteBalanceHint));
+        GradeSlider(S::GradeTemperature,g.temperature,-2,2);
+        GradeSlider(S::GradeTint,g.tint,-2,2);
+        const char* names[]={"R","G","B"};
+        for(int i=0;i<3;++i)ImGui::DragFloat(names[i],&g.neutralGain[i],.001f,.01f,100,"%.4f",ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SliderInt(tr(S::GradePickRadius),&g.pickRadius,0,16);
+        if(ImGui::Button(tr(S::GradePickNeutral))){m_gradePick=1;m_playDir=0;}
+        if(m_gradePick){ImGui::TextWrapped("%s",tr(S::GradePickHint));if(ImGui::Button(tr(S::Cancel)))m_gradePick=0;}
+        if(ImGui::Button(tr(S::FinishReset))){g.temperature=g.tint=0;g.neutralGain={1,1,1};}
+        ImGui::TreePop();
+    }
     if(test&&wcscmp(test,L"curves")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
     if(ImGui::TreeNode("##curves","%s",tr(S::GradeCurves))) {
         FilterCheckbox(tr(S::GradeCurvesEnable),&g.curvesEnabled);
@@ -160,4 +175,31 @@ void App::drawAdvancedGrade() {
         if(ImGui::Button(tr(S::FinishReset))){g.wheels={};g.wheelBalance=0;g.wheelBlend=1;}
         ImGui::TreePop();
     }
+}
+
+void App::pickGradeColor() {
+    const int kind=m_gradePick;m_gradePick=0;
+    if(kind!=1||!m_shown||!m_shown->valid()||!m_colorManaged||m_color.workingSpace().empty()||m_matte!=MatteMode::Off||m_hoverB||exporting())return;
+    std::string error;
+    const auto conversion=m_color.buildConversion(stackActive()?m_color.workingSpace():m_color.input,m_color.workingSpace());
+    if(!conversion||!m_viewer.setLinearExportProcessor(conversion,error)){showToast(error.empty()?m_color.error():error,true);return;}
+    m_viewer.setGrade(GradeSettings{});m_viewer.setExposure(0);
+    std::vector<float> pixels;const bool ok=m_viewer.renderFloatToMemory(true,pixels);
+    m_viewer.setGrade(m_gradePipeline?m_settings.grade:GradeSettings{});m_viewer.setExposure(m_exposure);m_viewer.releaseLinearExport();
+    if(!ok){showToast("Cannot sample working RGB",true);return;}
+    const int w=m_shown->width,h=m_shown->height;
+    const int x=int(int64_t(m_hoverX)*w/m_shown->fullWidth()),y=int(int64_t(m_hoverY)*h/m_shown->fullHeight());
+    const int radius=std::max(0,int(std::round(float(m_settings.grade.pickRadius)*w/m_shown->fullWidth())));
+    std::array<double,3> sum{};double coverage=0;
+    for(int yy=std::max(0,y-radius);yy<=std::min(h-1,y+radius);++yy)for(int xx=std::max(0,x-radius);xx<=std::min(w-1,x+radius);++xx) {
+        const auto* p=pixels.data()+(size_t(yy)*w+xx)*4;
+        if(!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2])||!std::isfinite(p[3])||p[3]<=0)continue;
+        for(int c=0;c<3;++c)sum[c]+=p[c]*p[3];coverage+=p[3];
+    }
+    const auto weights=m_color.workingLuma();double luminance=0;
+    for(int c=0;c<3;++c)luminance+=sum[c]*weights[c];
+    if(coverage<=0||*std::min_element(sum.begin(),sum.end())<=coverage*1e-6){showToast(tr(S::GradePickInvalid),true);return;}
+    std::array<float,3> gains;
+    for(int c=0;c<3;++c){gains[c]=float(luminance/sum[c]);if(!std::isfinite(gains[c])||gains[c]<.01f||gains[c]>100){showToast(tr(S::GradePickInvalid),true);return;}}
+    auto& g=m_settings.grade;g.neutralGain=gains;g.temperature=g.tint=0;g.enabled=g.whiteBalanceEnabled=true;
 }

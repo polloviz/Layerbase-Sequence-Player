@@ -179,6 +179,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     if(_wgetenv(L"SP_TEST_GRADE")) {auto& g=m_settings.grade;g.enabled=true;g.contrast=1.2f;g.shadows=.4f;g.highlights=-.3f;g.saturation=1.15f;g.vibrance=.3f;}
     if(const auto* advanced=_wgetenv(L"SP_TEST_GRADE_ADVANCED")) {
         auto& g=m_settings.grade;g.enabled=true;
+        if(wcsstr(advanced,L"whitebalance")){g.whiteBalanceEnabled=true;g.temperature=.3f;g.tint=-.15f;g.neutralGain={1.05f,.98f,.92f};}
         if(wcsstr(advanced,L"curves")) {
             g.curvesEnabled=true;g.curves[0].count=3;g.curves[0].points={{{0,0},{.25f,.3f},{1,1}}};
             g.curveTone={.1f,-.15f,.2f,-.1f};g.curveSplit={-5,.25f,5};
@@ -1239,7 +1240,7 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
         m_zoom = newZoom;
         m_fit = false;
     }
-    if (free && inside && !m_wipeDrag &&
+    if (free && inside && !m_wipeDrag && !m_gradePick &&
         (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 1.0f) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 1.0f))) {
         m_panX += io.MouseDelta.x;
         m_panY -= io.MouseDelta.y;
@@ -1261,7 +1262,7 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
         }
     }
     const bool cryptoPicking = m_matte != MatteMode::Off && hasCrypto() && !m_hoverB;
-    if (free && inside && !cryptoPicking && !m_wipeDrag && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) defer([this] { toggleFullscreen(); });
+    if (free && inside && !cryptoPicking && !m_wipeDrag && !m_gradePick && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) defer([this] { toggleFullscreen(); });
 
     // Pixel under cursor (matches GLViewer::draw placement).
     m_hoverValid = false;
@@ -1288,6 +1289,10 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
                 !SamplePixel(*src, int(int64_t(ix) * src->width / imgW), int(int64_t(iy) * src->height / imgH), m_hoverRGBA))
                 std::fill(std::begin(m_hoverRGBA), std::end(m_hoverRGBA), 0.0f);
         }
+    }
+    if(m_gradePick && (m_opening||exporting()||ImGui::IsKeyPressed(ImGuiKey_Escape)))m_gradePick=0;
+    if(m_gradePick&&free&&inside&&m_hoverValid&&!m_hoverB&&ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        pickGradeColor();return;
     }
     // Cryptomatte: a click (not a drag) toggles the object under the cursor.
     if (free && inside && cryptoPicking && m_hoverValid && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
@@ -1342,6 +1347,13 @@ void App::frame()
     const double viewerStart = Now();
     if (stackActive() && m_shown) m_viewer.setComposite(compLayers(m_shownSet), m_shown->width, m_shown->height, m_shown->fullWidth(), m_shown->fullHeight());
     else m_viewer.setImage(m_shown);
+    if(const auto* target=_wgetenv(L"SP_TEST_PICK_SAVE")) {
+        static bool tested=false;
+        if(!tested&&m_shown&&m_shown->valid()&&!m_opening){
+            tested=true;m_hoverX=m_shown->fullWidth()/2;m_hoverY=m_shown->fullHeight()/2;m_hoverB=false;m_gradePick=1;
+            pickGradeColor();m_exitCode=m_settings.grade.whiteBalanceEnabled&&saveProject(target)?0:1;PostMessageW(m_hwnd,WM_CLOSE,0,0);
+        }
+    }
     m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
     m_viewer.setBackground(m_settings.background, m_backgroundReference);
     const ImagePtr imageB = compareImage(m_shownSet);

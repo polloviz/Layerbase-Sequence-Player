@@ -4,6 +4,15 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(GradeWhiteBalance, "White balance", "Bilanciamento del bianco") \
+    X(GradeWhiteBalanceEnable, "Enable white balance", "Attiva bilanciamento") \
+    X(GradeWhiteBalanceHint, "Relative warm/cool and green/magenta in working RGB, not photographic Kelvin. Pick a neutral patch on A to balance RGB before grading. Fine gains remain editable.", "Caldo/freddo e verde/magenta relativi nello spazio RGB di lavoro, senza scala Kelvin fotografica. Campiona un'area neutra su A prima del grade. Guadagni RGB regolabili.") \
+    X(GradeTemperature, "Temperature (relative)", "Temperatura (relativa)") \
+    X(GradeTint, "Tint (green / magenta)", "Tinta (verde / magenta)") \
+    X(GradePickRadius, "Sample radius (source pixels)", "Raggio campione (pixel sorgente)") \
+    X(GradePickNeutral, "Pick neutral patch", "Campiona area neutra") \
+    X(GradePickHint, "Click the image on A. Esc cancels. Mask/ID inspection must be off.", "Clicca sull'immagine A. Esc annulla. Disattiva l'ispezione matte/ID.") \
+    X(GradePickInvalid, "Choose a visible patch with finite, positive RGB values.", "Scegli un'area visibile con RGB positivi e finiti.") \
     X(GradeWheels, "Color wheels", "Ruote colore") \
     X(GradeWheelsEnable, "Enable wheels", "Attiva ruote") \
     X(GradeWheelsHint, "Global and tonal tints preserve working luminance; EV changes brightness. Drag the wheel or enter numeric values. Double-click to clear tint. Positive balance expands shadows; blend softens transitions. Black stays black.", "Tinte globali e tonali a luminanza costante; EV regola la luminosita. Trascina la ruota o usa valori numerici. Doppio clic azzera la tinta. Balance positivo estende le ombre; blending ammorbidisce i passaggi. Il nero resta nero.") \

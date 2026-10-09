@@ -217,6 +217,14 @@ int main(int argc, char**) {
         grade.mixer[0].saturation=0;grade.mixer[0].luminance=1;
         mixed=gradeFloat(solid(8,1,1));require(closeEnough(mixed[0],16)&&closeEnough(mixed[1],2),"mixer luminance retains HDR range");
         auto neg=gradeFloat(solid(-2,-3,-4));require(neg[0]==-2&&neg[1]==-3&&neg[2]==-4,"mixer protects nonpositive luminance");
+        grade=GradeSettings{};grade.enabled=grade.whiteBalanceEnabled=true;viewer.setGrade(grade);
+        require(render(gray)==base,"neutral white balance exact bypass");
+        grade.temperature=1;auto warm=gradeFloat(solid(.25f,.25f,.25f,.5f));
+        require(warm[0]>warm[2]&&closeEnough(warm[0]*.2126f+warm[1]*.7152f+warm[2]*.0722f,.25f),"warm balance preserves neutral luminance");
+        require(warm[3]==.5f,"white balance preserves alpha");
+        grade.temperature=0;grade.neutralGain={2,1,.5f};auto neutralized=gradeFloat(solid(.125f,.25f,.5f));
+        require(neutralized[0]==neutralized[1]&&neutralized[1]==neutralized[2],"neutral sample gains equalize RGB");
+        auto wbHdr=gradeFloat(solid(128,-2,8));require(wbHdr[0]==256&&wbHdr[1]==-2&&wbHdr[2]==4,"white balance retains negative/HDR");
         grade=GradeSettings{};grade.enabled=grade.wheelsEnabled=true;viewer.setGrade(grade);
         require(render(gray)==base,"neutral wheels exact bypass");
         grade.wheels[0]={0,.3f,0};

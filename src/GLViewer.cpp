@@ -848,6 +848,11 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform4f(glGetUniformLocation(p.id,"uGradeBasic"),m_grade.contrast,m_grade.pivot,m_grade.saturation,m_grade.vibrance);
     glUniform4f(glGetUniformLocation(p.id,"uGradeTone"),m_grade.shadows,m_grade.highlights,m_grade.blacks,m_grade.whites);
     glUniform3fv(glGetUniformLocation(p.id,"uGradeLuma"),1,m_gradeLuma.data());
+    glUniform1i(glGetUniformLocation(p.id,"uGradeWhiteBalance"),m_grade.whiteBalanceEnabled?1:0);
+    if(grade&&m_grade.whiteBalanceEnabled) {
+        glUniform3fv(glGetUniformLocation(p.id,"uGradeNeutral"),1,m_grade.neutralGain.data());
+        glUniform2f(glGetUniformLocation(p.id,"uGradeTempTint"),m_grade.temperature,m_grade.tint);
+    }
     glUniform1i(glGetUniformLocation(p.id,"uGradeCurves"),m_grade.curvesEnabled?1:0);
     glUniform1i(glGetUniformLocation(p.id,"uGradeMixer"),m_grade.mixerEnabled?1:0);
     glUniform1i(glGetUniformLocation(p.id,"uGradeWheels"),m_grade.wheelsEnabled?1:0);

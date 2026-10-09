@@ -222,3 +222,6 @@ Formats: `png16`, `tiff16`, `exr-half`, `exr-float`. Optional `--no-image-alpha`
 
 
 - Color wheels: global, shadows, midtones and highlights, each with a draggable hue/strength disk, precise numeric controls, luminance EV and reset. Double-click clears tint. Positive tonal balance extends shadows; blending controls transition width. The three tonal weights sum to one, with the global correction added separately. Tints preserve working luminance and leave black unchanged; nonpositive-luminance pixels receive only EV gain. Order: tone/saturation, curves, mixer, wheels, exposure/LUT/view, finishing. Shared history/project/export pipeline; no added GPU pass or buffers. These are tint/luminance wheels, not lift/gamma/gain controls.
+
+
+- White balance: relative working-RGB temperature/tint, fine RGB gains and alpha-weighted neutral area picker on A/the composite. No assumed photographic Kelvin metadata. Picker samples before grade/view/LUT/exposure, using the current frame/proxy and a source-pixel radius; invalid/transparent/nonpositive samples are rejected. Esc cancels. Included in projects/history; normal playback adds no buffers, while an explicit pick performs a float working-space readback.
