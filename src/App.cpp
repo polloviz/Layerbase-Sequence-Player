@@ -207,6 +207,12 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         if(_wgetenv(L"SP_TEST_MASK_PREVIEW"))m_commonMaskPreview=std::clamp(_wtoi(target),0,FilterMaskCount-1);
         applyLoadPlan();
     }
+    if(const auto* test=_wgetenv(L"SP_TEST_REFRAME")) {
+        auto& r=m_settings.reframe;r.enabled=true;r.centerX=.6f;r.centerY=.45f;r.width=.6f;r.height=.7f;
+        if(wcsstr(test,L"rotate")){r.rotation=25;r.scale=.8f;r.border=0;}
+        if(wcsstr(test,L"size")){r.outputWidth=16;r.outputHeight=12;}
+        if(wcsstr(test,L"ui")){m_reframePanel=m_reframeEditing=true;}
+    }
     if (const wchar_t* d = _wgetenv(L"SP_TEST_DENOISE")) {
         m_settings.denoiseEngine = std::wstring(d).rfind(L"optix", 0) == 0 ? 1 : 0;
         m_settings.optixTemporal = std::wstring(d) == L"optix-temporal";
@@ -698,6 +704,8 @@ void App::pollOpen()
     m_seq = std::make_shared<Sequence>(std::move(seq));
     m_projectPath.clear();
     m_seqExt = GetFileExtension(m_seq->frames[0].path);
+    if(!m_batchRunning)m_settings.reframe=ReframeSettings{};
+    m_reframeEditing=false;m_reframeDrag=-1;
     m_stack.clear();      // stack layers belong to the previous shot
     m_stackSel = 0;
     m_shownSet.reset();
@@ -773,6 +781,7 @@ std::vector<const char*> App::workToLose() const
 {
     std::vector<const char*> w;
     if (!m_seq) return w;
+    if (m_settings.reframe.enabled) w.push_back("Reframe");
     if (stackActive()) w.push_back(tr(S::ReplaceStack));
     if (m_in > 0 || m_out < frameCount() - 1) w.push_back(tr(S::ReplaceInOut));
     if (!m_cryptoSel.empty()) w.push_back(tr(S::ReplaceCrypto));
@@ -1213,7 +1222,7 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
 {
     ImGuiIO& io = ImGui::GetIO();
     const ImagePtr& img = m_shown;
-    const int imgW = img && img->valid() ? img->fullWidth() : 0, imgH = img && img->valid() ? img->fullHeight() : 0;
+    const auto [imgW,imgH]=viewImageSize();
     const bool sbs = sideBySide();
     const float hw = std::floor(vw / 2);   // side by side: each image gets half of the viewer
 
@@ -1258,7 +1267,7 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
         m_fit = false;
     }
     if (free && inside && !m_wipeDrag && !m_gradePick &&
-        (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 1.0f) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 1.0f))) {
+        ((!m_reframeEditing&&ImGui::IsMouseDragging(ImGuiMouseButton_Left, 1.0f)) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 1.0f))) {
         m_panX += io.MouseDelta.x;
         m_panY -= io.MouseDelta.y;
         if (io.MouseDelta.x != 0 || io.MouseDelta.y != 0) m_fit = false;
@@ -1279,14 +1288,20 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
         }
     }
     const bool cryptoPicking = m_matte != MatteMode::Off && hasCrypto() && !m_hoverB;
-    if (free && inside && !cryptoPicking && !m_wipeDrag && !m_gradePick && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) defer([this] { toggleFullscreen(); });
+    if (free && inside && !cryptoPicking && !m_wipeDrag && !m_gradePick && !m_reframeEditing && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) defer([this] { toggleFullscreen(); });
 
     // Pixel under cursor (matches GLViewer::draw placement).
     m_hoverValid = false;
     if (inside && imgW > 0) {
         const ScreenRect r = imageRect(vx, vy, vw, vh, half);
-        const int ix = (int)std::floor((m.x - r.x0) / m_zoom);
-        const int iy = (int)std::floor((m.y - r.y0) / m_zoom);
+        int ix = (int)std::floor((m.x - r.x0) / m_zoom);
+        int iy = (int)std::floor((m.y - r.y0) / m_zoom);
+        const bool withinFrame=ix>=0&&iy>=0&&ix<imgW&&iy<imgH;
+        if(reframePreview()&&withinFrame) {
+            const auto a=m_settings.reframe.matrix(img->fullWidth(),img->fullHeight());
+            const float u=(ix+.5f)/imgW,v=(iy+.5f)/imgH;
+            ix=int(std::floor((a[0]*u+a[1]*v+a[2])*img->fullWidth()));iy=int(std::floor((a[3]*u+a[4]*v+a[5])*img->fullHeight()));
+        }
         // File values of the image, or of the selected stack layer, or of B; mapped when that
         // was decoded smaller (proxy) or has another resolution.
         ImagePtr src = img;
@@ -1298,12 +1313,13 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
             src = compareImage(m_shownSet);
             m_hoverLayer = "B";
         }
-        if (ix >= 0 && iy >= 0 && ix < imgW && iy < imgH) {
+        const int sampleW=reframePreview()?img->fullWidth():imgW,sampleH=reframePreview()?img->fullHeight():imgH;
+        if (withinFrame && ix >= 0 && iy >= 0 && ix < sampleW && iy < sampleH) {
             m_hoverValid = true;
             m_hoverX = ix;
             m_hoverY = iy;
             if (!src || !src->valid() ||
-                !SamplePixel(*src, int(int64_t(ix) * src->width / imgW), int(int64_t(iy) * src->height / imgH), m_hoverRGBA))
+                !SamplePixel(*src, int(int64_t(ix) * src->width / sampleW), int(int64_t(iy) * src->height / sampleH), m_hoverRGBA))
                 std::fill(std::begin(m_hoverRGBA), std::end(m_hoverRGBA), 0.0f);
         }
     }
@@ -1312,7 +1328,7 @@ void App::handleViewerInput(float vx, float vy, float vw, float vh)
         pickGradeColor();return;
     }
     // Cryptomatte: a click (not a drag) toggles the object under the cursor.
-    if (free && inside && cryptoPicking && m_hoverValid && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
+    if (!m_reframeEditing && free && inside && cryptoPicking && m_hoverValid && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
         io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < 9.0f * m_dpiScale * m_dpiScale)
         pickCrypto();
 }
@@ -1364,6 +1380,7 @@ void App::frame()
         }
     }
     applyBloomPreview();
+    m_viewer.setReframe(m_settings.reframe,reframePreview());
     processBatch();
     processExport();
     processImageExport();
@@ -1423,6 +1440,7 @@ void App::frame()
         glClear(GL_COLOR_BUFFER_BIT);
         const int viewW = std::max(1, fbW - (int)m_panelW);
         const double drawStart = Now();
+        m_viewer.setReframe(m_settings.reframe,reframePreview());
         m_viewer.draw(fbW, fbH, 0, bottom, viewW, std::max(1, fbH - top - bottom), m_zoom, m_panX, m_panY, m_channel);
         viewerMs += (Now() - drawStart) * 1000.0;
         m_viewerMsMax = std::max(m_viewerMsMax, viewerMs);

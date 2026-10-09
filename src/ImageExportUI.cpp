@@ -115,7 +115,8 @@ void App::processImageExport()
     if(!m_viewer.renderFloatToMemory(m_imageExportOpt.linear,pixels)){finishImageExport(false,"GPU render failed");return;}
     m_index=m_exportNext;
     auto path=m_imageTargets[m_exportNext-m_exportFirst];const auto options=m_imageExportOpt;const auto color=m_imageColorDescription;
-    m_imageWrite=std::async(std::launch::async,[path,options,color,width=img->width,height=img->height,pixels=std::move(pixels)]{
+    const auto size=m_settings.reframe.size(img->width,img->height);
+    m_imageWrite=std::async(std::launch::async,[path,options,color,width=size.first,height=size.second,pixels=std::move(pixels)]{
         std::string error;WriteSequenceImage(path,pixels,width,height,options,color,error);return error;
     });
     }catch(const std::exception& e){finishImageExport(false,e.what());}

@@ -22,7 +22,7 @@ La priorità è aggiungere strumenti di finitura e un color grade con profondit�
 - [ ] Coda di consegne multiple.
 - [ ] Cache persistente su disco.
 - [x] Selettore di sfondo per verifica dell'alpha — nero, bianco, colore, checkerboard e riferimento.
-- [ ] Reframe interattivo, con priorità alta.
+- [x] Reframe interattivo - crop, scala, offset, rotazione e risoluzione di uscita; prima versione manuale.
 - [ ] Motion blur da motion vector oppure da movimento stimato tra i frame, anche senza pass dedicato.
 - [ ] Retime e slow motion, anche con interpolazione optical flow.
 - [ ] Rilevamento e navigazione degli stacchi.
@@ -617,3 +617,12 @@ Limiti della prima versione: una maschera per tipo di filtro condivisa tra le su
 ## Pannello grade ridimensionabile - 9 ottobre 2026
 
 Bordo sinistro trascinabile, larghezza ricordata nelle preferenze e doppio clic per ripristinare 420 pixel logici. Schede Grade, Finitura, Maschere, Denoise e Bloom con contenuto scorrevole e barra delle schede sempre accessibile. Curve fino a 420 pixel e ruote fino a 300 pixel; campi numerici dedicati accanto agli slider dei moduli avanzati, con Ctrl+clic per digitare. Build Release e pannello italiano verificati con cattura del viewer. Nessuna modifica alla matematica del grade.
+
+
+## Reframe interattivo - 9 ottobre 2026
+
+Pulsante Reframe con editor della sorgente: otto maniglie per crop simmetrico rispetto al centro, trascinamento interno per spostare e maniglia circolare per ruotare. Guide dei terzi e oscuramento fuori crop; rapporto libero o preset 16:9, 9:16, 1:1, 4:3 e 2.39:1. Campi numerici per centro, dimensioni crop, scala contenuto e rotazione; risoluzione di uscita automatica o esplicita e bordi trasparenti, neri o estesi. Esc annulla il drag, tasto centrale/rotella navigano. Anteprima di uscita e geometria esportata distinte dallo zoom del viewer. Pixel inspector/contagocce riportano coordinate sorgente.
+
+Trasformazione GPU dopo grade, filtri, maschere e vignettatura: tutti restano ancorati alla sorgente. Ricampionamento bilineare con pesatura RGB premoltiplicata per evitare colori nascosti ai bordi alpha; valori HDR/negativi conservati. Float intermedi solo quando il reframe viene usato. Catture, immagini display/lineari e filmati usano la stessa matrice, a piena risoluzione durante export. Parametri in Undo/Redo e progetto; reset su nuova sequenza ordinaria, mantenuti nelle conversioni batch. Limite di uscita: 16384 pixel per asse e 64 megapixel.
+
+Prima versione: il confronto A/B e le anteprime di selezione restano nelle coordinate originali; il reframe continua ad applicarsi alla consegna. Nessun keyframe/tracking; riduzione con bilineare, senza kernel antialias multiscala dedicato. Build Release, cinque suite CTest, test applicativi di progetti e test_reframe.py: crop/rotazione, bordi, HDR/alpha, interpolazione senza contaminazione RGB, EXR lineare/display e ProRes 4444, indipendenza dal proxy. Pannello e maniglie verificati visivamente.

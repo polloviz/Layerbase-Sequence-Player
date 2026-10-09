@@ -3,9 +3,11 @@
 #include "Defirefly.h"
 #include "Grade.h"
 #include "FilterMask.h"
+#include "Reframe.h"
 
 // Serializable filter parameters, shared by preferences, edit history and projects.
 struct FilterSettings {
+    ReframeSettings reframe;
     GradeSettings grade;
     std::array<FilterMask,FilterMaskCount> masks;
     FinishingSettings finishing;

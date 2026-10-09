@@ -368,6 +368,26 @@ int main(int argc, char**) {
         viewer.releaseCompare();
         viewer.setBackground(bg,nullptr);
         glBindFramebuffer(GL_FRAMEBUFFER,0); glDeleteFramebuffers(1,&fb); glDeleteTextures(1,&target);
+        // Reframe uses the same output-to-source transform for display and captures.
+        viewer.setBackground(ViewerBackground{},nullptr);f=FinishingSettings{};viewer.setFinishing(f,0);
+        ReframeSettings framing;framing.enabled=true;viewer.setReframe(framing);
+        require(render(gray)==base,"identity reframe preserves alpha and color");
+        auto coordinates=makeImage([](int x,int y,float* c){c[0]=x/64.f;c[1]=y/64.f;c[2]=2;c[3]=.5f;});
+        framing.width=framing.height=.5f;viewer.setReframe(framing);viewer.setImage(coordinates);
+        std::vector<float> crop;require(viewer.renderFloatToMemory(false,crop),"reframe float crop");
+        require(crop.size()==32*32*4&&closeEnough(crop[0],16/64.f,.00001f)&&closeEnough(crop[1],16/64.f,.00001f)&&crop[2]==2&&crop[3]==.5f,"crop coordinates dimensions HDR alpha");
+        framing.rotation=90;viewer.setReframe(framing);require(viewer.renderFloatToMemory(false,crop),"rotated crop");
+        require(closeEnough(crop[0],47/64.f,.00001f)&&closeEnough(crop[1],16/64.f,.00001f),"90 degree output mapping");
+        framing.centerX=-2;framing.border=0;viewer.setReframe(framing);require(viewer.renderFloatToMemory(false,crop),"outside transparent");require(crop[0]==0&&crop[3]==0,"transparent border");
+        framing.border=1;viewer.setReframe(framing);require(viewer.renderFloatToMemory(false,crop),"outside black");require(crop[0]==0&&crop[3]==1,"opaque black border");
+        framing.border=2;viewer.setReframe(framing);require(viewer.renderFloatToMemory(false,crop),"outside extended");require(crop[0]==0&&crop[3]==.5f,"extended edge alpha");
+        framing=ReframeSettings{};framing.enabled=true;framing.centerX+=.5f/64;viewer.setReframe(framing);
+        auto alphaEdge=makeImage([](int x,int,float* c){c[0]=x<32?0:100;c[1]=0;c[2]=x<32?2:0;c[3]=x<32?1:0;});viewer.setImage(alphaEdge);
+        require(viewer.renderFloatToMemory(false,crop),"fractional alpha edge");
+        require(crop[31*4]==0&&crop[31*4+2]==2&&closeEnough(crop[31*4+3],.5f,.00001f),"premultiplied interpolation excludes hidden RGB");
+        framing.outputWidth=20;framing.outputHeight=12;viewer.setReframe(framing);require(viewer.setLinearExportProcessor(nullptr,err),"reframe linear program");
+        require(viewer.renderFloatToMemory(true,crop)&&crop.size()==20*12*4,"explicit linear output size");viewer.releaseLinearExport();
+        viewer.setReframe(ReframeSettings{});
         if (argc > 1) {
             // Includes GPU processing and synchronous RGBA16 readback, not decode/encode.
             for (const auto size : {std::pair<int,int>{1920,1080}, {3840,2160}}) {

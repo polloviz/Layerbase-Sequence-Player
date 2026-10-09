@@ -83,8 +83,8 @@ void App::openExportDialog()
     m_exportOpt.burnIn = { m_settings.burnIn, m_settings.burnName, m_settings.burnFrame, m_settings.burnTimecode, m_settings.burnDate,
                            m_settings.burnText };
     m_exportOpt.fps = m_fps;
-    m_exportOpt.width = m_shown->fullWidth();   // exports decode at full resolution
-    m_exportOpt.height = m_shown->fullHeight();
+    const auto size=m_settings.reframe.size(m_shown->fullWidth(),m_shown->fullHeight());
+    m_exportOpt.width=size.first;m_exportOpt.height=size.second;
     m_exportOpt.outputPath = defaultExportPath();
     m_exportInOut = m_in > 0 || m_out < frameCount() - 1;
     m_ffmpeg = FindFFmpeg(FromUtf8(m_settings.ffmpegPath));
@@ -93,6 +93,7 @@ void App::openExportDialog()
 
 void App::startExport()
 {
+    if(m_shown){const auto size=m_settings.reframe.size(m_shown->fullWidth(),m_shown->fullHeight());m_exportOpt.width=size.first;m_exportOpt.height=size.second;}
     m_exportFinishSettings = m_settings.finishing;
     deriveColorTags(m_exportOpt);
     m_settings.exportCodec = (int)m_exportOpt.codec;
@@ -206,7 +207,7 @@ void App::processExport()
         const FrameSetPtr set = m_cache.get(m_exportNext);
         if (!set) break;                                   // still decoding
         const ImagePtr img = baseImage(set);
-        if (!img || !img->valid() || img->width != m_exportOpt.width || img->height != m_exportOpt.height) {
+        if (!img || !img->valid() || m_settings.reframe.size(img->width,img->height)!=std::pair<int,int>{m_exportOpt.width,m_exportOpt.height}) {
             const std::string why = !img ? "no image" : img->valid() ? "frame size changes within the sequence" : img->error;
             finishExport(false, ToUtf8(GetFileName(m_seq->frames[m_exportNext].path)) + " - " + why, true);
             return;
@@ -226,7 +227,7 @@ void App::processExport()
             finishExport(false, "GPU render", true);
             return;
         }
-        frameExport(buf, img->width, img->height, m_exportNext);
+        frameExport(buf, m_exportOpt.width, m_exportOpt.height, m_exportNext);
         m_exporter->push(std::move(buf));
         m_index = m_exportNext;                            // timeline + viewer follow the export
         ++m_exportNext;

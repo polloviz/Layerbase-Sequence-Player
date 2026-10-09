@@ -5,6 +5,7 @@
 #include "Finishing.h"
 #include "GradeMath.h"
 #include "FilterMask.h"
+#include "Reframe.h"
 
 #include <string>
 #include <vector>
@@ -53,6 +54,7 @@ public:
     // Display transform (image or working space -> display); null = passthrough.
     bool setProcessor(const OCIO::ConstGPUProcessorRcPtr& gpu, std::string& err, const OCIO::ConstGPUProcessorRcPtr& gradeInput=nullptr);
     void setFilterMasks(const std::array<ImagePtr,FilterMaskCount>& images,const std::array<bool,FilterMaskCount>& active,int preview=-1) {m_filterMasks=images;m_maskActive=active;m_maskPreview=preview;}
+    void setReframe(const ReframeSettings& settings,bool preview=true){m_reframe=settings;m_reframePreview=preview;}
     void setGrade(const GradeSettings& settings);
     void setGradeLuma(const std::array<float,3>& weights) {m_gradeLuma=weights;}
     // Input transforms of the composite layers; null = passthrough.
@@ -126,7 +128,7 @@ private:
     bool drawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
                      unsigned tex, int matte, int alphaMode, int check, bool viewer = false);
     void drawRawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
-                        unsigned tex, int matte, int alphaMode, int check, bool viewer);
+                        unsigned tex, int matte, int alphaMode, int check, bool viewer,bool reframe=false);
     unsigned finishTexture(const Program& p, unsigned tex, int matte, int alphaMode, bool viewer);
     void releaseFinishing();
     int sourceMatte() const;             // the single image's or the composite's
@@ -154,6 +156,8 @@ private:
     std::array<bool,FilterMaskCount> m_maskActive{};
     int m_maskPreview=-1;
     void bindFilterMask(unsigned program,const char* sampler,const char* mode,int target,int& unit,bool enabled);
+    ReframeSettings m_reframe;
+    bool m_reframePreview=true;
     GradeSettings m_grade;
     GradeCurveCoefficients m_gradeCurves;
     std::array<float,3> m_gradeLuma={.2126f,.7152f,.0722f};

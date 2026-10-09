@@ -219,9 +219,11 @@ void App::pickGradeColor() {
     std::string error;
     const auto conversion=m_color.buildConversion(stackActive()?m_color.workingSpace():m_color.input,m_color.workingSpace());
     if(!conversion||!m_viewer.setLinearExportProcessor(conversion,error)){showToast(error.empty()?m_color.error():error,true);return;}
+    m_viewer.setReframe(ReframeSettings{});
     m_viewer.setGrade(GradeSettings{});m_viewer.setExposure(0);
     std::vector<float> pixels;const bool ok=m_viewer.renderFloatToMemory(true,pixels);
     m_viewer.setGrade(m_gradePipeline?m_settings.grade:GradeSettings{});m_viewer.setExposure(m_exposure);m_viewer.releaseLinearExport();
+    m_viewer.setReframe(m_settings.reframe,reframePreview());
     if(!ok){showToast("Cannot sample working RGB",true);return;}
     const int w=m_shown->width,h=m_shown->height;
     const int x=int(int64_t(m_hoverX)*w/m_shown->fullWidth()),y=int(int64_t(m_hoverY)*h/m_shown->fullHeight());

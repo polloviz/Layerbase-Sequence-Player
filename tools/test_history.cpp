@@ -29,5 +29,7 @@ int main(){try{
     check(filters.undo()==beforeGrade&&filters.redo()==s,"wheel undo/redo must retain tint and tonal ranges");
     auto beforeMasks=s;s.masks[0].source=5;s.masks[0].path="mask.1001.exr";s.masks[0].cryptoIds="3f800000";s.masks[8].invert=true;filters.observe(s,false);
     check(filters.undo()==beforeMasks&&filters.redo()==s,"common masks undo/redo includes sources, selections and controls");
+    auto beforeFrame=s;s.reframe.enabled=true;s.reframe.rotation=23;s.reframe.width=.6f;filters.observe(s,false);
+    check(filters.undo()==beforeFrame&&filters.redo()==s,"reframe history");
     puts("PASS history: coalescing, cancelled drag, redo invalidation, bound, filter state");return 0;
 }catch(const std::exception& e){fprintf(stderr,"FAIL %s\n",e.what());return 1;}}

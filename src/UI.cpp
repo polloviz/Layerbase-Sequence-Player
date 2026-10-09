@@ -134,6 +134,7 @@ void App::drawUI()
     } else {
         m_topBarH = m_bottomBarH = 0;
     }
+    drawReframe();
     drawSettings();
     drawAbout();
     drawExportDialog();
@@ -174,6 +175,7 @@ void App::drawUI()
     handleViewerInput(vx, vy, vw, vh);
     if (!m_seq) drawEmptyState(vx, vy, vw, vh);
     drawOverlays(vx, vy, vw, vh);
+    drawReframeOverlay(vx,vy,vw,vh);
     pollUpdateCheck();
     drawUpdateBanner();
     drawCommandPalette();
@@ -678,7 +680,7 @@ void App::drawTransport()
     const float wAlpha = alphaCombo ? wAlphaCombo + st.ItemSpacing.x : 0;
     auto buttonW = [&](const char* t) { return ImGui::CalcTextSize(t).x + st.FramePadding.x * 2 + st.ItemSpacing.x; };
     const float wPanels = n > 0 ? buttonW("A/B") + buttonW("QC") + buttonW(tr(S::Info)) + buttonW(tr(S::Filters)) + buttonW(tr(S::Stack)) +
-                                      buttonW("Cryptomatte") : 0;
+                                      buttonW("Cryptomatte") + buttonW("Reframe") : 0;
     const float rightW = wLayer + wAlpha + wPanels + wLoop + wFps + wRes + wCh + wZoom + wActual + st.ItemSpacing.x * 4;
     ImGui::SetCursorPos(ImVec2(windowW - st.WindowPadding.x - rightW, rowY));
 
@@ -715,6 +717,9 @@ void App::drawTransport()
         ImGui::SetItemTooltip("%s", tr(S::Denoise));
         ImGui::SameLine();
 
+        if(m_settings.reframe.enabled)ImGui::PushStyleColor(ImGuiCol_Button,onColor);
+        if(ImGui::Button("Reframe")){m_reframePanel=!m_reframePanel;if(m_reframePanel){m_playDir=0;m_reframeEditing=true;m_fit=true;}else m_reframeEditing=false;}
+        if(m_settings.reframe.enabled)ImGui::PopStyleColor();ImGui::SameLine();
         const bool stackOn = m_stackPanel || stackActive();
         if (stackOn) ImGui::PushStyleColor(ImGuiCol_Button, onColor);
         if (ImGui::Button(tr(S::Stack))) {

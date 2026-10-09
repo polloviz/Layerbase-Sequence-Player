@@ -194,12 +194,13 @@ unsigned GLViewer::finishTexture(const Program& p, unsigned tex, int matte, int 
         current = 1-current;
     };
     const auto& f = m_finishing;
+    const bool apply=(&p!=&m_linearDisplay)&&f.active();
     const bool detail = viewer && f.preview == 1 && f.sharpen;
     const bool difference = viewer && f.preview == 2 && f.deband;
-    if (f.sharpen && f.sharpenAmount > 0) pass(1, f.sharpenAmount, f.sharpenRadius, f.sharpenThreshold, f.sharpenProtect, detail);
-    if (!detail && f.deband && f.debandAmount > 0) pass(2, f.debandAmount, f.debandRadius, f.debandThreshold, f.debandProtect, difference);
-    if (!detail && !difference && f.vignette && f.vignetteAmount != 0) pass(3, 0, 0, 0, 0, false);
-    if (!detail && !difference && f.grain && f.grainAmount > 0) pass(4, 0, 0, 0, 0, false);
+    if (apply && f.sharpen && f.sharpenAmount > 0) pass(1, f.sharpenAmount, f.sharpenRadius, f.sharpenThreshold, f.sharpenProtect, detail);
+    if (apply && !detail && f.deband && f.debandAmount > 0) pass(2, f.debandAmount, f.debandRadius, f.debandThreshold, f.debandProtect, difference);
+    if (apply && !detail && !difference && f.vignette && f.vignetteAmount != 0) pass(3, 0, 0, 0, 0, false);
+    if (apply && !detail && !difference && f.grain && f.grainAmount > 0) pass(4, 0, 0, 0, 0, false);
     restore();
     m_finishingError.clear();
     return m_finishTex[current];

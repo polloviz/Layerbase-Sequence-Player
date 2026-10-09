@@ -4,6 +4,25 @@ enum class Lang { English = 0, Italian = 1 };
 
 // X(id, english, italian)
 #define STRING_TABLE(X) \
+    X(ReframeEnable, "Enable output framing", "Attiva inquadratura di uscita") \
+    X(ReframeEdit, "Edit handles on source", "Modifica maniglie sulla sorgente") \
+    X(ReframeHint, "Drag inside to move, handles to resize around the center, the round handle to rotate. Escape cancels a drag. Wheel/middle drag navigate the viewer. Filters and masks precede framing; pixel readouts show source coordinates.", "Trascina dentro per spostare, le maniglie per ridimensionare dal centro, il cerchio per ruotare. Esc annulla il trascinamento. Rotella/tasto centrale navigano il viewer. Filtri e maschere precedono il reframe; coordinate pixel della sorgente.") \
+    X(ReframeCompare, "A/B shows original framing; output framing remains active for export.", "Il confronto A/B mostra le inquadrature originali; il reframe resta attivo per export.") \
+    X(ReframeFree, "Free aspect", "Rapporto libero") \
+    X(ReframeCenterX, "Center X (source fraction)", "Centro X (frazione sorgente)") \
+    X(ReframeCenterY, "Center Y (source fraction)", "Centro Y (frazione sorgente)") \
+    X(ReframeWidth, "Crop width (source fraction)", "Larghezza crop (frazione sorgente)") \
+    X(ReframeHeight, "Crop height (source fraction)", "Altezza crop (frazione sorgente)") \
+    X(ReframeScale, "Content scale", "Scala contenuto") \
+    X(ReframeRotation, "Rotation", "Rotazione") \
+    X(ReframeEdges, "Outside source", "Oltre i bordi sorgente") \
+    X(ReframeTransparent, "Transparent", "Trasparente") \
+    X(ReframeBlack, "Black", "Nero") \
+    X(ReframeExtend, "Extend edge", "Estendi bordo") \
+    X(ReframeResolution, "Output width / height: 0 uses crop pixels. Explicit values may change the aspect ratio.", "Larghezza / altezza di uscita: 0 usa i pixel del crop. Valori espliciti possono cambiare il rapporto.") \
+    X(ReframeTooLarge, "Output exceeds the 64 megapixel limit.", "Uscita oltre il limite di 64 megapixel.") \
+    X(ReframePreview, "Output preview", "Anteprima di uscita") \
+    X(ReframeOverlay, "REFRAME - source coordinates", "REFRAME - coordinate sorgente") \
     X(GradePanelHint, "Drag the left edge to resize. Ctrl+click a value to type.", "Trascina il bordo sinistro per ridimensionare. Ctrl+clic su un valore per scriverlo.") \
     X(CommonMasks, "Filter masks", "Maschere filtri") \
     X(CommonMasksHint, "One mask per filter, shared by its AOV instances. Grade masks point corrections; texture and clarity have their own masks. Luma uses raw Rec.709 RGB weights. External frames match source frame numbers exactly; gaps give zero coverage. Preview is viewer-only.", "Una maschera per filtro, condivisa tra le sue istanze AOV. Grade limita le correzioni puntuali; texture e clarity hanno maschere proprie. Luma usa pesi Rec.709 sui dati RGB grezzi. Frame esterni abbinati per numero; frame mancanti: copertura zero. Anteprima solo nel viewer.") \

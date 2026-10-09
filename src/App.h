@@ -289,6 +289,14 @@ private:
     void applyBloomPreview();                      // shows the preview until the decoded frame is current
     void drawBloomSection();
     void drawDenoiseSection();
+    void drawReframe();
+    void drawReframeOverlay(float x,float y,float w,float h);
+    bool reframePreview() const;
+    std::pair<int,int> viewImageSize() const;
+    bool m_reframePanel=false,m_reframeEditing=false;
+    int m_reframeDrag=-1;
+    ReframeSettings m_reframeStart;
+    float m_reframeMouseX=0,m_reframeMouseY=0;
     void drawGradeSection();
     void drawFinishingSection();
     void drawAdvancedGrade();

@@ -136,8 +136,8 @@ void App::processBatch()
             return;
         }
         m_exportOpt = m_batchOpt;
-        m_exportOpt.width = m_shown->fullWidth();   // exports decode at full resolution
-        m_exportOpt.height = m_shown->fullHeight();
+        const auto size=m_settings.reframe.size(m_shown->fullWidth(),m_shown->fullHeight());
+        m_exportOpt.width=size.first;m_exportOpt.height=size.second;
         m_exportOpt.outputPath = it.output;
         m_exportInOut = false;
         m_exportResultReady = false;

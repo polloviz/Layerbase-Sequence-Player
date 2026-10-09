@@ -29,6 +29,18 @@ in vec2 vUV;
 out vec4 fragColor;
 uniform sampler2D uImage;
 uniform int uGradeSelectPreview;
+uniform int uReframe,uReframeBorder;
+uniform vec3 uReframeX,uReframeY;
+vec4 ReframeTexel(ivec2 p) {
+    ivec2 size=textureSize(uImage,0);
+    if(uReframeBorder!=2&&(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,size))))return vec4(0,0,0,uReframeBorder==1?1:0);
+    vec4 c=texelFetch(uImage,clamp(p,ivec2(0),size-1),0);return vec4(c.rgb*c.a,c.a);
+}
+vec4 ReframeSample(vec2 uv) {
+    vec2 p=uv*vec2(textureSize(uImage,0))-.5;ivec2 i=ivec2(floor(p));vec2 f=fract(p);
+    vec4 c=mix(mix(ReframeTexel(i),ReframeTexel(i+ivec2(1,0)),f.x),mix(ReframeTexel(i+ivec2(0,1)),ReframeTexel(i+ivec2(1,1)),f.x),f.y);
+    return vec4(c.a>0.0000001?c.rgb/c.a:vec3(0),c.a);
+}
 uniform sampler2D uGradeMask,uTextureMask,uClarityMask,uCommonPreview;
 uniform int uGradeMaskMode,uTextureMaskMode,uClarityMaskMode,uCommonPreviewMode,uCommonPreviewEnabled;
 float FilterCoverage(int mode,sampler2D image,vec2 uv){return mode==0?1.0:mode==2?0.0:clamp(texture(image,uv).r,0.0,1.0);}
@@ -101,7 +113,7 @@ float GradeDetail(vec3 center,float alpha,vec3 settings) {
     return clamp(mix(candidate,clamp(candidate,lo,hi),settings.z)-original,-4.0,4.0);
 }
 void main() {
-    vec4 src = texture(uImage, vUV);
+    vec4 src = uReframe!=0?ReframeSample(vec2(dot(uReframeX,vec3(vUV,1)),dot(uReframeY,vec3(vUV,1)))):texture(uImage,vUV);
     bool negative = false;
     if (uCheck == 1) {
         if (any(isnan(src)) || any(isinf(src))) { fragColor = vec4(1.0, 0.0, 1.0, 1.0); return; }
@@ -713,6 +725,7 @@ void GLViewer::draw(int fbW, int fbH, int vx, int vy, int vw, int vh,
         fullH = m_image->fullHeight();
     }
 
+    if(m_reframe.enabled&&m_reframePreview){auto size=m_reframe.size(fullW,fullH);fullW=size.first;fullH=size.second;}
     glViewport(0, 0, fbW, fbH);
     glEnable(GL_SCISSOR_TEST);
     glScissor(vx, vy, vw, vh);
@@ -840,6 +853,12 @@ int GLViewer::sourceAlpha() const
 bool GLViewer::drawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
                            unsigned tex, int matte, int alphaMode, int check, bool viewer)
 {
+    const bool framed=m_reframe.enabled&&(!viewer||m_reframePreview)&&(&p==&m_display||&p==&m_linearDisplay);
+    if(framed) {
+        if(!m_finishDisplay.id&&!buildOcioProgram(m_finishDisplay,nullptr,"OCIODisplay",kPassthrough,kFragmentMain.c_str(),m_finishingError))return false;
+        const unsigned finished=finishTexture(p,tex,matte,alphaMode,false);if(!finished)return false;
+        drawRawDisplay(m_finishDisplay,x0,y0,x1,y1,nearest,channel,outAlpha,finished,0,int(AlphaMode::Straight),check,viewer,true);return true;
+    }
     // Data views and raw bad-pixel QC bypass creative finishing. B stays unchanged.
     if (&p == &m_display && m_finishing.active() && !(viewer&&m_maskPreview>=0) && !(viewer&&m_grade.active()&&m_grade.selectiveEnabled&&m_grade.selectivePreview) && channel != ChannelMode::Alpha && matte != 1 && matte != 4 && check != 1) {
         if (!m_finishDisplay.id && !buildOcioProgram(m_finishDisplay, nullptr, "OCIODisplay", kPassthrough, kFragmentMain.c_str(), m_finishingError)) return false;
@@ -881,7 +900,7 @@ void GLViewer::bindFilterMask(unsigned program,const char* sampler,const char* m
     glUniform1i(glGetUniformLocation(program,sampler),maskUnit);glUniform1i(glGetUniformLocation(program,mode),maskMode);
 }
 void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, float y1, bool nearest, ChannelMode channel, bool outAlpha,
-                           unsigned tex, int matte, int alphaMode, int check, bool viewer)
+                           unsigned tex, int matte, int alphaMode, int check, bool viewer,bool reframe)
 {
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -894,6 +913,12 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUniform1i(p.locOutAlpha, !outAlpha ? 0 : m_premultOut ? 2 : 1);
     glUniform1i(p.locAlphaMode, alphaMode);
     glUniform1i(p.locCheck, check);
+    glUniform1i(glGetUniformLocation(p.id,"uReframe"),reframe?1:0);
+    if(reframe) {
+        const auto matrix=m_reframe.matrix(m_useComp?m_compFullW:m_image->fullWidth(),m_useComp?m_compFullH:m_image->fullHeight());
+        glUniform3fv(glGetUniformLocation(p.id,"uReframeX"),1,matrix.data());glUniform3fv(glGetUniformLocation(p.id,"uReframeY"),1,matrix.data()+3);
+        glUniform1i(glGetUniformLocation(p.id,"uReframeBorder"),m_reframe.border);
+    }
     const bool grade=(&p==&m_display || &p==&m_linearDisplay) && m_grade.active() && check!=1 && matte!=1 && matte!=4;
     glUniform1i(glGetUniformLocation(p.id,"uGrade"),grade?1:0);
     glUniform3f(glGetUniformLocation(p.id,"uGradeTexture"),m_grade.textureEnabled?m_grade.textureAmount:0,m_grade.textureRadius,m_grade.textureProtect);
@@ -1001,7 +1026,9 @@ bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit
 {
     if (composite) compose();
     const unsigned tex = composite ? m_compTex : m_image && m_image->valid() ? texture(m_image) : 0;
-    const int w = composite ? m_compW : m_image ? m_image->width : 0, h = composite ? m_compH : m_image ? m_image->height : 0;
+    int w = composite ? m_compW : m_image ? m_image->width : 0, h = composite ? m_compH : m_image ? m_image->height : 0;
+    if(m_reframe.enabled){auto size=m_reframe.size(w,h);w=size.first;h=size.second;}
+    if(int64_t(w)*h>67108864){m_finishingError="Reframe output exceeds 64 megapixels";return false;}
     const auto& display=linear?m_linearDisplay:m_display;
     if (!tex || w <= 0 || h <= 0 || !display.id) return false;
 
@@ -1029,7 +1056,7 @@ bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit
     glViewport(0, 0, w, h);
     glDisable(GL_SCISSOR_TEST);
     // Image top row lands in framebuffer row 0, so glReadPixels returns top-down rows.
-    if(linear)drawRawDisplay(display,-1,1,1,-1,true,channel,withAlpha,tex,sourceMatte(),sourceAlpha(),0,false);
+    if(linear&&!m_reframe.enabled)drawRawDisplay(display,-1,1,1,-1,true,channel,withAlpha,tex,sourceMatte(),sourceAlpha(),0,false);
     else if (!drawDisplay(display, -1.0f, 1.0f, 1.0f, -1.0f, true, channel, withAlpha, tex, sourceMatte(), sourceAlpha(), 0)) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return false;
@@ -1061,6 +1088,7 @@ bool GLViewer::renderPreview(int maxW, std::vector<uint8_t>& rgba, int& w, int& 
         srcH = m_image->height;
     }
     if (!tex || srcW <= 0 || srcH <= 0 || !m_display.id) return false;
+    if(m_reframe.enabled){auto size=m_reframe.size(srcW,srcH);srcW=size.first;srcH=size.second;}
     w = std::min(maxW, srcW);
     h = std::max(1, (int)std::lround(double(srcH) * w / srcW));
     if (!m_prevFbo || m_prevW != w || m_prevH != h) {

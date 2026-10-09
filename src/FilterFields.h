@@ -3,6 +3,7 @@
 
 // Stable field names; unknown fields are ignored for forward-compatible additions.
 template<class T,class F> void VisitFilterFields(T& s,F f) {
+    VisitReframeFields(s.reframe,f);
     VisitGradeFields(s.grade,f);
     for(int i=0;i<FilterMaskCount;++i)VisitMaskFields(s.masks[i],[&](const char* name,auto& value,double lo,double hi){
         f(("mask"+std::to_string(i)+"."+name).c_str(),value,lo,hi);

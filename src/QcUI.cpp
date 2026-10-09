@@ -75,7 +75,8 @@ App::ScreenRect App::imageRect(float vx, float vy, float vw, float vh, int half)
         ax = half ? vx + hw : vx;
         aw = half ? vw - hw : hw;
     }
-    const float w = m_shown->fullWidth() * m_zoom, h = m_shown->fullHeight() * m_zoom;
+    const auto size=viewImageSize();
+    const float w = size.first * m_zoom, h = size.second * m_zoom;
     // GLViewer::draw rounds in bottom-up framebuffer pixels.
     const float left = std::floor(aw * 0.5f + m_panX - w * 0.5f);
     const float bottom = std::floor(vh * 0.5f + m_panY - h * 0.5f);
@@ -188,7 +189,8 @@ void App::drawGuides(float vx, float vy, float vw, float vh)
     for (int half = sbs ? 0 : -1; half <= (sbs ? 1 : -1); ++half) {
         const ScreenRect r = imageRect(vx, vy, vw, vh, half);
         int ax, ay, aw, ah;
-        AspectRect(m_shown->fullWidth(), m_shown->fullHeight(), g.guideAspect, ax, ay, aw, ah);
+        const auto size=viewImageSize();
+        AspectRect(size.first, size.second, g.guideAspect, ax, ay, aw, ah);
         const ImVec2 a0(r.x0 + ax * m_zoom, r.y0 + ay * m_zoom), a1(a0.x + aw * m_zoom, a0.y + ah * m_zoom);
         if (g.guideAspect) {
             const ImU32 mask = IM_COL32(0, 0, 0, 190);
