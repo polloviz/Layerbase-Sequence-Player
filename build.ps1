@@ -58,6 +58,8 @@ if (-not $SkipInstaller) {
 
     $iscc = @("7", "6") | ForEach-Object { "$env:LOCALAPPDATA\Programs\Inno Setup $_\ISCC.exe", "$env:ProgramFiles\Inno Setup $_\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup $_\ISCC.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1
     if ($iscc) {
+        # ISCC writes errors to stderr: with "Stop" PowerShell would throw before the fallback below.
+        $ErrorActionPreference = "Continue"
         & $iscc "$root\installer\SequencePlayer.iss"
         if ($LASTEXITCODE) {
             # Some antivirus products lock the output while ISCC patches resources: build in %TEMP% and copy.
