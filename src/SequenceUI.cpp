@@ -58,6 +58,7 @@ void App::refreshSequence()
     const bool toEnd = m_out >= old.count() - 1, fromStart = m_in == 0;
     m_seq = fresh;
     m_cache.remap(m_seq, from);
+    m_thumbs.remap(m_seq, from);
     m_index = m_seq->indexOfNumber(number);
     m_in = fromStart ? 0 : m_seq->indexOfNumber(inNumber);
     m_out = toEnd ? m_seq->count() - 1 : std::max(m_in, m_seq->indexOfNumber(outNumber));

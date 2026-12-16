@@ -9,6 +9,7 @@
 #include "Metadata.h"
 #include "Sequence.h"
 #include "Settings.h"
+#include "Thumbnails.h"
 #include "EditHistory.h"
 #include "ImageSequenceExport.h"
 #include <future>
@@ -356,6 +357,15 @@ private:
     void drawTopBar();
     void drawBottomBar();
     void drawTimeline(float width, float height);
+    // Timeline thumbnails (Thumbnails.cpp, UI.cpp): filmstrip row and preview under the cursor.
+    float filmstripHeight() const;                       // 0 = filmstrip off
+    void thumbsPrepare();                                // feeds the service; only called while a view is in use
+    void drawThumbMenu();
+    void drawThumbTooltip(int idx, int gap, float x, float topY);
+    void thumbsTest();
+    Thumbnails m_thumbs;
+    bool m_firstPresented = false;
+    int m_thumbTestMode = 0, m_thumbTestHover = -1;      // SP_TEST_THUMBS: 1 strip, 2 hover, 3 off
     void drawTransport();
     void drawEmptyState(float vx, float vy, float vw, float vh);
     void drawOverlays(float vx, float vy, float vw, float vh);

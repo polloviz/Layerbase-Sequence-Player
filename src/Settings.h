@@ -25,6 +25,7 @@ struct Settings : FilterSettings {
     std::string videoMonitor,controlMonitor; // empty: primary video, other monitor controls
     float filterPanelWidth = 420;           // logical pixels, user-resizable
     bool liveRefresh = true;                 // follow the folder of the open sequence while it renders
+    bool thumbHover = true, thumbStrip = false;   // timeline: preview under the cursor / filmstrip row
     // Viewer guides
     int guideAspect = 0;                     // AspectRatio index; 0 = none
     bool guideSafe = false, guideCenter = false, guideThirds = false;

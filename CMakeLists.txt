@@ -100,6 +100,10 @@ add_executable(SequencePlayer WIN32
     src/StackUI.cpp
     src/TextureUploader.cpp
     src/TextureUploader.h
+    src/ThumbCore.h
+    src/TimelineThumbsUI.cpp
+    src/Thumbnails.cpp
+    src/Thumbnails.h
     src/UpdateCheck.cpp
     src/UpdateCheck.h
     src/UpdateUI.cpp
@@ -165,4 +169,9 @@ if(SP_BUILD_GPU_TESTS)
     target_compile_options(FilterMaskTests PRIVATE /utf-8)
     target_link_libraries(FilterMaskTests PRIVATE Imath::Imath)
     add_test(NAME filter_masks COMMAND FilterMaskTests)
+    add_executable(ThumbnailTests tools/test_thumbnails.cpp)
+    target_include_directories(ThumbnailTests PRIVATE src)
+    target_compile_options(ThumbnailTests PRIVATE /utf-8)
+    target_link_libraries(ThumbnailTests PRIVATE Imath::Imath)
+    add_test(NAME thumbnails COMMAND ThumbnailTests)
 endif()

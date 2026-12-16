@@ -114,6 +114,8 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         return 1;
     }
     m_cache.setOnFrameReady([hwnd = m_hwnd] { PostMessageW(hwnd, WM_APP_FRAME_READY, 0, 0); });
+    m_thumbs.setCache(&m_cache);
+    m_thumbs.setWake([hwnd = m_hwnd] { PostMessageW(hwnd, WM_APP_FRAME_READY, 0, 0); });
     colorInit.wait();
     updateTitle();
     m_ready = true;
@@ -247,6 +249,13 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
             batchAddPaths({ GetParentDir(initialPath) + L"\\.." });
         }
     }
+    if (const wchar_t* t = _wgetenv(L"SP_TEST_THUMBS")) {   // strip | hover | off: thumbnails integration check, then quit
+        const std::wstring w = t;
+        m_settings.thumbStrip = w == L"strip";
+        m_settings.thumbHover = w == L"hover" && m_seq;
+        m_thumbTestMode = w == L"strip" ? 1 : w == L"hover" ? 2 : 3;
+        if (w == L"hover" && m_seq) m_thumbTestHover = std::max(0, m_seq->count() / 2);
+    }
     stackTestSetup();
     // Debug: SP_TEST_COMPARE=<file> (SP_TEST_COMPARE_MODE=0..3), SP_TEST_CHECK=1..3, SP_TEST_GUIDE=<aspect index>,
     // SP_TEST_VERSION=+1/-1, SP_TEST_OPEN=info|scopes|report|reportcheck.
@@ -313,6 +322,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     if(const auto* dual=_wgetenv(L"SP_TEST_DUAL");dual&&!wcsstr(dual,L"deferred"))toggleDualScreen();
     frame();
     Log("first frame presented");
+    m_firstPresented = true;
     if (!m_batchMode && m_settings.checkUpdates && std::time(nullptr) - m_settings.lastUpdateCheck >= 24 * 3600)
         startUpdateCheck(false);
     startWatching();   // after the first frame: live refresh costs nothing at startup
@@ -499,6 +509,8 @@ void App::shutdown()
     if (!m_batchMode) m_settings.save();
 
     m_cache.setOnFrameReady(nullptr);
+    Log("thumbnails: thread %d, textures %d, made %d", m_thumbs.threadRunning() ? 1 : 0, (int)m_thumbs.textureCount(), m_thumbs.produced());
+    m_thumbs.shutdown();
     m_maskWatchers.clear();
     m_watcher.stop();
     m_frameCheck.reset();

@@ -116,6 +116,10 @@ void App::drawCommandPalette()
         [this, panel] { panel(m_infoPanel); });
     add(S::Scopes, "H", "scopes scope waveform histogram istogramma vectorscope", hasSeq,
         [this] { m_scopesOpen = !m_scopesOpen; });
+    add(S::ThumbHover, "", "thumbnails thumbnail preview hover miniature anteprima timeline scrub", hasSeq,
+        [this] { m_settings.thumbHover = !m_settings.thumbHover; });
+    add(S::ThumbStrip, "", "thumbnails thumbnail filmstrip miniature striscia pellicola timeline", hasSeq,
+        [this] { m_settings.thumbStrip = !m_settings.thumbStrip; });
     add(S::CheckBad, "N", "nan inf negative negativi qc pixels pixel", hasSeq,
         [this] { setCheck(CheckMode::BadPixels); });
     add(S::CheckFalse, "E", "false color falsi colori exposure esposizione qc", hasSeq,

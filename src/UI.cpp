@@ -484,6 +484,7 @@ void App::drawMainMenu()
     }
     if (ImGui::MenuItem(tr(S::Scopes), "H", m_scopesOpen, m_seq != nullptr)) m_scopesOpen = !m_scopesOpen;
     drawBackgroundMenu();
+    drawThumbMenu();
     if (ImGui::MenuItem(tr(S::FrameReport), nullptr, false, m_seq != nullptr)) m_reportOpen = true;
     ImGui::Separator();
     if (ImGui::MenuItem(tr(S::LoadCustomConfig))) defer([this] { loadCustomConfigDialog(); });
@@ -502,7 +503,7 @@ void App::drawBottomBar()
     const float s = m_dpiScale;
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const float timelineH = std::round(26 * s);
-    const float h = std::round(timelineH + ImGui::GetFrameHeight() + 26 * s);
+    const float h = std::round(timelineH + filmstripHeight() + ImGui::GetFrameHeight() + 26 * s);
     m_bottomBarH = h;
 
     ImGui::SetNextWindowPos(ImVec2(vp->Pos.x, vp->Pos.y + vp->Size.y - h));
@@ -520,21 +521,77 @@ void App::drawTimeline(float width, float height)
 {
     const float s = m_dpiScale;
     const int n = frameCount();
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    ImGui::InvisibleButton("##timeline", ImVec2(width, height));
+    const float stripH = filmstripHeight();   // the filmstrip row and its gap, above the track; 0 = off
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    const ImVec2 p(p0.x, p0.y + stripH);      // top left of the track area
+    ImGui::InvisibleButton("##timeline", ImVec2(width, height + stripH));
     ImDrawList* dl = ImGui::GetWindowDrawList();
 
     const float trackY0 = p.y + height * 0.5f - 3 * s, trackY1 = p.y + height * 0.5f + 3 * s;
     dl->AddRectFilled(ImVec2(p.x, trackY0), ImVec2(p.x + width, trackY1), IM_COL32(255, 255, 255, 18), 3 * s);
     if (n <= 0) return;
 
-    const float cell = width / n;
-    auto xOf = [&](int i) { return p.x + i * cell; };
+    const thumb::TimelineMap tm{ p.x, width, n };   // the one frame <-> x mapping (track, filmstrip, hover, markers)
+    const float cell = tm.cell();
+    auto xOf = [&](int i) { return tm.xOf(i); };
+
+    const bool hovered = ImGui::IsItemHovered(), active = ImGui::IsItemActive();
+    const int hoverIdx = hovered || active ? tm.indexAt(ImGui::GetIO().MousePos.x) : m_thumbTestHover;
+    const bool preview = m_settings.thumbHover && hoverIdx >= 0;
+    std::vector<int> wantFrames;
+    if (preview) wantFrames.push_back(hoverIdx);
+
+    // Filmstrip: one picture per cell, each under its own frame
+    if (stripH > 0) {
+        const float rowH = stripH - std::round(4 * s);
+        float aspect = m_shown && m_shown->valid() ? float(m_shown->fullWidth()) / std::max(1, m_shown->fullHeight()) : 16.0f / 9.0f;
+        aspect = std::clamp(aspect, 0.4f, 3.0f);
+        const int k = std::clamp((int)(width / (rowH * aspect + 2 * s)), 1, std::max(1, n));
+        dl->AddRectFilled(ImVec2(p0.x, p0.y), ImVec2(p0.x + width, p0.y + rowH), IM_COL32(255, 255, 255, 10), 3 * s);
+        std::vector<int> frames(k);
+        for (int j = 0; j < k; ++j) frames[j] = tm.frameOfCell(j, k);
+        // Cells near the playhead first: they are the ones the eye is on
+        std::vector<int> byDistance(frames);
+        std::stable_sort(byDistance.begin(), byDistance.end(), [&](int a, int b) { return std::abs(a - m_index) < std::abs(b - m_index); });
+        wantFrames.insert(wantFrames.end(), byDistance.begin(), byDistance.end());
+        const float cw = width / k;
+        for (int j = 0; j < k; ++j) {
+            const float cx0 = p0.x + j * cw + 1 * s, cx1 = p0.x + (j + 1) * cw - 1 * s;
+            const Thumbnails::Item it = m_thumbs.item(frames[j]);
+            const ImVec2 a(cx0, p0.y), b(cx1, p0.y + rowH);
+            if (it.tex) {
+                const float iw = std::min(cx1 - cx0, rowH * it.w / std::max(1, it.h)), ih = std::min(rowH, iw * it.h / std::max(1, it.w));
+                const float ix = cx0 + (cx1 - cx0 - iw) * 0.5f, iy = p0.y + (rowH - ih) * 0.5f;
+                dl->AddImage(ImTextureRef((ImTextureID)(intptr_t)it.tex), ImVec2(ix, iy), ImVec2(ix + iw, iy + ih));
+            } else if (!it.pending && it.state != thumb::Thumb::State::Ready) {
+                // Missing / unreadable frame: crossed box, amber or red
+                const ImU32 col = it.state == thumb::Thumb::State::Missing ? IM_COL32(255, 160, 60, 200) : kError;
+                dl->AddRectFilled(a, b, IM_COL32(40, 20, 20, 160), 2 * s);
+                dl->AddRect(a, b, col, 2 * s, 0, 1.0f * s);
+                dl->AddLine(a, b, col, 1.0f * s);
+                dl->AddLine(ImVec2(a.x, b.y), ImVec2(b.x, a.y), col, 1.0f * s);
+            } else {
+                dl->AddRectFilled(a, b, IM_COL32(255, 255, 255, 16), 2 * s);   // not made yet
+            }
+            const std::string label = std::to_string(m_seq->frames[frames[j]].number);
+            const float fs = ImGui::GetFontSize() * 0.78f;
+            const ImVec2 tp(cx0 + 3 * s, p0.y + rowH - fs - 1 * s);
+            dl->AddText(ImGui::GetFont(), fs, ImVec2(tp.x + 1, tp.y + 1), IM_COL32(0, 0, 0, 200), label.c_str());
+            dl->AddText(ImGui::GetFont(), fs, tp, IM_COL32(235, 235, 240, 230), label.c_str());
+        }
+    }
+    if (!m_settings.thumbHover && !m_settings.thumbStrip) m_thumbs.release();   // both off: nothing is kept
+    else if (!wantFrames.empty() || m_thumbs.active()) {
+        thumbsPrepare();
+        m_thumbs.want(wantFrames);
+        m_thumbs.uploadPending();
+    }
+    if (m_thumbTestMode) thumbsTest();
 
     // In/out range
     if (m_in > 0 || m_out < n - 1) {
-        dl->AddRectFilled(ImVec2(xOf(0), p.y), ImVec2(xOf(m_in), p.y + height), IM_COL32(0, 0, 0, 90));
-        dl->AddRectFilled(ImVec2(xOf(m_out + 1), p.y), ImVec2(xOf(n), p.y + height), IM_COL32(0, 0, 0, 90));
+        dl->AddRectFilled(ImVec2(xOf(0), p0.y), ImVec2(xOf(m_in), p.y + height), IM_COL32(0, 0, 0, 90));
+        dl->AddRectFilled(ImVec2(xOf(m_out + 1), p0.y), ImVec2(xOf(n), p.y + height), IM_COL32(0, 0, 0, 90));
         dl->AddLine(ImVec2(xOf(m_in), p.y + 2 * s), ImVec2(xOf(m_in), p.y + height - 2 * s), IM_COL32(255, 200, 80, 200), 2 * s);
         dl->AddLine(ImVec2(xOf(m_out + 1), p.y + 2 * s), ImVec2(xOf(m_out + 1), p.y + height - 2 * s), IM_COL32(255, 200, 80, 200), 2 * s);
     }
@@ -564,26 +621,28 @@ void App::drawTimeline(float width, float height)
         m_playDir = 0;
         m_scrubbing = true;
     }
-    if (ImGui::IsItemActive()) {
-        const int idx = std::clamp((int)((ImGui::GetIO().MousePos.x - p.x) / cell), 0, n - 1);
-        seek(idx);
-    }
+    if (active) seek(hoverIdx);
     if (ImGui::IsItemDeactivated()) {
         m_scrubbing = false;
         if (m_scrubResumeDir) setPlaying(m_scrubResumeDir);
     }
-    if (ImGui::IsItemHovered() && !ImGui::IsItemActive()) {
-        const int idx = std::clamp((int)((ImGui::GetIO().MousePos.x - p.x) / cell), 0, n - 1);
-        const float hx = xOf(idx) + cell * 0.5f;
-        dl->AddLine(ImVec2(hx, p.y + 4 * s), ImVec2(hx, p.y + height - 4 * s), IM_COL32(255, 255, 255, 70), 1.0f);
+    if (hovered || active) {
+        const int idx = hoverIdx;
+        if (!active) {
+            const float hx = tm.centerOf(idx);
+            dl->AddLine(ImVec2(hx, p.y + 4 * s), ImVec2(hx, p.y + height - 4 * s), IM_COL32(255, 255, 255, 70), 1.0f);
+        }
         const int gap = idx > 0 ? m_seq->frames[idx].number - m_seq->frames[idx - 1].number - 1 : 0;
-        if (gap > 0) ImGui::SetTooltip("%d   (%d %s)", m_seq->frames[idx].number, gap, tr(S::GapBefore));
-        else ImGui::SetTooltip("%d", m_seq->frames[idx].number);
+        if (preview) drawThumbTooltip(idx, gap, tm.centerOf(idx), p0.y);
+        else if (!active) {
+            if (gap > 0) ImGui::SetTooltip("%d   (%d %s)", m_seq->frames[idx].number, gap, tr(S::GapBefore));
+            else ImGui::SetTooltip("%d", m_seq->frames[idx].number);
+        }
     }
 
     // Playhead
     const float x = xOf(m_index) + cell * 0.5f;
-    dl->AddRectFilled(ImVec2(x - 1.0f * s, p.y + 2 * s), ImVec2(x + 1.0f * s, p.y + height - 2 * s), kAccent, 1 * s);
+    dl->AddRectFilled(ImVec2(x - 1.0f * s, p0.y + 2 * s), ImVec2(x + 1.0f * s, p.y + height - 2 * s), kAccent, 1 * s);
     dl->AddCircleFilled(ImVec2(x, p.y + height * 0.5f), 5 * s, kAccent);
 }
 

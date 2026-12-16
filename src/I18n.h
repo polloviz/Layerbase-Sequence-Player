@@ -706,6 +706,12 @@ enum class Lang { English = 0, Italian = 1 };
     X(BloomOutput,      "Output", "Uscita") \
     X(BloomOutputImage, "Image + bloom", "Immagine + bloom") \
     X(BloomOutputOnly,  "Bloom only", "Solo bloom") \
+    X(ThumbMenu,        "Timeline thumbnails", "Miniature sulla timeline") \
+    X(ThumbHover,       "Preview under the cursor", "Anteprima sotto il cursore") \
+    X(ThumbStrip,       "Filmstrip above the timeline", "Striscia di miniature sopra la timeline") \
+    X(ThumbHint,        "Thumbnails show the source image through the current input and display/view transform, without grade, filters, masks or the AOV stack (the default view of the opened sequence). They are made in the background for the visible frames only, never during export, and during playback only from cached frames.", "Le miniature mostrano l'immagine sorgente con l'input e la vista correnti, senza grade, filtri, maschere né stack AOV (la vista predefinita della sequenza aperta). Si creano in background solo per i fotogrammi visibili, mai durante l'export, e durante la riproduzione solo dai fotogrammi in cache.") \
+    X(ThumbMissingFrame, "Missing frame", "Fotogramma mancante") \
+    X(ThumbUnreadable,  "Unreadable frame", "Fotogramma illeggibile") \
     X(BloomReset,       "Reset", "Ripristina")
 
 enum class S {
