@@ -18,6 +18,9 @@ const char* ExportCodecName(ExportCodec c)
     case ExportCodec::ProRes422: return "ProRes 422 (MOV)";
     case ExportCodec::ProRes422HQ: return "ProRes 422 HQ (MOV)";
     case ExportCodec::ProRes4444: return "ProRes 4444 (MOV)";
+    case ExportCodec::Gif: return "GIF";
+    case ExportCodec::Apng: return "APNG (PNG)";
+    case ExportCodec::WebP: return "WebP (animated)";
     default: return "?";
     }
 }
@@ -70,8 +73,41 @@ BurnInOptions ParseBurnIn(const std::string& fields, const std::string& text)
 }
 
 bool ExportCodecIsProRes(ExportCodec c) { return c >= ExportCodec::ProRes422Proxy && c <= ExportCodec::ProRes4444; }
-const wchar_t* ExportCodecExtension(ExportCodec c) { return ExportCodecIsProRes(c) ? L".mov" : L".mp4"; }
-bool ExportCodecWants16Bit(ExportCodec c) { return c != ExportCodec::H264; }
+bool ExportCodecIsAnimated(ExportCodec c) { return c >= ExportCodec::Gif && c <= ExportCodec::WebP; }
+AnimFormat ExportCodecFormat(ExportCodec c) { return c == ExportCodec::Gif ? AnimFormat::Gif : c == ExportCodec::Apng ? AnimFormat::Apng : AnimFormat::WebP; }
+const wchar_t* ExportCodecExtension(ExportCodec c)
+{
+    switch (c) {
+    case ExportCodec::Gif: return L".gif";
+    case ExportCodec::Apng: return L".png";
+    case ExportCodec::WebP: return L".webp";
+    default: return ExportCodecIsProRes(c) ? L".mov" : L".mp4";
+    }
+}
+bool ExportCodecWants16Bit(ExportCodec c) { return c != ExportCodec::H264 && !ExportCodecIsAnimated(c); }
+
+bool ExportCodecAvailable(const FFmpegInfo& ff, ExportCodec c)
+{
+    if (c == ExportCodec::Gif) return ff.gif && ff.palettes;
+    if (c == ExportCodec::Apng) return ff.apng;
+    if (c == ExportCodec::WebP) return ff.webpAnim;
+    if (ExportCodecIsProRes(c)) return ff.prores;
+    if (c == ExportCodec::H264) return ff.libx264 || ff.nvencH264 || ff.mfH264;
+    return ff.libx265 || ff.nvencH265 || ff.mfH265;
+}
+
+void ExportOutputSize(const ExportOptions& o, int& w, int& h)
+{
+    int x = 0, y = 0, cw = o.width, ch = o.height;
+    if (o.aspect > 0 && !o.aspectBars) AspectRect(o.width, o.height, o.aspect, x, y, cw, ch);
+    if (ExportCodecIsAnimated(o.codec)) {
+        AnimatedSize(cw, ch, o.scalePercent, o.anim.maxWidth, w, h);
+        return;
+    }
+    auto even = [](double v) { return std::max(2, (int)std::lround(v / 2.0) * 2); };
+    w = even(cw * o.scalePercent / 100.0);
+    h = even(ch * o.scalePercent / 100.0);
+}
 
 // ---------------------------------------------------------------------------
 // FFmpeg discovery
@@ -139,6 +175,13 @@ FFmpegInfo FindFFmpeg(const std::wstring& preferred)
         info.mfH264 = has("h264_mf");
         info.mfH265 = has("hevc_mf");
         info.prores = has("prores_ks");
+        info.gif = has("gif");
+        info.apng = has("apng");
+        info.webpAnim = has("libwebp_anim");
+        if (info.gif) {
+            const std::string filters = RunCapture(c, L"-hide_banner -filters");
+            info.palettes = filters.find(" palettegen ") != std::string::npos && filters.find(" paletteuse ") != std::string::npos;
+        }
         cache[c] = info;
         return info;
     }
@@ -167,9 +210,10 @@ MovieExporter::~MovieExporter()
     if (m_process) CloseHandle(m_process);
 }
 
-bool MovieExporter::start(const FFmpegInfo& ff, const ExportOptions& opt, std::string& err)
+bool MovieExporter::start(const FFmpegInfo& ff, const ExportOptions& opt, std::string& err, int pass)
 {
     if (!ff.found()) { err = "FFmpeg not found"; return false; }
+    if (ExportCodecIsAnimated(opt.codec)) return startAnimated(ff, opt, err, pass);
     m_16bit = ExportCodecWants16Bit(opt.codec);
     m_alpha = opt.alpha && opt.codec == ExportCodec::ProRes4444;
     m_outputPath = opt.outputPath;
@@ -240,6 +284,79 @@ bool MovieExporter::start(const FFmpegInfo& ff, const ExportOptions& opt, std::s
             L" -colorspace " + FromUtf8(opt.matrix) + L" -color_range tv";
     args += L" \"" + opt.outputPath + L"\"";
 
+    return launch(ff, args, err);
+}
+
+bool MovieExporter::startAnimated(const FFmpegInfo& ff, const ExportOptions& opt, std::string& err, int pass)
+{
+    const AnimFormat fmt = ExportCodecFormat(opt.codec);
+    const AnimatedOptions& a = opt.anim;
+    if (fmt == AnimFormat::Gif && !(ff.gif && ff.palettes)) { err = "No GIF encoder or palette filters in this FFmpeg build"; return false; }
+    if (fmt == AnimFormat::Apng && !ff.apng) { err = "No APNG encoder in this FFmpeg build"; return false; }
+    if (fmt == AnimFormat::WebP && !ff.webpAnim) { err = "No animated WebP encoder in this FFmpeg build"; return false; }
+    m_animated = true;
+    m_16bit = false;
+    m_outBits = 8;
+    // RGBA reaches FFmpeg only when the output keeps transparency and the render has some; otherwise opaque RGB.
+    m_alpha = a.transparent && opt.sourceAlpha;
+    m_outputPath = opt.outputPath;
+    m_keepPalette = pass == 1;
+
+    int cropX = 0, cropY = 0, cropW = opt.width, cropH = opt.height, outW = 0, outH = 0;
+    if (opt.aspect > 0 && !opt.aspectBars) AspectRect(opt.width, opt.height, opt.aspect, cropX, cropY, cropW, cropH);
+    ExportOutputSize(opt, outW, outH);
+    const AnimatedPlan plan = PlanAnimated(fmt, opt.fps, opt.sourceFps > 0 ? opt.sourceFps : opt.fps);
+
+    std::wstring pre;   // crop and scale, shared by every pass
+    if (cropW != opt.width || cropH != opt.height)
+        pre += L"crop=" + std::to_wstring(cropW) + L":" + std::to_wstring(cropH) + L":" + std::to_wstring(cropX) + L":" + std::to_wstring(cropY);
+    if (outW != cropW || outH != cropH)
+        pre += std::wstring(pre.empty() ? L"" : L",") + L"scale=" + std::to_wstring(outW) + L":" + std::to_wstring(outH) +
+               L":flags=lanczos+accurate_rnd+full_chroma_int";
+
+    std::wstring args = L"-hide_banner -loglevel warning -y -f rawvideo -pix_fmt ";
+    args += m_alpha ? L"rgba" : L"rgb24";
+    args += L" -s " + std::to_wstring(opt.width) + L"x" + std::to_wstring(opt.height);
+    args += L" -framerate " + (fmt == AnimFormat::Gif ? L"100/" + std::to_wstring(plan.delayCs) : FpsArg(plan.fps)) + L" -i pipe:0";
+    m_palettePath = opt.outputPath + L".palette.png";
+    m_partPath = pass == 1 ? std::wstring() : opt.outputPath + L".part";
+
+    std::wstring format;
+    if (fmt == AnimFormat::Gif) {
+        static const wchar_t* dithers[] = { L"none", L"bayer", L"sierra2_4a", L"floyd_steinberg" };
+        std::wstring dither = std::wstring(L"dither=") + dithers[std::clamp(a.paletteDither, 0, 3)];
+        if (a.paletteDither == (int)PaletteDither::Bayer) dither += L":bayer_scale=" + std::to_wstring(std::clamp(a.bayerScale, 0, 5));
+        const std::wstring gen = L"palettegen=max_colors=" + std::to_wstring(std::clamp(a.colors, 2, 256)) +
+                                 L":reserve_transparent=" + (m_alpha ? L"1" : L"0") + L":stats_mode=" + (a.globalPalette ? L"full" : L"single");
+        const std::wstring use = L"paletteuse=" + dither + L":alpha_threshold=128" + (a.globalPalette ? L":diff_mode=rectangle" : L":new=1");
+        if (pass == 1) {
+            args += L" -an -vf \"" + pre + (pre.empty() ? L"" : L",") + gen + L"\" -f image2 -update 1 \"" + m_palettePath + L"\"";
+        } else if (pass == 2) {
+            args += L" -i \"" + m_palettePath + L"\" -an -filter_complex \"[0:v]" + (pre.empty() ? L"null" : pre) + L"[v];[v][1:v]" + use + L"\"";
+        } else {
+            args += L" -an -vf \"" + pre + (pre.empty() ? L"" : L",") + L"split[a][b];[a]" + gen + L"[p];[b][p]" + use + L"\"";
+        }
+        if (pass != 1) {
+            const int n = a.loops == 0 ? 0 : a.loops == 1 ? -1 : a.loops - 1;   // GIF counts repeats; -1 writes no loop block
+            args += L" -loop " + std::to_wstring(n) + L" -f gif";
+        }
+    } else if (fmt == AnimFormat::Apng) {
+        if (!pre.empty()) args += L" -vf \"" + pre + L"\"";
+        args += L" -an -c:v apng -pred mixed -plays " + std::to_wstring(a.loops) + L" -f apng";
+    } else {
+        args += L" -an -vf \"" + pre + (pre.empty() ? L"" : L",") + L"format=bgra\" -c:v libwebp_anim -loop " + std::to_wstring(a.loops);
+        if (a.lossless)   // in lossless mode the quality value only sets how hard the encoder searches
+            args += L" -lossless 1 -quality " + std::to_wstring(50 + std::clamp(a.effort, 0, 6) * 50 / 6);
+        else
+            args += L" -lossless 0 -quality " + std::to_wstring(std::clamp(a.quality, 0, 100));
+        args += L" -compression_level " + std::to_wstring(std::clamp(a.effort, 0, 6)) + L" -f webp";
+    }
+    if (pass != 1) args += L" \"" + m_partPath + L"\"";
+    return launch(ff, args, err);
+}
+
+bool MovieExporter::launch(const FFmpegInfo& ff, const std::wstring& args, std::string& err)
+{
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     m_logPath = std::wstring(tmp) + L"SequencePlayer_ffmpeg.log";
@@ -315,7 +432,12 @@ void MovieExporter::cancel()
     if (m_process) TerminateProcess(m_process, 1);
     m_cv.notify_one();
     if (m_thread.joinable()) m_thread.join();
-    DeleteFileW(m_outputPath.c_str());
+    if (m_animated) {   // the real output was never touched: only the work files go
+        if (!m_partPath.empty()) DeleteFileW(m_partPath.c_str());
+        if (!m_palettePath.empty()) DeleteFileW(m_palettePath.c_str());
+    } else {
+        DeleteFileW(m_outputPath.c_str());
+    }
 }
 
 std::string MovieExporter::error() const
@@ -379,7 +501,18 @@ void MovieExporter::writerLoop()
     {
         std::lock_guard lock(m_mutex);
         if (!m_cancelled && code != 0 && m_error.empty()) m_error = "FFmpeg error: " + readLogTail();
-        m_succeeded = !m_cancelled && code == 0 && m_error.empty();
+        bool ok = !m_cancelled && code == 0 && m_error.empty();
+        if (ok && !m_partPath.empty() &&
+            !MoveFileExW(m_partPath.c_str(), m_outputPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)) {
+            m_error = "Cannot write " + ToUtf8(m_outputPath);
+            ok = false;
+        }
+        if (m_animated) {
+            if (!ok && !m_partPath.empty()) DeleteFileW(m_partPath.c_str());
+            // The palette outlives the analysis pass only when that pass worked; the encoding pass is its last user.
+            if ((!ok || !m_keepPalette) && !m_palettePath.empty()) DeleteFileW(m_palettePath.c_str());
+        }
+        m_succeeded = ok;
     }
     m_running = false;
 }

@@ -733,7 +733,62 @@ enum class Lang { English = 0, Italian = 1 };
     X(ImageSkippedWord, "skipped", "saltati") \
     X(ImageResumeEmpty, "An existing output file is empty, so it cannot be kept. Delete it to export that frame: ", "Un file di uscita esistente è vuoto, quindi non può essere tenuto. Eliminalo per esportare quel frame: ") \
     X(ImageResumeNoDescription, "Cannot resume: this folder has no description of the previous export (it was made before resume existed, or the file was removed). Export the missing range by hand.", "Impossibile riprendere: questa cartella non contiene la descrizione dell'export precedente (è stato fatto prima che la ripresa esistesse, oppure il file è stato rimosso). Esporta a mano l'intervallo mancante.") \
-    X(ImageResumeMismatch, "Cannot resume: the settings differ from the previous export in this folder. Different: ", "Impossibile riprendere: le impostazioni sono diverse dall'export precedente in questa cartella. Diverso: ")
+    X(ImageResumeMismatch, "Cannot resume: the settings differ from the previous export in this folder. Different: ", "Impossibile riprendere: le impostazioni sono diverse dall'export precedente in questa cartella. Diverso: ") \
+    X(AnimLoop, "Loop", "Ripetizione") \
+    X(AnimLoopForever, "Forever", "Senza fine") \
+    X(AnimLoopOnce, "Play once", "Una volta") \
+    X(AnimLoopTimes, "Play N times", "N volte") \
+    X(AnimMaxWidth, "Max width", "Larghezza max.") \
+    X(AnimColors, "Palette colors", "Colori della palette") \
+    X(AnimPalette, "Palette", "Palette") \
+    X(AnimPaletteGlobal, "One for the whole clip", "Una per tutta la clip") \
+    X(AnimPalettePerFrame, "One per frame", "Una per frame") \
+    X(AnimPaletteGlobalHint, "Two passes over the frames: the colors of the whole clip are analyzed first, then the clip is encoded. The colors stay stable in time and the file is smaller, but the clip is rendered twice.", "Due passate sui frame: prima si analizzano i colori di tutta la clip, poi la si codifica. I colori restano stabili nel tempo e il file è più piccolo, ma la clip viene calcolata due volte.") \
+    X(AnimPaletteFrameHint, "One pass. Every frame gets its own best palette, so colors can shift a little from frame to frame.", "Una sola passata. Ogni frame ha la sua palette migliore, quindi i colori possono cambiare un po' da un frame all'altro.") \
+    X(AnimPaletteDither, "Palette dither", "Dither della palette") \
+    X(AnimDitherNone, "None", "Nessuno") \
+    X(AnimDitherBayer, "Ordered (Bayer), stable in time", "Ordinato (Bayer), stabile nel tempo") \
+    X(AnimDitherSierra, "Sierra 2-4A (error diffusion)", "Sierra 2-4A (diffusione dell'errore)") \
+    X(AnimDitherFloyd, "Floyd-Steinberg (error diffusion)", "Floyd-Steinberg (diffusione dell'errore)") \
+    X(AnimBayerScale, "Bayer scale", "Scala Bayer") \
+    X(AnimDitherHint, "The ordered pattern does not move between frames. Error diffusion looks smoother in a still image but can shimmer where the picture does not change.", "Il disegno ordinato non si sposta da un frame all'altro. La diffusione dell'errore è più morbida su un'immagine ferma ma può tremolare dove l'immagine non cambia.") \
+    X(AnimLossless, "Lossless", "Senza perdita") \
+    X(AnimEffort, "Effort", "Impegno") \
+    X(AnimTransparency, "Transparency", "Trasparenza") \
+    X(AnimFillBackground, "Fill with a background", "Riempi con uno sfondo") \
+    X(AnimKeepAlpha, "Keep transparency", "Mantieni la trasparenza") \
+    X(AnimBackground, "Background", "Sfondo") \
+    X(AnimBgBlack, "Black", "Nero") \
+    X(AnimBgWhite, "White", "Bianco") \
+    X(AnimBgCustom, "Color", "Colore") \
+    X(AnimBgViewer, "Viewer background", "Sfondo del viewer") \
+    X(AnimThreshold, "Alpha threshold", "Soglia alpha") \
+    X(AnimCapGif, "GIF: up to 256 colors, transparency on or off only (1 bit), time in 1/100 s, 8 bit. Plays everywhere: chats, documents, old software.", "GIF: fino a 256 colori, trasparenza solo accesa o spenta (1 bit), tempo in centesimi di secondo, 8 bit. Si apre ovunque: chat, documenti, vecchi programmi.") \
+    X(AnimCapApng, "APNG: lossless 8-bit RGB with full 8-bit alpha, any frame rate. Large files. Browsers and most chat apps play it, not every image viewer.", "APNG: RGB a 8 bit senza perdita con alpha completo a 8 bit, qualsiasi frame rate. File grandi. I browser e la maggior parte delle chat lo riproducono, non tutti i visualizzatori di immagini.") \
+    X(AnimCapWebP, "WebP: 8 bit, lossy or lossless, full 8-bit alpha, time in milliseconds. Small files for the web. Some older programs cannot open it.", "WebP: 8 bit, con o senza perdita, alpha completo a 8 bit, tempo in millisecondi. File piccoli per il web. Alcuni programmi vecchi non lo aprono.") \
+    X(AnimAlphaFilled, "The render has transparency. It is filled with %s: the output has no transparent areas.", "Il render ha trasparenza. Viene riempita con %s: l'uscita non ha aree trasparenti.") \
+    X(AnimAlphaKeepGif, "Transparency is kept as on or off: pixels with alpha under the threshold become transparent, the others fully opaque. Soft edges are lost.", "La trasparenza resta solo accesa o spenta: i pixel con alpha sotto la soglia diventano trasparenti, gli altri completamente opachi. I bordi morbidi si perdono.") \
+    X(AnimAlphaKeepFull, "Transparency is kept with 8-bit straight alpha.", "La trasparenza resta con alpha a 8 bit non premoltiplicato.") \
+    X(AnimAlphaNone, "This render has no alpha channel: the output is opaque.", "Questo render non ha canale alpha: l'uscita è opaca.") \
+    X(AnimBgUnavailable, "The viewer background is a checkerboard or an image, so it cannot fill the clip. Choose black, white or a color.", "Lo sfondo del viewer è una scacchiera o un'immagine, quindi non può riempire la clip. Scegli nero, bianco o un colore.") \
+    X(AnimDitherGif, "For GIF the palette dither replaces the output dither, which is not applied.", "Per il GIF il dither della palette sostituisce il dither di uscita, che non viene applicato.") \
+    X(AnimDitherLossy, "Output dither is not applied to lossy WebP: the compression would remove it. Use lossless to keep it.", "Il dither di uscita non viene applicato al WebP con perdita: la compressione lo cancellerebbe. Usa senza perdita per mantenerlo.") \
+    X(AnimDitherOn, "The output dither is applied to the 8-bit frames.", "Il dither di uscita viene applicato ai frame a 8 bit.") \
+    X(AnimColorNote, "The display is not sRGB (%s). These files carry no color tag and viewers assume sRGB, so the colors can look different. Use an sRGB display for them.", "Il display non è sRGB (%s). Questi file non hanno un'etichetta colore e i visualizzatori presumono sRGB, quindi i colori possono apparire diversi. Usa un display sRGB.") \
+    X(AnimFpsGif, "GIF times frames in 1/100 s: it plays at %.2f fps (%d/100 s per frame), not %.2f.", "Il GIF misura il tempo in centesimi di secondo: va a %.2f fps (%d/100 s per frame), non a %.2f.") \
+    X(AnimFpsSkip, "To reach this rate %d of %d frames are used (one every %.2f).", "Per arrivare a questo frame rate si usano %d frame su %d (uno ogni %.2f).") \
+    X(AnimFpsFaster, "Faster than the shot: the clip plays %.0f%% faster.", "Più veloce dello shot: la clip va il %.0f%% più veloce.") \
+    X(AnimOutput, "Output: %d x %d, %d frames, %.2f fps", "Uscita: %d x %d, %d frame, %.2f fps") \
+    X(AnimLimitDim, "The picture is too large for this format (%d pixels on a side at most). Reduce the size.", "L'immagine è troppo grande per questo formato (al massimo %d pixel per lato). Riduci la dimensione.") \
+    X(AnimLimitFrames, "Too many frames for this format (%d at most). Shorten the range, lower the frame rate or choose another format.", "Troppi frame per questo formato (al massimo %d). Accorcia l'intervallo, abbassa il frame rate o scegli un altro formato.") \
+    X(AnimLimitFramePx, "The picture is too large for this format (%d pixels at most). Reduce the size or the max width.", "L'immagine è troppo grande per questo formato (al massimo %d pixel). Riduci la dimensione o la larghezza massima.") \
+    X(AnimLimitTotal, "The clip is too heavy for this format (%d million pixels in all). Shorten the range, lower the frame rate or reduce the size.", "La clip è troppo pesante per questo formato (%d milioni di pixel in tutto). Accorcia l'intervallo, abbassa il frame rate o riduci la dimensione.") \
+    X(AnimUnavailable, "This FFmpeg cannot write this format (encoder or palette filters missing). Use the bundled FFmpeg or choose another format.", "Questo FFmpeg non sa scrivere questo formato (mancano l'encoder o i filtri palette). Usa l'FFmpeg incluso o scegli un altro formato.") \
+    X(AnimPass1, "Pass 1 of 2: analyzing the palette", "Passata 1 di 2: analisi della palette") \
+    X(AnimPass2, "Pass 2 of 2: encoding", "Passata 2 di 2: codifica") \
+    X(AnimOverwriteSource, "The output file is one of the source frames. Choose another name.", "Il file di uscita è uno dei frame sorgente. Scegli un altro nome.") \
+    X(AnimMaxWidthHint, "In pixels. 0 means no limit. The picture is only ever reduced, never enlarged.", "In pixel. 0 significa nessun limite. L'immagine viene solo ridotta, mai ingrandita.") \
+    X(AnimEffortHint, "0 is fast, 6 gives the smallest file.", "0 è veloce, 6 dà il file più piccolo.")
 
 enum class S {
 #define X(id, en, it) id,

@@ -33,6 +33,7 @@ struct Settings : FilterSettings {
     std::string backgroundPath;                // reference is loaded on explicit request only
     // Movie export
     int exportCodec = 0, exportQuality = 0, exportScale = 100;
+std::string exportAnim;                 // options of GIF / APNG / WebP (SerializeAnimated), empty = defaults
     bool exportHardware = false;
     bool exportPremultiplied = false;        // ProRes 4444 alpha: premultiplied color
     int exportAspect = 0;                    // AspectRatio index; 0 = full frame

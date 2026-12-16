@@ -57,6 +57,8 @@ add_executable(SequencePlayer WIN32
     src/DenoiseOptix.cpp
     src/ColorManager.cpp
     src/ColorManager.h
+    src/AnimatedExport.cpp
+    src/AnimatedExport.h
     src/Export.cpp
     src/Export.h
     src/ExportUI.cpp

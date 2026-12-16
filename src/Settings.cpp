@@ -149,7 +149,8 @@ void Settings::load()
         else if (k == "burnTimecode") burnTimecode = toInt(0) != 0;
         else if (k == "burnDate") burnDate = toInt(0) != 0;
         else if (k == "burnText") burnText = v;
-        else if (k == "exportCodec") exportCodec = std::clamp(toInt(0), 0, 6);
+        else if (k == "exportCodec") exportCodec = std::clamp(toInt(0), 0, 9);
+        else if (k == "exportAnim") exportAnim = v;
         else if (k == "exportQuality") exportQuality = std::clamp(toInt(0), 0, 2);
         else if (k == "exportScale") exportScale = std::clamp(toInt(100), 10, 100);
         else if (k == "exportHardware") exportHardware = toInt(0) != 0;
@@ -192,7 +193,7 @@ void Settings::save() const
       << "winMaximized=" << (winMaximized ? 1 : 0) << "\n"
       << "exportCodec=" << exportCodec << "\nexportQuality=" << exportQuality << "\nexportScale=" << exportScale << "\n"
       << "exportHardware=" << (exportHardware ? 1 : 0) << "\nexportPremultiplied=" << (exportPremultiplied ? 1 : 0)
-      << "\nffmpegPath=" << ffmpegPath << "\n"
+      << "\nexportAnim=" << exportAnim << "\nffmpegPath=" << ffmpegPath << "\n"
       << "batchDest=" << batchDest << "\nbatchFolder=" << batchFolder << "\nbatchSkipExisting=" << (batchSkipExisting ? 1 : 0)
       << "\nbatchRecursive=" << (batchRecursive ? 1 : 0) << "\nbatchCurrentInput=" << (batchCurrentInput ? 1 : 0)
       << "\nbatchUseLayer=" << (batchUseLayer ? 1 : 0) << "\n"

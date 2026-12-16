@@ -43,6 +43,7 @@ void App::openBatchDialog()
     m_batchOpt.burnIn = { m_settings.burnIn, m_settings.burnName, m_settings.burnFrame, m_settings.burnTimecode, m_settings.burnDate,
                           m_settings.burnText };
     m_batchOpt.fps = m_fps;
+    m_batchOpt.anim = LoadAnimatedOptions(m_settings.exportAnim);
     m_batchLayer = (hasLayers() && m_layer != m_exrInfo.defaultLayer) ? currentLayerLabel() : std::string();
     m_batchInput = m_color.input;
     m_openBatch = true;
@@ -96,6 +97,7 @@ void App::startBatch()
     m_settings.exportScale = m_batchOpt.scalePercent;
     m_settings.exportHardware = m_batchOpt.hardware;
     m_settings.exportPremultiplied = m_batchOpt.premultiplied;
+    if (!m_batchMode) m_settings.exportAnim = SerializeAnimated(m_batchOpt.anim);
     // Every sequence of the batch is opened in the view: its denoise follows the batch option.
     m_batchDenoiseSaved = m_denoise;
     m_denoise = m_settings.batchDenoise;

@@ -31,7 +31,8 @@ struct StartupOptions {
     int imageFirst=std::numeric_limits<int>::min(),imageLast=std::numeric_limits<int>::min();
     std::string config, display, view;   // empty = from settings
     std::wstring exportPath;              // non-empty: export then quit
-    std::string exportCodec;              // h264 | h265 | prores-proxy | prores-lt | prores | prores-hq | prores-4444
+    std::string exportCodec;              // h264 | h265 | prores-proxy | prores-lt | prores | prores-hq | prores-4444 | gif | apng | webp
+    std::string exportAnim;               // --anim "loops=3,colors=128,...": options of GIF / APNG / WebP (see ParseAnimated)
     bool exportHardware = false;
     bool exportAlpha = false;
     bool exportPremultiplied = false;     // with alpha: premultiplied instead of straight color
@@ -402,12 +403,16 @@ private:
     void openExportDialog();
     void drawExportDialog();
     void drawCodecRows(ExportOptions& o, float labelW);   // format / encoder / quality / alpha / size
+    void drawAnimatedRows(ExportOptions& o, float labelW);   // GIF / APNG / WebP options
     void drawExportProgress();
     void startExport();
     void processExport();
     void deriveColorTags(ExportOptions& opt) const;
     BurnInText burnInText(int index) const;               // texts burned into frame `index`
-    void frameExport(std::vector<uint8_t>& px, int width, int height, int index);   // bars and burn-in
+    void frameExport(std::vector<uint8_t>& px, int width, int height, int index, bool alpha);   // bars and burn-in; alpha: RGBA frame
+    bool exportSourceHasAlpha() const;                    // the shown render carries an alpha channel
+    bool startExportPass(int pass);                       // animated GIF: 1 = palette analysis, 2 = encode; 0 = single run
+    std::string animatedLimitMessage(const ExportOptions& o, int frames) const;   // empty when the export is within the limits
     std::wstring defaultExportPath() const;
 
     int frameCount() const { return m_seq ? m_seq->count() : 0; }
@@ -634,6 +639,11 @@ private:
     bool m_exportInOut = false;
     std::unique_ptr<MovieExporter> m_exporter;
     int m_exportFirst = 0, m_exportLast = 0, m_exportNext = 0;
+    int m_exportPass = 0, m_exportPasses = 1;   // animated GIF with one palette: pass 1 analyzes, pass 2 encodes
+    int m_exportK = 0, m_exportCount = 0;       // output frame counter / number of output frames per pass
+    AnimatedPlan m_exportPlan;
+    uint8_t m_exportBg[3] = { 255, 255, 255 };  // resolved background of an opaque animated output
+    std::vector<uint8_t> m_exportRgb;
     bool m_exportFinishing = false;
     double m_exportStartTime = 0.0;
     std::wstring m_lastExport;
