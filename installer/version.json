@@ -1,6 +1,6 @@
 {
-  "version": "1.8.0",
+  "version": "1.8.1",
   "url": "https://github.com/polloviz/Layerbase-Sequence-Player/releases/latest",
-  "notes_en": "Color grade (curves, color mixer, wheels, white balance, selective color, texture/clarity), finishing, defirefly, masks for every filter, projects, undo/redo, image sequence export, reframe, dual screen and a command palette. New optional Bloom&Glare plugin, included: try it with a watermark, license on Gumroad.",
-  "notes_it": "Correzione colore (curve, mixer, ruote, bilanciamento del bianco, colore selettivo, texture e chiarezza), finishing, defirefly, maschere per ogni filtro, progetti, Annulla/Ripeti, export di sequenze di immagini, reframe, doppio schermo e palette dei comandi. Nuovo plugin opzionale Bloom&Glare, già incluso: si prova con una filigrana, la licenza è su Gumroad."
+  "notes_en": "Filters panel as one list instead of tabs: the filters in the order they are applied, the mask inside each filter, and an Only active option.",
+  "notes_it": "Pannello Filtri senza schede: una lista unica nell'ordine di applicazione, con la maschera dentro ogni filtro e l'opzione Solo attivi."
 }
