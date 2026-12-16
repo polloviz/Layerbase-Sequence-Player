@@ -841,7 +841,58 @@ enum class Lang { English = 0, Italian = 1 };
     X(AnimPass2, "Pass 2 of 2: encoding", "Passata 2 di 2: codifica") \
     X(AnimOverwriteSource, "The output file is one of the source frames. Choose another name.", "Il file di uscita è uno dei frame sorgente. Scegli un altro nome.") \
     X(AnimMaxWidthHint, "In pixels. 0 means no limit. The picture is only ever reduced, never enlarged.", "In pixel. 0 significa nessun limite. L'immagine viene solo ridotta, mai ingrandita.") \
-    X(AnimEffortHint, "0 is fast, 6 gives the smallest file.", "0 è veloce, 6 dà il file più piccolo.")
+    X(AnimEffortHint, "0 is fast, 6 gives the smallest file.", "0 è veloce, 6 dà il file più piccolo.") \
+    X(DeliveriesTitle, "Deliveries", "Consegne") \
+    X(DeliveriesMenu, "Deliveries...", "Consegne...") \
+    X(DeliveryAddQueue, "Add to queue", "Aggiungi alla coda") \
+    X(DeliveryAddQueueHint, "Keeps these options and the current look as a delivery. Nothing is exported now; run it from the Deliveries window.", "Salva queste opzioni e l'aspetto attuale come consegna. Non esporta nulla ora: la esegui dalla finestra Consegne.") \
+    X(DeliverySaveChanges, "Save delivery", "Salva consegna") \
+    X(DeliveryAdded, "Added to the queue: %s", "Aggiunta alla coda: %s") \
+    X(DeliveryEditingNote, "Editing the delivery \"%s\". Its look stays as it was; use Update look in the Deliveries window to change it.", "Modifica della consegna \"%s\". L'aspetto resta quello salvato; per cambiarlo usa Aggiorna aspetto nella finestra Consegne.") \
+    X(DeliveryEmpty, "No deliveries yet. Use Add to queue in the export windows.", "Nessuna consegna. Usa Aggiungi alla coda nelle finestre di export.") \
+    X(DeliveryRunAll, "Run all", "Esegui tutte") \
+    X(DeliveryRunSelected, "Run selected", "Esegui la selezionata") \
+    X(DeliveryStopOnError, "Stop on error", "Ferma al primo errore") \
+    X(DeliveryUpdateAll, "Update all looks", "Aggiorna tutti gli aspetti") \
+    X(DeliveryUpdateLook, "Update look", "Aggiorna aspetto") \
+    X(DeliveryLookSame, "same as now", "come ora") \
+    X(DeliveryLookDiffers, "differs from now", "diverso da ora") \
+    X(DeliveryColName, "Name", "Nome") \
+    X(DeliveryColDelivery, "Delivery", "Consegna") \
+    X(DeliveryColOutput, "Output", "Uscita") \
+    X(DeliveryColLook, "Look", "Aspetto") \
+    X(DeliveryDuplicate, "Duplicate", "Duplica") \
+    X(DeliveryMoveUp, "Move up", "Sposta su") \
+    X(DeliveryMoveDown, "Move down", "Sposta giù") \
+    X(DeliveryRemove, "Remove", "Rimuovi") \
+    X(DeliveryEditOptions, "Edit options...", "Modifica opzioni...") \
+    X(DeliveryRemoveDone, "Remove finished", "Rimuovi le completate") \
+    X(DeliveryTemplateHint, "Placeholders: {shot} {version} {job} {codec} {width} {height} {date}. A relative path starts in the folder of the sequence.", "Segnaposto: {shot} {version} {job} {codec} {width} {height} {date}. Un percorso relativo parte dalla cartella della sequenza.") \
+    X(DeliveryPrefix, "File prefix", "Prefisso dei file") \
+    X(DeliveryResolved, "Writes to", "Scrive in") \
+    X(DeliveryBadToken, "Unknown or unclosed placeholder:", "Segnaposto sconosciuto o non chiuso:") \
+    X(DeliveryBadPrefix, "The file prefix is empty or has characters a file name cannot hold", "Il prefisso dei file è vuoto o ha caratteri non ammessi in un nome di file") \
+    X(DeliveryNoDestination, "The destination is empty or ends with a separator", "La destinazione è vuota o finisce con un separatore") \
+    X(DeliveryReplace, "Replace the file if it exists", "Sostituisci il file se esiste") \
+    X(DeliveryResume, "Resume: keep the frames already written", "Riprendi: tieni i frame già scritti") \
+    X(DeliveryOtherSource, "Belongs to another sequence: open it to run this delivery", "Appartiene a un'altra sequenza: aprila per eseguire questa consegna") \
+    X(DeliveryCollisionJob, "Same output as the delivery \"%s\"", "Stessa uscita della consegna \"%s\"") \
+    X(DeliveryCollisionExists, "Already exists: %s", "Esiste già: %s") \
+    X(DeliveryCollisionSource, "Would replace a source image: %s", "Sostituirebbe un'immagine sorgente: %s") \
+    X(DeliveryRefused, "Not started: %s", "Non avviata: %s") \
+    X(DeliveryStateSkipped, "skipped", "saltata") \
+    X(DeliverySkippedError, "Skipped: an earlier delivery failed", "Saltata: una consegna precedente è fallita") \
+    X(DeliverySkippedCancel, "Skipped: the queue was cancelled", "Saltata: la coda è stata annullata") \
+    X(DeliveryNeedsSequence, "Open the sequence this delivery belongs to first", "Apri prima la sequenza a cui appartiene questa consegna") \
+    X(DeliveryRangeOutside, "The frame range of this delivery is not in the sequence", "L'intervallo di frame di questa consegna non è nella sequenza") \
+    X(DeliveryEncoderMissing, "This FFmpeg cannot write %s", "Questo FFmpeg non sa scrivere %s") \
+    X(DeliveryExistsShort, "The output already exists:", "L'uscita esiste già:") \
+    X(DeliveryRangeFormat, "Frames %d-%d", "Frame %d-%d") \
+    X(DeliveryUpdated, "Look updated: %s", "Aspetto aggiornato: %s") \
+    X(DeliveryLookHint, "The look is a copy of grade, filters, masks, reframe, dither and color setup taken when the delivery was added. Later edits do not change it until you update it.", "L'aspetto è una copia di grade, filtri, maschere, reframe, dither e colore presa quando la consegna è stata aggiunta. Le modifiche successive non lo cambiano finché non lo aggiorni.") \
+    X(DeliveryFinishedSummary, "Deliveries: %d done, %d failed, %d cancelled, %d skipped", "Consegne: %d completate, %d fallite, %d annullate, %d saltate") \
+    X(DeliveryCancelJob, "Cancel this delivery", "Annulla questa consegna") \
+    X(DeliveryCancelQueue, "Cancel the queue", "Annulla la coda")
 
 enum class S {
 #define X(id, en, it) id,

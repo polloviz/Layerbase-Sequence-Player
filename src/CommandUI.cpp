@@ -95,6 +95,7 @@ void App::drawCommandPalette()
     add(S::ExportMovie, "Ctrl+E", "export esporta movie video mp4 mov h264 h265 prores", ready,
         [this] { openExportDialog(); });
     add(S::BatchMenu, "Ctrl+B", "batch convert conversione", true, [this] { openBatchDialog(); });
+    add(S::DeliveriesMenu, "", "deliveries queue coda consegne delivery render farm", true, [this] { openDeliveries(); });
     add(S::CopyFrame, "Ctrl+C", "copy copia clipboard appunti", ready, [this] { copyFrame(); });
     add(S::SaveFrame, "Ctrl+S", "save salva png jpeg tiff screenshot", ready, [this] { saveFrameDialog(); });
     add(S::RevealFrame, "Ctrl+Shift+R", "explorer file esplora", hasSeq, [this] { revealFrame(); });

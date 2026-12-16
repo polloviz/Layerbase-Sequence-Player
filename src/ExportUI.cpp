@@ -676,12 +676,29 @@ void App::drawExportDialog()
             ImGui::SetNextItemWidth(-FLT_MIN);
         };
         ExportOptions& o = m_exportOpt;
+        const bool editingJob = m_deliveries.editing >= 0;
+        if (editingJob)
+            if (const DeliveryJob* ej = deliveryJob(m_deliveries.editing)) {
+                char note[400];
+                snprintf(note, sizeof(note), tr(S::DeliveryEditingNote), ej->name.c_str());
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextColored(ImVec4(0.55f, 0.72f, 1.0f, 1), "%s", note);
+                ImGui::PopTextWrapPos();
+            }
 
         drawCodecRows(o, labelW);
 
         // Range
         row(tr(S::Range));
-        {
+        if (editingJob) {
+            ImGui::SetNextItemWidth(130 * s);
+            ImGui::InputInt("##jobfirst", &m_deliveryEditFirst, 0, 0);
+            ImGui::SameLine();
+            ImGui::TextUnformatted("\xE2\x80\x93");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(130 * s);
+            ImGui::InputInt("##joblast", &m_deliveryEditLast, 0, 0);
+        } else {
             const int n = frameCount();
             char all[96], inout[96];
             snprintf(all, sizeof(all), "%s  (%d\xE2\x80\x93%d, %d)", tr(S::AllFrames), m_seq->frames.front().number,
@@ -747,8 +764,14 @@ void App::drawExportDialog()
         }
 
         // Output
-        row(tr(S::OutputFile));
-        {
+        if (editingJob) {
+            row(tr(S::Destination));
+            char dest[1024];
+            snprintf(dest, sizeof(dest), "%s", m_deliveryEditDest.c_str());
+            if (ImGui::InputText("##jobdest", dest, sizeof(dest))) m_deliveryEditDest = dest;
+            ImGui::SetItemTooltip("%s", tr(S::DeliveryTemplateHint));
+        } else {
+            row(tr(S::OutputFile));
             std::string path = ToUtf8(o.outputPath);
             const float bw = ImGui::CalcTextSize(tr(S::Browse)).x + ImGui::GetStyle().FramePadding.x * 2;
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - bw - ImGui::GetStyle().ItemSpacing.x);
@@ -800,16 +823,31 @@ void App::drawExportDialog()
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
-        const float bw = 120 * s;
-        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 2 * bw - ImGui::GetStyle().ItemSpacing.x - ImGui::GetStyle().WindowPadding.x);
-        if (ImGui::Button(tr(S::Cancel), ImVec2(bw, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+        const float bw = 120 * s, qw = 170 * s, gap = ImGui::GetStyle().ItemSpacing.x;
+        const float total = bw * 2 + gap + (editingJob ? 0 : qw + gap);
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - total - ImGui::GetStyle().WindowPadding.x);
+        if (ImGui::Button(tr(S::Cancel), ImVec2(bw, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            ImGui::CloseCurrentPopup();
+            if (editingJob) { m_deliveries.editing = -1; m_deliveries.openRequest = true; }
+        }
         ImGui::SameLine();
-        ImGui::BeginDisabled(!m_ffmpeg.found() || o.outputPath.empty() || !ExportCodecAvailable(m_ffmpeg, o.codec));
+        if (!editingJob) {
+            ImGui::BeginDisabled(o.outputPath.empty());
+            if (ImGui::Button(tr(S::DeliveryAddQueue), ImVec2(qw, 0))) {
+                addDelivery(DeliveryKind::Movie);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SetItemTooltip("%s", tr(S::DeliveryAddQueueHint));
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+        }
+        ImGui::BeginDisabled(!editingJob && (!m_ffmpeg.found() || o.outputPath.empty() || !ExportCodecAvailable(m_ffmpeg, o.codec)));
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.29f, 0.56f, 1.0f, 0.75f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.29f, 0.56f, 1.0f, 0.9f));
-        if (ImGui::Button(tr(S::Export), ImVec2(bw, 0))) {
+        if (ImGui::Button(tr(editingJob ? S::DeliverySaveChanges : S::Export), ImVec2(bw, 0))) {
             ImGui::CloseCurrentPopup();
-            startExport();
+            if (editingJob) saveDeliveryEdit(DeliveryKind::Movie);
+            else startExport();
         }
         ImGui::PopStyleColor(2);
         ImGui::EndDisabled();
@@ -837,13 +875,14 @@ void App::drawExportProgress()
             const int done = m_exporter->framesWritten() + (m_exportPass == 2 ? m_exportCount : 0);
             const double elapsed = Seconds() - m_exportStartTime;
             const double fpsRate = done > 0 ? done / std::max(1e-3, elapsed) : 0.0;
-            if (m_batchRunning) {
+            if (m_batchRunning && !m_queueRunning) {
                 int total = 0, pos = 0;
                 for (int i = 0; i < (int)m_batch.size(); ++i)
                     if (m_batch[i].include) { ++total; if (i <= m_batchCurrent) ++pos; }
                 ImGui::TextColored(ImVec4(0.55f, 0.72f, 1.0f, 1), "%s  %d / %d", tr(S::BatchTitle), pos, total);
                 ImGui::ProgressBar(total > 0 ? float(pos - 1) / total : 0.0f, ImVec2(-FLT_MIN, 4 * s), "");
             }
+            if (m_queueRunning) drawDeliveryRunStatus();
             ImGui::TextUnformatted(ToUtf8(GetFileName(m_exportOpt.outputPath)).c_str());
             ImGui::TextDisabled("%s", ExportCodecName(m_exportOpt.codec));
             if (m_exportPasses == 2) ImGui::TextUnformatted(tr(m_exportPass == 1 ? S::AnimPass1 : S::AnimPass2));
@@ -858,12 +897,20 @@ void App::drawExportProgress()
                 ImGui::TextDisabled("%s", FormatDuration(elapsed).c_str());
             ImGui::Spacing();
             const float bw = 120 * s;
+            if (m_queueRunning) {
+                const float cw = 170 * s;
+                ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 2 * cw - ImGui::GetStyle().ItemSpacing.x - ImGui::GetStyle().WindowPadding.x);
+                if (ImGui::Button(tr(S::DeliveryCancelJob), ImVec2(cw, 0))) cancelDeliveryJob(false);
+                ImGui::SameLine();
+                if (ImGui::Button(tr(S::DeliveryCancelQueue), ImVec2(cw, 0))) cancelDeliveryJob(true);
+            } else {
             ImGui::SetCursorPosX(ImGui::GetWindowWidth() - bw - ImGui::GetStyle().WindowPadding.x);
             if (ImGui::Button(tr(S::Cancel), ImVec2(bw, 0))) {
                 if (m_batchRunning) cancelBatch();
                 m_exporter->cancel();
                 m_exporter.reset();
                 ImGui::CloseCurrentPopup();
+            }
             }
         }
         ImGui::EndPopup();
