@@ -83,6 +83,9 @@ public:
 
     // Builds the GPU processor for current selection. Returns null on error (see error()).
     OCIO::ConstGPUProcessorRcPtr buildGpuProcessor() { return buildGpuProcessor(input); }
+    // Input -> display/view/look on the CPU, without exposure, gamma or LUT (timeline thumbnails).
+    // Null on error; error() is not touched, so it is safe on a copy of this object in a worker thread.
+    OCIO::ConstCPUProcessorRcPtr buildCpuProcessor();
     // Same display/view/look from another source space (the working space of a composite).
     OCIO::ConstGPUProcessorRcPtr buildGpuProcessor(const std::string& src);
 

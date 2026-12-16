@@ -317,6 +317,27 @@ OCIO::ConstGPUProcessorRcPtr ColorManager::buildLutProcessor()
     }
 }
 
+OCIO::ConstCPUProcessorRcPtr ColorManager::buildCpuProcessor()
+{
+    if (!m_config) return nullptr;
+    try {
+        if (agxLook() != AgxLook::None) return m_config->getProcessor(buildAgxTransform(agxLook(), input))->getDefaultCPUProcessor();
+        auto dvt = OCIO::DisplayViewTransform::Create();
+        dvt->setSrc(input.c_str());
+        dvt->setDisplay(display.c_str());
+        dvt->setView(view.c_str());
+        auto vp = OCIO::LegacyViewingPipeline::Create();
+        vp->setDisplayViewTransform(dvt);
+        if (!look.empty()) {
+            vp->setLooksOverrideEnabled(true);
+            vp->setLooksOverride(look.c_str());
+        }
+        return vp->getProcessor(m_config, m_config->getCurrentContext())->getDefaultCPUProcessor();
+    } catch (const std::exception&) {
+        return nullptr;
+    }
+}
+
 OCIO::ConstGPUProcessorRcPtr ColorManager::buildGpuProcessor(const std::string& src)
 {
     if (!m_config) return nullptr;
