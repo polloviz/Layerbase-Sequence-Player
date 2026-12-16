@@ -13,6 +13,8 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item "$Root\build\Release\SequencePlayer.exe" $stage
 Copy-Item "$Root\third_party\ffmpeg\ffmpeg.exe", "$Root\third_party\ffmpeg\FFMPEG_LICENSE.txt", "$Root\third_party\ffmpeg\FFMPEG_README.txt" $stage
 Copy-Item "$Root\LICENSE.txt", "$Root\LICENSE_IT.txt", "$Root\FEATURES.md", "$Root\res\THIRD_PARTY_NOTICES.txt" $stage
+# Bloom&Glare plugin (proprietary, see LICENSE_BLOOM.txt), when build.ps1 copied it.
+foreach ($f in "LayerbaseBloom.dll", "LICENSE_BLOOM.txt") { if (Test-Path "$Root\build\Release\$f") { Copy-Item "$Root\build\Release\$f" $stage } }
 
 @"
 Layerbase Sequence Player $version - portable

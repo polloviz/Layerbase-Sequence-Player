@@ -2,7 +2,7 @@
 ; Build: ISCC.exe installer\SequencePlayer.iss   (or run build.ps1)
 
 #define AppName "Layerbase Sequence Player"
-#define AppVersion "1.7.0"
+#define AppVersion "1.8.0"
 #define AppExe "SequencePlayer.exe"
 #define AppPublisher "Layerbase Luxury Vision"
 #define AppURL "https://layerbase.it"
@@ -68,6 +68,9 @@ Source: "..\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE_IT.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\res\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\FEATURES.md"; DestDir: "{app}"; Flags: ignoreversion
+; Bloom&Glare plugin: proprietary, not MIT (see LICENSE_BLOOM.txt). Copied by build.ps1 when built.
+Source: "{#BuildDir}\LayerbaseBloom.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#BuildDir}\LICENSE_BLOOM.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 ; FFmpeg for movie export (GPLv3, separate program: see third_party\ffmpeg\FFMPEG_README.txt).
 Source: "..\third_party\ffmpeg\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\third_party\ffmpeg\FFMPEG_LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion

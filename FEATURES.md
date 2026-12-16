@@ -151,6 +151,16 @@ the result, without opening compositing software.
 
 **Why it helps:** you can judge a quick low-sample render, or send a clean preview, without a compositing pass.
 
+### Bloom&Glare (optional paid plugin)
+
+- **Lens bloom and star glare** on the scene-linear frame, before the OCIO view: the glow comes from the real HDR values of the render, not from the clipped display image.
+- GPU convolution (Direct3D 11, any vendor): intensity, threshold, halo, glare rays, rotation, length and sharpness, with a separate threshold for the glare so only the brightest points make rays.
+- **Masks**: an AOV or EXR layer, a separate sequence, or Cryptomatte IDs, to limit the bloom, the glare or both (for example only to the materials that must sparkle).
+- Ships with the player and can be tried at once: without a license the viewer shows a watermark and export is blocked. A **perpetual license** for up to 3 computers is sold on [Gumroad](https://paologiuliani.gumroad.com/l/bloomglare).
+- The plugin is **not open source** (see `LICENSE_BLOOM.txt`); it is loaded only when the Bloom tab is used, so it costs nothing at startup.
+
+**Why it helps:** the glow and sparkle a client expects, straight from the render, with no compositing pass.
+
 ## 6. Cryptomatte
 
 - Works with Cryptomatte from **Octane**, Arnold, Redshift, V-Ray, Blender and other renderers that follow the standard.
@@ -207,6 +217,7 @@ without going through compositing.
 - Everything included: FFmpeg for movie export ships with the program, and no runtimes need to be installed.
 - No account, no registration. The only network access is an optional daily update check that downloads a small version file:
   no personal data or usage statistics are sent, and you can turn it off in Settings.
+  Activating the optional Bloom&Glare plugin contacts the license server once, then every few months, with the license key and a hash of the computer id.
 - **Open source (MIT license)**: free for personal and commercial use; the source code is on GitHub.
 - Built on industry-standard libraries: OpenColorIO and OpenEXR (Academy Software Foundation), FFmpeg for export.
 

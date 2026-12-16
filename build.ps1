@@ -3,7 +3,8 @@
 #   .\build.ps1 -SkipInstaller  build exe only
 #   .\build.ps1 -FFmpeg C:\path\ffmpeg.exe   replace the bundled FFmpeg (third_party\ffmpeg) first
 #   .\build.ps1 -InstallerUrl <url>          also write the winget manifests (dist\winget)
-param([switch]$SkipInstaller, [string]$FFmpeg, [string]$InstallerUrl)
+#   .\build.ps1 -BloomDir C:\path\LayerbaseBloom  where the closed Bloom&Glare plugin is built (default: ..\LayerbaseBloom)
+param([switch]$SkipInstaller, [string]$FFmpeg, [string]$InstallerUrl, [string]$BloomDir)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 
@@ -39,6 +40,18 @@ Write-Host "Built: $root\build\Release\SequencePlayer.exe"
 if ($FFmpeg) { Copy-Item $FFmpeg "$root\third_party\ffmpeg\ffmpeg.exe" -Force; Write-Warning "FFmpeg replaced: update third_party\ffmpeg\FFMPEG_README.txt (version, source)" }
 if (-not (Test-Path "$root\third_party\ffmpeg\ffmpeg.exe")) { & "$root\tools\get_ffmpeg.ps1" -Root $root }   # not in git (165 MB)
 Copy-Item "$root\third_party\ffmpeg\ffmpeg.exe" "$root\build\Release\ffmpeg.exe" -Force   # used when running from build\Release
+
+# Bloom&Glare plugin (proprietary, built in its own private repo): shipped next to the exe when available.
+# Builds without it work; the Filters panel then says the plugin is missing.
+if (-not $BloomDir) { $BloomDir = Join-Path (Split-Path -Parent $root) "LayerbaseBloom" }
+$bloomDll = Join-Path $BloomDir "build\Release\LayerbaseBloom.dll"
+if (Test-Path $bloomDll) {
+    Copy-Item $bloomDll, (Join-Path $BloomDir "LICENSE_BLOOM.txt") "$root\build\Release\" -Force
+    Write-Host "Bloom&Glare plugin: $bloomDll"
+} else {
+    Remove-Item "$root\build\Release\LayerbaseBloom.dll", "$root\build\Release\LICENSE_BLOOM.txt" -ErrorAction SilentlyContinue
+    Write-Warning "Bloom&Glare plugin not found ($bloomDll): building without it"
+}
 
 if (-not $SkipInstaller) {
     & "$root\tools\make_portable.ps1" -Root $root

@@ -16,6 +16,7 @@ Planned features and startup-performance requirements: **[ROADMAP.md](ROADMAP.md
 - **Defirefly (Filters):** remove isolated bright outliers before proxy downsampling, denoise and Bloom. Relative threshold, 1?4 source-pixel radius, strength and a viewer-only affected-pixel preview. Applies to A and AOV layers; preserves alpha and leaves B unchanged. CPU processing is cached and runs only when enabled. Integer inputs use linearized sRGB; HDR uses file values. Small legitimate highlights can also be affected.
 
 - **Finishing (Filters → Finishing):** GPU sharpen (amount, source-pixel radius, threshold, halo protection), debanding (amount, radius, threshold, edge/texture protection), vignette (EV, radius, softness, roundness, center) and fixed/animated grain (size, roughness, color, shadow/highlight distribution, seed). Each has a switch and parameter reset; a global bypass and viewer-only detail/difference previews help comparison. Applied globally to A or to the final AOV composite; B stays unchanged. Parameters are remembered, effects start disabled.
+- **Bloom&Glare (Filters → Bloom, optional paid plugin):** lens bloom and star glare computed on the GPU (Direct3D 11 FFT convolution) on the scene-linear frame, before OCIO. Intensity, threshold, halo, glare rays/rotation/length, own glare threshold; masks from AOV/EXR layers, sequences or Cryptomatte. The plugin (`LayerbaseBloom.dll`) ships with the player but is **not open source**: without a license it runs as a demo (viewer watermark, export blocked); a perpetual license for up to 3 computers is sold at [Gumroad](https://paologiuliani.gumroad.com/l/bloomglare). It is loaded only when the Bloom tab is used, so startup is unaffected.
 - **Alpha backgrounds (main menu → Viewer background):** black, white, custom display color, adjustable checkerboard or a display-ready PNG/JPEG/TIFF reference stretched to the frame. Reference loading is explicit; after restart use *Reload saved reference*. Captures, scopes and exports exclude the verification background. Color management operates on straight RGB, with display compositing afterwards, for consistent straight/premultiplied edges.
 - **Formats:** EXR (half/float, all compressions, data/display window, multi-layer, multi-part), DPX (8/10/12/16-bit), TIFF (8/16-bit, half/float), PNG (8/16-bit), JPEG, TGA, BMP, HDR, PSD.
 - **Sequences:** opening any file (`shot.1001.exr`, also `render_1001_v02.exr`) loads the whole sequence in the folder, starting from that frame. Gaps in numbering are allowed. Files or folders can be dropped onto the window. Selecting several frames in File Explorer and pressing Enter opens a single window.
@@ -147,7 +148,7 @@ Output in `dist\`:
 | `LayerbaseSequencePlayer-<ver>-Portable.zip` | folder to extract; `portable.txt` keeps settings in `data\` |
 | `winget\manifests\...` | winget manifests (with `-InstallerUrl`) |
 
-1. Bump the version in `CMakeLists.txt`, `res/app.rc` and `installer/SequencePlayer.iss`, then run `.\build.ps1`.
+1. Bump the version in `CMakeLists.txt`, `res/app.rc` and `installer/SequencePlayer.iss`, then run `.\build.ps1`. Build the Bloom&Glare plugin first in its private repo (`..\LayerbaseBloom`, or `-BloomDir`): `build.ps1` copies `LayerbaseBloom.dll` and `LICENSE_BLOOM.txt` into the installer and the portable zip, and warns if they are missing.
 2. Publish a GitHub release `v<ver>` with the installer and the portable zip.
 3. Update `installer/version.json` (`version`, `url`, `notes_en`, `notes_it`) and push it to `main`: installed copies will show the update banner.
 4. winget: `.\tools\make_winget.ps1 -InstallerUrl https://github.com/polloviz/Layerbase-Sequence-Player/releases/download/v<ver>/LayerbaseSequencePlayer-<ver>-Setup.exe`, check with `winget validate` and `winget install --manifest`, then open a pull request on https://github.com/microsoft/winget-pkgs. Signing the installer changes its hash: regenerate the manifests afterwards.
@@ -188,7 +189,7 @@ Output in `dist\`:
 
 ## License
 
-[MIT](LICENSE.txt) © 2026 Layerbase Luxury Vision. Third-party components keep their own licenses: see [res/THIRD_PARTY_NOTICES.txt](res/THIRD_PARTY_NOTICES.txt) and [third_party/ffmpeg/FFMPEG_README.txt](third_party/ffmpeg/FFMPEG_README.txt) (FFmpeg is GPLv3 and runs as a separate program).
+[MIT](LICENSE.txt) © 2026 Layerbase Luxury Vision. The optional Bloom&Glare plugin (`LayerbaseBloom.dll`, shipped with the binaries) is proprietary and is not part of this repository or of the MIT license: see `LICENSE_BLOOM.txt` next to the installed program. Third-party components keep their own licenses: see [res/THIRD_PARTY_NOTICES.txt](res/THIRD_PARTY_NOTICES.txt) and [third_party/ffmpeg/FFMPEG_README.txt](third_party/ffmpeg/FFMPEG_README.txt) (FFmpeg is GPLv3 and runs as a separate program).
 
 - Undo/Redo: Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y); 100 parameter/stack edits, slider drags coalesced. History resets when opening a sequence and is suspended during export.
 
