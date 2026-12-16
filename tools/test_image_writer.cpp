@@ -45,6 +45,13 @@ int wmain(int argc,wchar_t** argv){try{
         for(int frame:{1001,1002,1003}){Imf::OutputFile out(ToUtf8((dir/(L"crypto."+std::to_wstring(frame)+L".exr")).wstring()).c_str(),header);out.setFrameBuffer(buffer);out.writePixels(8);}
         return 0;
     }
+    if(argc==3&&std::wstring(argv[1])==L"--gradient-fixture"){
+        // Very shallow float ramp (0.013 LSB of 16 bit per pixel): rounding without dither leaves visible steps.
+        auto dir=std::wstring(argv[2]);std::filesystem::create_directories(dir);ImageSequenceOptions o;o.directory=dir;o.prefix="grad";o.format=ImageExportFormat::ExrFloat;
+        std::vector<float> p(256*16*4);for(int y=0;y<16;++y)for(int x=0;x<256;++x){float* c=&p[(size_t(y)*256+x)*4];c[0]=c[1]=c[2]=.3f+x*2e-7f;c[3]=1;}
+        std::string e;for(int frame:{1001,1002,1003})check(WriteSequenceImage(ImageExportName(o,frame,0),p,256,16,o,"gradient fixture",e),e.c_str());
+        return 0;
+    }
     if(argc==3&&std::wstring(argv[1])==L"--fixture"){
         auto dir=std::wstring(argv[2]);std::filesystem::create_directories(dir);ImageSequenceOptions o;o.directory=dir;o.prefix="hdr";o.format=ImageExportFormat::ExrHalf;o.premultiplied=true;
         std::vector<float> p(32*16*4);for(size_t i=0;i<p.size();i+=4){p[i]=-2;p[i+1]=8;p[i+2]=.12345f;p[i+3]=.5f;}

@@ -408,6 +408,81 @@ int main(int argc, char**) {
         viewer.setReframe(framing);std::vector<float> preview;
         require(viewer.renderFloatToMemory(false,preview)&&preview==crop,"editor and output export are identical");
         viewer.setReframe(ReframeSettings{});
+        // Output dithering: float picture rounded to the integers of the output, with noise first.
+        {
+            clearMasks(); viewer.setGrade(GradeSettings{}); viewer.setReframe(ReframeSettings{}); f=FinishingSettings{}; viewer.setFinishing(f,1001);
+            constexpr int W=256,H=32;
+            auto truth=[](int x){return float(Imath::half(0.3f+x*0.00002f));};   // 1.3 steps of 8 bit over the width
+            auto gradient=makeImage([&](int x,int,float* c){c[0]=c[1]=c[2]=truth(x);c[3]=1;},W,H);
+            DitherSettings d; viewer.setDither(d);
+            auto grab=[&](int frame,bool sixteen,int bits){
+                viewer.setFinishing(f,frame); viewer.setAlphaMode(AlphaMode::Straight);
+                std::vector<uint8_t> out; require(viewer.renderToMemory(gradient,ChannelMode::RGB,sixteen,true,out,bits),viewer.finishingError().c_str());
+                require(glGetError()==GL_NO_ERROR,"OpenGL error after dithered render"); return out;
+            };
+            auto sample=[&](const std::vector<uint8_t>& px,int x,int y,int c,bool sixteen){
+                if(sixteen){uint16_t v;std::memcpy(&v,px.data()+((size_t(y)*W+x)*4+c)*2,2);return v/65535.0;}
+                return px[(size_t(y)*W+x)*4+c]/255.0;};
+            // Mean absolute error of the 16-column block averages against the exact float values.
+            auto blockError=[&](const std::vector<uint8_t>& px,bool sixteen){
+                double sum=0;int n=0;
+                for(int b=0;b<W/16;++b){double mean=0,exact=0;
+                    for(int y=0;y<H;++y)for(int x=b*16;x<b*16+16;++x){mean+=sample(px,x,y,1,sixteen);exact+=truth(x);}
+                    sum+=std::abs(mean-exact)/(16.0*H);++n;}
+                return sum/n;};
+            const auto plain8=grab(1001,false,8);
+            const double plainError=blockError(plain8,false);
+            for(int method=0;method<2;++method){
+                d=DitherSettings{};d.enabled=true;d.method=method;viewer.setDither(d);
+                const auto dithered=grab(1001,false,8);
+                require(dithered!=plain8,"dither must change the rounding");
+                require(blockError(dithered,false)<plainError*0.5,"dither must bring block averages closer to the float value (8 bit)");
+                require(grab(1001,false,8)==dithered,"dither must reproduce the same pixels");
+                for(size_t i=3;i<dithered.size();i+=4)require(dithered[i]==plain8[i],"dither must not touch alpha");
+                require(grab(1002,false,8)==dithered,"static dither must be the same on every frame");
+                d.animated=true;viewer.setDither(d);
+                const auto frame1=grab(1001,false,8),frame2=grab(1002,false,8);
+                require(frame1!=frame2&&grab(1002,false,8)==frame2,"animated dither must change with the source frame and repeat on a seek");
+                require(blockError(frame2,false)<plainError*0.5,"animated dither must also converge");
+                d.animated=false;d.seed=7;viewer.setDither(d);
+                require(grab(1001,false,8)!=dithered,"the seed must change the pattern");
+                d.seed=1;d.intensity=0;viewer.setDither(d);
+                require(grab(1001,false,8)==plain8,"zero intensity must be plain rounding");
+                d.intensity=1;d.enabled=false;viewer.setDither(d);
+                require(grab(1001,false,8)==plain8,"disabled dither must be plain rounding");
+            }
+            // 10-bit target in a 16-bit buffer: every value sits on the 10-bit grid, and the averages converge.
+            const auto plain16=grab(1001,true,0);
+            d=DitherSettings{};d.enabled=true;viewer.setDither(d);
+            const auto ten=grab(1001,true,10);
+            for(int x=0;x<W;x+=7){const double k=sample(ten,x,3,1,true)*1023.0;require(std::abs(k-std::round(k))<0.02,"10-bit dither must land on the 10-bit grid");}
+            require(blockError(ten,true)<blockError(plain16,true)+0.0005,"16-bit buffer without dither must stay precise");
+            // Float outputs: no dither on scene-linear, or on EXR-style readback (no depth given).
+            std::vector<float> floatPlain,floatLinear;
+            d.enabled=false;viewer.setDither(d);require(viewer.renderFloatToMemory(false,floatPlain),"float render");
+            d.enabled=true;viewer.setDither(d);
+            std::vector<float> floatDithered;require(viewer.renderFloatToMemory(false,floatDithered)&&floatDithered==floatPlain,"float output without depth must be untouched");
+            require(viewer.renderFloatToMemory(false,floatDithered,16)&&floatDithered!=floatPlain,"16-bit float readback must be dithered when asked");
+            for(size_t i=3;i<floatDithered.size();i+=4)require(floatDithered[i]==floatPlain[i],"dither must not touch alpha (float readback)");
+            for(size_t i=0;i<floatDithered.size();i+=97){const double k=floatDithered[i]*65535.0;require(std::abs(k-std::round(k))<0.01,"values must sit on the 16-bit grid");}
+            // Folding alpha first: color*alpha is what gets rounded.
+            auto half=makeImage([&](int x,int,float* c){c[0]=c[1]=c[2]=truth(x);c[3]=0.5f;},W,H);
+            viewer.setAlphaMode(AlphaMode::Straight);viewer.setImage(half);
+            std::vector<float> folded;require(viewer.renderFloatToMemory(false,folded,16,true),"folded render");
+            require(std::abs(folded[(size_t(5)*W+100)*4]-truth(100)*0.5f)<0.001f&&folded[(size_t(5)*W+100)*4+3]==0.5f,"premultiplied dither output keeps color*alpha and alpha");
+            viewer.setImage(gradient);
+            // Dither mask: coverage 0 gives plain rounding, coverage 1 the dithered result.
+            d.enabled=true;viewer.setDither(d);
+            auto halfMask=makeImage([&](int x,int,float* c){c[0]=c[1]=c[2]=x<W/2?0.f:1.f;c[3]=1;},W,H);
+            mask(MaskTarget::Dither,halfMask);
+            const auto masked=grab(1001,false,8);const auto full=[&]{clearMasks();return grab(1001,false,8);}();
+            bool leftPlain=true;
+            for(int y=0;y<H;++y)for(int x=0;x<W/2-1;++x)for(int c=0;c<3;++c)if(masked[(size_t(y)*W+x)*4+c]!=plain8[(size_t(y)*W+x)*4+c])leftPlain=false;
+            require(leftPlain,"dither mask coverage 0 must be plain rounding");
+            for(int y=0;y<H;++y)for(int x=W/2+2;x<W;++x)require(masked[(size_t(y)*W+x)*4+1]==full[(size_t(y)*W+x)*4+1],"dither mask coverage 1 must equal the unmasked dither");
+            // Viewer simulation allocates nothing until used and is released with the dither.
+            d.enabled=false;viewer.setDither(d);viewer.setDitherSimulation(0);
+        }
         if (argc > 1) {
             // Includes GPU processing and synchronous RGBA16 readback, not decode/encode.
             for (const auto size : {std::pair<int,int>{1920,1080}, {3840,2160}}) {
