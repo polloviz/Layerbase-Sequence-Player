@@ -53,7 +53,7 @@ void BloomWarmup(const BloomSpec& spec);
 // Frees the GPU memory when the filter is switched off.
 void ReleaseBloom();
 
-// License of the plugin (kept by the plugin itself; shared with its After Effects version).
+// License of the plugin (kept by the plugin itself).
 // Without one, every frame it processes carries a watermark and the player does not export.
 struct BloomLicense {
     int state = LBG_LICENSE_NONE;   // LBG_LICENSE_*
