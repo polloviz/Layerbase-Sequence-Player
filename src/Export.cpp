@@ -310,9 +310,12 @@ bool MovieExporter::startAnimated(const FFmpegInfo& ff, const ExportOptions& opt
     std::wstring pre;   // crop and scale, shared by every pass
     if (cropW != opt.width || cropH != opt.height)
         pre += L"crop=" + std::to_wstring(cropW) + L":" + std::to_wstring(cropH) + L":" + std::to_wstring(cropX) + L":" + std::to_wstring(cropY);
-    if (outW != cropW || outH != cropH)
-        pre += std::wstring(pre.empty() ? L"" : L",") + L"scale=" + std::to_wstring(outW) + L":" + std::to_wstring(outH) +
-               L":flags=lanczos+accurate_rnd+full_chroma_int";
+    if (outW != cropW || outH != cropH) {
+        // Scaling straight RGBA would pull the color of fully transparent neighbours into the edges: scale premultiplied.
+        const std::wstring sep = pre.empty() ? L"" : L",";
+        pre += sep + (m_alpha ? L"format=gbrap16le,premultiply=inplace=1," : L"") + L"scale=" + std::to_wstring(outW) + L":" + std::to_wstring(outH) +
+               L":flags=lanczos+accurate_rnd+full_chroma_int" + (m_alpha ? L",unpremultiply=inplace=1,format=rgba" : L"");
+    }
 
     std::wstring args = L"-hide_banner -loglevel warning -y -f rawvideo -pix_fmt ";
     args += m_alpha ? L"rgba" : L"rgb24";

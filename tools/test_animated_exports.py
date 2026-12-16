@@ -374,6 +374,28 @@ def main():
     assert apng_info(export(seq, root / "a3.png", "apng", "loops=3"))["plays"] == 3
     ai = apng_info(export(seq, root / "a4.png", "apng", "fps=10"))
     assert ai["frames"] == 3 and all(abs(d - 0.1) < 1e-6 for d in ai["delays"]), ai
+    # scaling keeps transparency clean: an opaque white shape on a transparent black surround, scaled to 50%, has soft
+    # edges in alpha only; the color of an edge pixel must stay white (no dark halo from the transparent neighbours)
+    halo = root / "halo"
+    halo.mkdir()
+    for f in range(2):
+        rows = [bytearray(b"\x00\x00\x00\x00" * W) for _ in range(H)]
+        for y in range(9, 37):
+            for x in range(9, 37):
+                rows[y][4 * x:4 * x + 4] = bytes((255, 255, 255, 255))
+        rows[20][4 * 20:4 * 20 + 4] = bytes((250 - 5 * f, 250, 250, 255))   # frames must differ: identical ones are merged into one
+        write_png(halo / f"halo.{1001 + f}.png", W, H, rows)
+    export(halo, root / "halo.png", "apng", "alpha=keep,scale=50,loops=1")
+    dec = subprocess.run([str(ffmpeg), "-v", "error", "-i", str(root / "halo.png"), "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+                         capture_output=True, check=True, timeout=60).stdout
+    hw, hh = W // 2, H // 2
+    assert len(dec) == hw * hh * 4 * 2, "scaled APNG size %d" % len(dec)
+    edge = [dec[i:i + 4] for i in range(0, hw * hh * 4, 4) if 0 < dec[i + 3] < 255]
+    visible = [p for p in edge if p[3] >= 32]   # at an alpha of a few levels the color is below what 8 bits can hold
+    assert edge, "the scaled shape must have soft alpha edges"
+    solid = sorted(dec[i] for i in range(0, hw * hh * 4, 4) if dec[i + 3] == 255)
+    white = solid[len(solid) // 2]   # the view transform maps the white of the source to this level
+    assert visible and all(min(p[:3]) >= white - 16 for p in visible), "edge pixels of a scaled transparent export picked up color from transparent neighbours: " + str(min(visible, key=lambda p: min(p[:3])))
     # opaque over a color: alpha is gone, the transparent corner is the color, opaque pixels are untouched
     dec = decode(export(seq, root / "ao.png", "apng", "alpha=opaque,background=#102030"))
     assert px(dec, 0, W - 5, 4) == (16, 32, 48, 255)
