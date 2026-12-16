@@ -12,22 +12,22 @@ La priorità è aggiungere strumenti di finitura e un color grade con profondit�
 - [x] Vignettatura — GPU, ancorata al frame sorgente.
 - [x] Grana animata — GPU, seed e numero del frame sorgente.
 - [x] Debanding — prima versione globale GPU.
-- [ ] Dithering di uscita.
+- [x] Dithering di uscita - prima versione: rumore triangolare o pattern ordinato 8x8, nel pannello Finitura, con anteprima della profondita di uscita. Non si applica a EXR, output lineare e alpha; nei codec video, sotto il 100% di scala l'effetto si attenua.
 - [x] Maschere comuni a tutti i filtri - prima versione con Cryptomatte, alpha, luma/AOV e sequenze esterne; maschera per tipo di filtro, condivisa tra le sue istanze AOV.
-- [x] Export di sequenze immagini — PNG/TIFF 16 bit, EXR half/float; ripresa automatica ancora da aggiungere.
-- [ ] Export di GIF, APNG e WebP animati.
+- [x] Export di sequenze immagini — PNG/TIFF 16 bit, EXR half/float; ripresa automatica aggiunta: i file finiti si saltano e si rendono solo i frame mancanti. Le cartelle esportate da versioni precedenti non hanno il file di descrizione e non si possono riprendere.
+- [x] Export di GIF, APNG e WebP animati - prima versione nella finestra di export filmati e nella conversione batch, con opzioni da riga di comando. GIF a 256 colori con trasparenza solo on/off e tempi in 1/100 s; APNG e WebP con alpha completo. Nessuna stima del peso del file prima della codifica.
 - [x] Undo/Redo — parametri colore, filtri, maschere e stack; 100 azioni.
-- [ ] Deflicker.
+- [x] Deflicker - prima versione: analisi su richiesta, finestra, intensita e limite in stop, luminanza o per canale, bypass. Maschera di misura non ancora disponibile (la misura usa i mezzitoni di tutto il frame); non applicato nella conversione batch di piu sequenze.
 - [x] Salvataggio e apertura di progetti in un formato dedicato (.lbsp v1).
-- [ ] Coda di consegne multiple.
-- [ ] Cache persistente su disco.
+- [x] Coda di consegne multiple - prima versione: job con aspetto congelato, template di nome e cartella, rifiuto delle collisioni, esecuzione da finestra e da riga di comando (--run-deliveries). I job girano uno alla volta, senza concorrenza.
+- [x] Cache persistente su disco - prima versione: proxy, frame PNG/TIFF e risultati di denoise, Bloom&Glare, defirefly e motion blur, piu il movimento stimato. Limite di spazio, cartella e pulizia nelle impostazioni. L'EXR a piena risoluzione non viene salvato; denoise OptiX temporale e frame demo di Bloom non sono in cache.
 - [x] Selettore di sfondo per verifica dell'alpha — nero, bianco, colore, checkerboard e riferimento.
 - [x] Reframe interattivo - crop, scala, offset, rotazione e risoluzione di uscita; prima versione manuale.
 - [x] Doppio schermo - video sul principale, controlli sul secondo, monitor selezionabili e ritorno alla finestra singola.
-- [ ] Motion blur da motion vector oppure da movimento stimato tra i frame, anche senza pass dedicato.
+- [x] Motion blur da motion vector oppure da movimento stimato tra i frame, anche senza pass dedicato - prima versione. Stima su CPU, NVIDIA Optical Flow non ancora usato; con il movimento stimato i bordi degli oggetti veloci possono essere frastagliati e gli oggetti piccoli e veloci possono sfuggire.
 - [ ] Retime e slow motion, anche con interpolazione optical flow.
-- [ ] Rilevamento e navigazione degli stacchi.
-- [ ] Miniature sulla timeline.
+- [x] Rilevamento e navigazione degli stacchi - prima versione: tagli, dissolvenze e salti di numerazione, conferma manuale, marker sulla timeline, PageUp/PageDown. Miniature dei segmenti non fatte; i confini confermati sono rispettati da denoise temporale, deflicker e motion blur.
+- [x] Miniature sulla timeline - prima versione: anteprima sotto il cursore e filmstrip sopra la timeline, create in background solo per i frame visibili. Mostrano la sorgente con la vista corrente, senza grade, filtri, maschere e stack AOV; restano solo in memoria (circa 32 MB).
 - [ ] Visualizzazione degli AOV tecnici, con priorità secondaria.
 - [ ] Export multiplo di matte e oggetti Cryptomatte, con priorità secondaria.
 - [ ] Marker e annotazioni di review, con priorità secondaria.
@@ -511,8 +511,8 @@ La proposta HDR richiede uno studio del backend: [Microsoft documenta capacità 
 3. Implementare maschere comuni e nucleo del Color Grade: bilanciamento, tono, curve, saturazione, Color Mixer e ruote.
 4. Aggiungere Sharpen, Defirefly e Debanding, verificando alpha, HDR e stabilità sulle sequenze.
 5. Aggiungere Vignettatura e Grana; completare colore selettivo, texture/clarity e interazione del grade.
-6. Implementare cache persistente, export di sequenze immagini, coda di consegne multiple e Deflicker, completando il ripristino del progetto e la gestione dei risultati temporali. Integrare dithering finale ed export GIF/APNG/WebP animati nelle consegne; aggiungere miniature timeline con priorità al frame principale e verificare hit/miss a ogni integrazione.
-7. Aggiungere rilevamento/navigazione degli stacchi e integrare i confini nei filtri temporali. Integrare motion blur con vettori forniti e stima del movimento senza pass, quindi retime e slow motion, sfruttando maschere e cache comuni. Confrontare qualità/tempi dei motori, seek e playback inverso; lo stadio di benchmark della prima fase può procedere prima dei filtri completi.
+6. Fatto: cache persistente, export di sequenze immagini con ripresa, coda di consegne multiple, Deflicker, dithering finale, export GIF/APNG/WebP animati nelle consegne e miniature timeline, ciascuno in prima versione. Restano aperti la maschera di misura del Deflicker, la stima del peso dei file animati e le misure hit/miss sistematiche a ogni integrazione.
+7. Fatto: rilevamento/navigazione degli stacchi con confini integrati nei filtri temporali, e motion blur con vettori forniti o stima del movimento senza pass. Restano retime e slow motion, da costruire sulle stesse maschere e sulla cache comune, con l'eventuale uso di NVIDIA Optical Flow per il motion blur e le miniature dei segmenti degli stacchi. Confrontare qualità/tempi dei motori, seek e playback inverso; lo stadio di benchmark della prima fase può procedere prima dei filtri completi.
 8. Aggiungere visualizzazione degli AOV tecnici, export multiplo Cryptomatte, marker e annotazioni dopo le funzioni principali, rispettando la priorità secondaria assegnata.
 9. Valutare autosave, preset riutilizzabili, snapshot e le altre nuove proposte in base ai benefici e alle misure di apertura. Tracking e le nuove estensioni non diventano approvati solo perché sfruttano il lavoro sul movimento.
 
@@ -658,3 +658,29 @@ Verifiche: cinque suite CTest, casi GPU quadrato/verticale/orizzontale e 9:16 se
 Il video si apre in una finestra Windows con barra del titolo e comandi per ridurre, ingrandire e chiudere. Occupa inizialmente l'area di lavoro del monitor selezionato, lasciando libera la barra delle applicazioni; si puo spostare e ridimensionare. Anche il riposizionamento dopo un cambio di configurazione usa l'area di lavoro. Gestito il rettangolo suggerito da Windows al cambio DPI.
 
 Build Release e test del doppio schermo superati, inclusa la verifica sui monitor disponibili che la finestra abbia i normali bordi e rimanga dentro l'area di lavoro. Conservati i test di apertura a viewer vuoto, caricamento successivo, chiusura/riapertura e stato del progetto.
+
+
+### Blocco di nove funzioni: stacchi, miniature, motion blur, deflicker, dither, formati animati, consegne, cache su disco, ripresa export - 17 dicembre 2026
+
+Nove funzioni in prima versione, tutte nel ramo dev-1.9.
+
+- **Miniature sulla timeline:** anteprima sotto il cursore (attiva) e filmstrip sopra la timeline (spenta). Creazione in background, solo per i frame visibili; in pausa durante export, batch e playback. Nessun costo con le due opzioni spente.
+- **Stacchi:** finestra Shots con analisi su richiesta di tagli, dissolvenze e salti di numerazione; sensibilita, conferma/rifiuto, marker sulla timeline, PageUp/PageDown, impostazione di In/Out sullo shot. Salvati nel progetto. I confini confermati sono rispettati da denoise OptiX temporale, deflicker e motion blur.
+- **Motion blur:** da vettori forniti o da movimento stimato su CPU; angolo e posizione dell'otturatore, intensita, campioni, raggio massimo, qualita della stima. Non attraversa stacchi, salti di numerazione e estremi della sequenza. Dopo denoise e defirefly, prima di Bloom&Glare. Limite: NVIDIA Optical Flow non ancora usato; la stima e meno pulita dei vettori resi.
+- **Deflicker:** analisi su richiesta, finestra, intensita, limite in stop, luminanza o per canale, bypass, grafico. Misure salvate nel progetto. Limite: la maschera di misura non e ancora disponibile; i frame non analizzati non hanno correzione.
+- **Dithering di uscita:** rumore triangolare o pattern 8x8, nel pannello Finitura; anteprima a 8, 10 e 6 bit. Non si applica a EXR, output lineare e alpha.
+- **GIF, APNG e WebP animati:** nella finestra di export filmati, nella conversione batch e da riga di comando (--codec, --anim). Trasparenza scelta in modo esplicito, palette globale o per frame, limiti di frame e dimensioni con messaggio chiaro.
+- **Coda di consegne:** job con aspetto congelato, template di nome, rifiuto delle collisioni, esecuzione da finestra e con --run-deliveries; coda salvata nel progetto, mai avviata all'apertura.
+- **Cache su disco:** proxy, frame PNG/TIFF e risultati dei filtri, piu il movimento stimato; chiavi su file sorgente e parametri, pulizia delle voci meno usate. Su un test 4K il PNG a 16 bit passa da 990 ms di decodifica a 92 ms dalla cache; un progetto con defirefly mostra la prima immagine in circa 0.6 s invece di 1.7 s.
+- **Ripresa dell'export di immagini:** casella nel dialogo e --image-resume; file finiti saltati, descrizione dell'export accanto ai frame per rifiutare impostazioni diverse.
+
+**Correzioni trasversali emerse nella revisione:** le nove funzioni sono state sviluppate in parallelo e poi unite; una revisione del codice unito ha trovato difetti nelle interazioni, tutti corretti con un controllo automatico dove possibile.
+
+- Confermare, aggiungere o togliere uno stacco ora ricalcola il piano di decodifica anche per il motion blur con movimento stimato; prima i confini vecchi restavano in uso, anche in export e tra job della coda.
+- Il deflicker viene applicato anche ai job della coda di consegne, come in un export diretto; resta escluso solo dalla conversione batch di piu sequenze. Se alcuni frame non hanno correzione, il job termina con una nota nel messaggio e nel log.
+- La ripresa dell'export di immagini confronta l'intero aspetto dello shot, compresi motion blur, denoise, bloom, layer dello stack e stacchi confermati.
+- Un'analisi di stacchi o deflicker che termina durante un export viene acquisita solo alla fine dell'export, cosi tutti i frame usano gli stessi dati.
+- Export animati con trasparenza e ridimensionamento: scala su colore premoltiplicato, per non sporcare i bordi con il colore dei pixel trasparenti.
+- Il file di palette della GIF viene eliminato anche quando la seconda passata non parte; le maschere di dither e deflicker non disattivano piu l'anteprima rapida del bloom.
+
+**Verifica:** build Release riuscita, 11 test unitari e 11 script di integrazione superati sul ramo unito. Tempo fino a "first frame presented" su sequenza EXR 1080p, 30 esecuzioni alternate: 1.8.1 mediana 367 ms, dev-1.9 mediana 366 ms. Non verificati a schermo da una persona: tooltip di anteprima, pannelli Deflicker e Motion blur, finestre Stacchi e Consegne, resa visiva di GIF/WebP. Soglie degli stacchi e qualita di deflicker e motion blur provate solo su sequenze generate.

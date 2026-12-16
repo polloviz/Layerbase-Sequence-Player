@@ -11,3 +11,4 @@ third_party/optix/
 ROADMAP.md
 # Agent worktrees and local assistant settings
 .claude/
+__pycache__/
