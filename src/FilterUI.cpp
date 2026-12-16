@@ -621,10 +621,28 @@ BloomSpecPtr App::makeBloomSpec(const std::vector<ExrLayer>& layers, const std::
                 b->key += "|m:q" + ToUtf8(ToLower(m_bloomMaskSeq->directory + L"\\" + m_bloomMaskSeq->displayName()));
             }
             break;
-        case BloomMaskSource::Crypto:   // the selection is in the view's own key already
+        case BloomMaskSource::Crypto:
             if (!stackActive()) {
                 m.source = BloomMaskSource::Crypto;
-                b->key += "|m:c";
+                b->key += "|m:c";   // with a matte in the view the selection is in its own key already
+                // Without one the frame carries no coverage: the mask decodes the Cryptomatte itself,
+                // so the image (and an export) stays unmasked.
+                if (!(m_loadOpts && m_loadOpts->cryptoActive()) && hasCrypto() && !m_cryptoSel.empty()) {
+                    const auto& cryptos = cryptoLayers();
+                    const CryptoLayer& c = cryptos[std::clamp(m_crypto, 0, (int)cryptos.size() - 1)];
+                    auto o = std::make_shared<LoadOptions>();
+                    o->cryptoPart = c.part;
+                    o->cryptoChannels = c.channels;
+                    o->selection = m_cryptoSel;
+                    if (m_matteSeq) o->cryptoFiles = m_matteFiles;
+                    m.layer = o;
+                    uint64_t h = 1469598103934665603ull;   // FNV-1a of the selection
+                    for (uint32_t id : m_cryptoSel) h = (h ^ id) * 1099511628211ull;
+                    char sel[64];
+                    std::snprintf(sel, sizeof(sel), "%d:%zu:%llx", m_crypto, m_cryptoSel.size(), (unsigned long long)h);
+                    b->key += sel;
+                    if (m_matteSeq) b->key += ToUtf8(ToLower(m_matteSeq->directory + L"\\" + m_matteSeq->displayName()));
+                }
             }
             break;
         default:

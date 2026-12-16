@@ -221,8 +221,17 @@ ImagePtr LoadBloomMask(const BloomMask& m, int index, const std::wstring& path, 
                        const LoadPlan& plan, const std::vector<ImagePtr>& decoded)
 {
     switch (m.source) {
-    case BloomMaskSource::Crypto:   // the coverage of the selected IDs is in the alpha of the frame
-        return layer.opts && layer.opts->cryptoActive() ? own : nullptr;
+    case BloomMaskSource::Crypto:   // the coverage of the selected IDs, in the alpha
+        if (layer.opts && layer.opts->cryptoActive()) return own;   // the view shows a matte: already decoded
+        if (m.layer && m.layer->cryptoActive()) {
+            std::wstring matte;
+            if (m.layer->cryptoFiles) {
+                if (index < 0 || index >= (int)m.layer->cryptoFiles->size() || (*m.layer->cryptoFiles)[index].empty()) return nullptr;
+                matte = (*m.layer->cryptoFiles)[index];
+            }
+            return LoadImageFile(path, m.layer.get(), matte);
+        }
+        return nullptr;
     case BloomMaskSource::Layer:
         if (!m.stackKey.empty()) {
             for (size_t j = 0; j < plan.layers.size() && j < decoded.size(); ++j)

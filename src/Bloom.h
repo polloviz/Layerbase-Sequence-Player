@@ -19,7 +19,8 @@ enum class BloomMaskChannel : uint8_t { Luminance = 0, Alpha = 1, Red = 2, Green
 
 struct BloomMask {
     BloomMaskSource source = BloomMaskSource::None;
-    LoadOptionsPtr layer;      // Layer, single view: an EXR layer of the same file
+    LoadOptionsPtr layer;      // Layer, single view: an EXR layer of the same file. Crypto, when the view
+                               // shows no matte: the Cryptomatte and selection to decode on its own
     std::string stackKey;      // Layer, stack: LayerLoad::key of another layer of the plan
     std::shared_ptr<const std::vector<std::wstring>> files;   // Sequence: its file per frame ("" = none)
     BloomMaskChannel channel = BloomMaskChannel::Luminance;   // Crypto: always the alpha (the coverage)
