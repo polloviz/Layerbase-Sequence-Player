@@ -40,8 +40,11 @@ void StoreBlob(const std::string& key, std::vector<uint8_t> meta, std::vector<ui
 ImagePtr LoadImageEntry(const std::string& key);
 void StoreImageEntry(const std::string& key, ImagePtr image);
 
-// While set, writes are dropped when the writer is busy, so it never competes with an export.
+// While exporting fewer writes may wait.
 void SetExporting(bool exporting);
+// While the frame at the playhead is still being decoded the background work waits, so it never
+// slows down the frame that was asked for.
+void SetPaused(bool paused);
 
 struct Stats {
     uint64_t hits = 0, misses = 0, rejected = 0, stored = 0, dropped = 0, bytesRead = 0, bytesWritten = 0;

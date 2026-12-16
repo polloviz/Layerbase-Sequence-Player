@@ -89,6 +89,9 @@ private:
     void workerLoop();
     bool pickWork(int& index, uint64_t& gen);
     size_t distance(int index) const;
+    void updateDiskPause();   // m_mutex held
+
+    bool m_diskPaused = false;
 
     mutable std::mutex m_mutex;
     std::condition_variable m_cv;

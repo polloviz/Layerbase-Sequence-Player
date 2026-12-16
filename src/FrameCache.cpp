@@ -307,6 +307,7 @@ void FrameCache::setSequence(std::shared_ptr<const Sequence> seq)
         m_direction = 1;
         m_rangeStart = 0;
         m_rangeEnd = m_seq ? std::max(0, m_seq->count() - 1) : 0;
+        updateDiskPause();
     }
     m_cv.notify_all();
 }
@@ -330,6 +331,7 @@ void FrameCache::remap(std::shared_ptr<const Sequence> seq, const std::vector<in
         m_rangeEnd = std::min(m_rangeEnd, m_seq ? std::max(0, m_seq->count() - 1) : 0);
         m_rangeStart = std::min(m_rangeStart, m_rangeEnd);
         m_playhead = std::clamp(m_playhead, m_rangeStart, m_rangeEnd);
+        updateDiskPause();
     }
     m_cv.notify_all();
 }
@@ -347,6 +349,7 @@ void FrameCache::clear()
     m_frames.clear();
     m_inflight.clear();
     m_used = 0;
+    updateDiskPause();
     m_cv.notify_all();
 }
 
@@ -387,6 +390,7 @@ void FrameCache::setPlan(LoadPlanPtr plan)
                 ++it;
             }
         }
+        updateDiskPause();
     }
     m_cv.notify_all();
 }
@@ -412,6 +416,7 @@ void FrameCache::setPlayhead(int index, int direction, int rangeStart, int range
         m_rangeStart = rangeStart;
         m_rangeEnd = rangeEnd;
         m_wrap = wrap;
+        updateDiskPause();
     }
     m_cv.notify_all();
 }
@@ -435,6 +440,17 @@ size_t FrameCache::usedBytes() const
 {
     std::lock_guard lock(m_mutex);
     return m_used;
+}
+
+// Disk cache writes wait while the frame at the playhead is missing (it is being decoded).
+void FrameCache::updateDiskPause()
+{
+    auto it = m_frames.find(m_playhead);
+    const bool paused = m_seq && !m_seq->empty() && m_plan && m_playhead >= m_rangeStart && m_playhead <= m_rangeEnd &&
+                        (it == m_frames.end() || !it->second->complete());
+    if (paused == m_diskPaused) return;
+    m_diskPaused = paused;
+    DiskCache::SetPaused(paused);
 }
 
 // Position of a frame in look-ahead order (0 = playhead). Out of range = max.
@@ -521,6 +537,7 @@ void FrameCache::workerLoop()
         m_used += set->bytes;
         if (AllValid(set->images)) m_frameEstimate = std::max(m_frameEstimate, set->bytes);
         slot = std::move(set);
+        updateDiskPause();
         auto cb = m_onFrameReady;
         lock.unlock();
         if (cb) cb();

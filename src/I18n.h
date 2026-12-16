@@ -716,7 +716,7 @@ enum class Lang { English = 0, Italian = 1 };
     X(DiskCacheClear,     "Clear cache", "Svuota cache") \
     X(DiskCacheMeasuring, "Measuring...", "Misurazione in corso...") \
     X(DiskCacheUsage,     "%.2f GB in %llu files", "%.2f GB in %llu file") \
-    X(DiskCacheStats,     "This session: %llu images read from the cache, %llu not in it, %.0f MB read, %.0f MB written", "In questa sessione: %llu immagini lette dalla cache, %llu assenti, %.0f MB letti, %.0f MB scritti") \
+    X(DiskCacheStats,     "This session: %llu found, %llu missing, %.0f MB read, %.0f MB written", "In questa sessione: %llu trovate, %llu mancanti, %.0f MB letti, %.0f MB scritti") \
     X(DiskCacheUnwritable, "The cache folder cannot be written: the cache stays off until the folder or the settings change.", "Impossibile scrivere nella cartella della cache: la cache resta spenta finché non cambi la cartella o le impostazioni.") \
     X(BloomReset,       "Reset", "Ripristina")
 

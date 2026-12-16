@@ -5,10 +5,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
 #include <mutex>
+#include <new>
 #include <thread>
 #include <windows.h>
 
@@ -136,7 +138,7 @@ struct State {
     int failures = 0;          // consecutive failed writes
     std::deque<Task> queue;
     size_t queuedBytes = 0;
-    bool busy = false, quit = false, exporting = false;
+    bool busy = false, quit = false, exporting = false, paused = false;
     std::thread thread;
     // Approximate size of the folder: measured by the first sweep, then grown by our writes.
     bool totalKnown = false;
@@ -452,7 +454,9 @@ void WorkerLoop()
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);   // lowest CPU and I/O priority
     std::unique_lock lock(g.mutex);
     while (true) {
-        g.cv.wait(lock, [] { return g.quit || !g.queue.empty(); });
+        // A pause that lasts (a frame that never arrives) does not hold the writes forever.
+        if (!g.cv.wait_for(lock, std::chrono::seconds(3), [] { return g.quit || (!g.queue.empty() && !g.paused); }) && g.queue.empty())
+            continue;
         if (g.quit && (g.queue.empty() || g_abort)) break;
         Task t = std::move(g.queue.front());
         g.queue.pop_front();
@@ -515,7 +519,7 @@ void WorkerLoop()
         }
         lock.lock();
         g.busy = false;
-        if (t.kind == Task::Clear || t.kind == Task::Measure) g.usage.measuring = false;
+        if (t.kind == Task::Measure) g.usage.measuring = false;
     }
 }
 
@@ -605,8 +609,13 @@ bool LoadBlob(const std::string& key, std::vector<uint8_t>* meta, std::vector<ui
     Reader r;
     Reader::Result result = r.open(path, key);
     if (result == Reader::Ok) {
-        data.resize(size_t(r.dataSize()));
-        if (r.data(data.data())) {
+        bool ok = false;
+        try {
+            data.resize(size_t(r.dataSize()));
+            ok = r.data(data.data());
+        } catch (const std::bad_alloc&) {
+        }
+        if (ok) {
             if (meta) *meta = r.meta();
             r.touch();
         } else {
@@ -637,9 +646,14 @@ ImagePtr LoadImageEntry(const std::string& key)
 {
     if (!Active()) return nullptr;
     const std::wstring path = ResolvedFolder() + L"\\" + FromUtf8(EntryName(key));
-    Reader::Result result;
+    Reader::Result result = Reader::Rejected;
     uint64_t bytes = 0;
-    ImagePtr img = ReadImage(path, key, result, bytes);
+    ImagePtr img;
+    try {
+        img = ReadImage(path, key, result, bytes);
+    } catch (const std::bad_alloc&) {   // out of memory for a big frame: decode it instead
+        result = Reader::Rejected;
+    }
     Count(result, bytes);
     return img;
 }
@@ -660,6 +674,16 @@ void SetExporting(bool exporting)
 {
     std::lock_guard lock(g.mutex);
     g.exporting = exporting;
+}
+
+void SetPaused(bool paused)
+{
+    {
+        std::lock_guard lock(g.mutex);
+        if (g.paused == paused) return;
+        g.paused = paused;
+    }
+    if (!paused) g.cv.notify_one();
 }
 
 Stats GetStats()

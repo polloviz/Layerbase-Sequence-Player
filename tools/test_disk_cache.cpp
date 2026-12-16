@@ -197,10 +197,25 @@ void Background()
     const std::wstring dir = g_dir + L"\\async";
     DiskCache::Configure({ true, dir, uint64_t(1) << 30 });
     std::vector<ImagePtr> imgs;
-    for (int i = 0; i < 3; ++i) {
-        imgs.push_back(MakeImage(PixelType::F32, i == 1, 300, 200, 50 + i, true));
-        DiskCache::StoreImageEntry("async|" + std::to_string(i), imgs.back());
-    }
+    for (int i = 0; i < 3; ++i) imgs.push_back(MakeImage(PixelType::F32, i == 1, 300, 200, 50 + i, true));
+    auto storeAll = [&] { for (int i = 0; i < 3; ++i) DiskCache::StoreImageEntry("async|" + std::to_string(i), imgs[i]); };
+    auto usage = [] {
+        for (int i = 0; i < 500; ++i) {
+            const DiskCache::Usage u = DiskCache::GetUsage();
+            if (u.ready && !u.measuring) return u;
+            Sleep(10);
+        }
+        return DiskCache::Usage{};
+    };
+    // Size on request and clearing run on the background thread, after the queued writes.
+    storeAll();
+    DiskCache::RequestUsage();
+    DiskCache::Usage u = usage();
+    CHECK(u.ready && u.entries == 3 && u.bytes > 3 * 300 * 200 * 16);
+    DiskCache::RequestClear();
+    u = usage();
+    CHECK(u.ready && u.entries == 0 && u.bytes == 0);
+    storeAll();
     SetEnvironmentVariableW(L"SP_TEST_DISK_CACHE_DRAIN", L"1");
     DiskCache::Shutdown();
     for (int i = 0; i < 3; ++i) CHECK(Same(imgs[i], DiskCache::LoadImageEntry("async|" + std::to_string(i))));
