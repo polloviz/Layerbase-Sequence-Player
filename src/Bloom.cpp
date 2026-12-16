@@ -12,7 +12,7 @@
 #include <thread>
 
 // Before the plugin is installed (afterwards its own store address is used).
-const wchar_t* const kBloomStoreUrl = L"https://layerbase.gumroad.com/l/bloomglare";
+const wchar_t* const kBloomStoreUrl = L"https://paologiuliani.gumroad.com/l/bloomglare";
 
 namespace {
 
