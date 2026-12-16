@@ -9,7 +9,7 @@
 
 // Usage:
 //   SequencePlayer.exe [--fps <rate>] [--play] [--proxy 2|4] [--config <file.ocio | ocio://name>] [--display <name>] [--view <name>] [path]
-//   SequencePlayer.exe <path> --export <out.mp4|out.mov> [--codec h264|h265|prores-proxy|prores-lt|prores|prores-hq|prores-4444] [--nvenc] [--alpha [--premultiplied]]
+//   SequencePlayer.exe <path> --export <out.mp4|out.mov> [--codec h264|h265|prores-proxy|prores-lt|prores|prores-hq|prores-4444|gif|apng|webp] [--anim loops=0,colors=256,palette=global|frame,dither=bayer:3,alpha=opaque|keep,background=white|black|viewer|#rrggbb,...] [--nvenc] [--alpha [--premultiplied]]
 //   SequencePlayer.exe --batch <folder> [--out-dir <folder>] [--codec ...] [--nvenc] [--overwrite]   (recursive)
 //   Export and batch: [--aspect 2.39:1|2:1|1.85:1|16:9|4:3|1:1|4:5|9:16 [--bars]] [--burn-in name,frame,timecode,date] [--burn-text "..."]
 //                     [--denoise oidn|oidn-cpu|oidn-gpu|optix|optix-temporal]   (Open Image Denoise must have been downloaded once)
@@ -54,6 +54,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
         else if (a == L"--no-image-alpha") opts.imageExport.alpha=false;
         else if (a == L"--image-premultiplied") opts.imageExport.premultiplied=true;
         else if (a == L"--codec" && i + 1 < argc) opts.exportCodec = ToUtf8(argv[++i]);
+        else if (a == L"--anim" && i + 1 < argc) opts.exportAnim = ToUtf8(argv[++i]);
         else if (a == L"--nvenc") opts.exportHardware = true;
         else if (a == L"--alpha") opts.exportAlpha = true;
         else if (a == L"--premultiplied") opts.exportPremultiplied = true;

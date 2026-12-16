@@ -300,15 +300,25 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         static const struct { const char* name; ExportCodec codec; } codecs[] = {
             { "h264", ExportCodec::H264 }, { "h265", ExportCodec::H265 }, { "prores-proxy", ExportCodec::ProRes422Proxy },
             { "prores-lt", ExportCodec::ProRes422LT }, { "prores", ExportCodec::ProRes422 }, { "prores-hq", ExportCodec::ProRes422HQ },
-            { "prores-4444", ExportCodec::ProRes4444 },
+            { "prores-4444", ExportCodec::ProRes4444 }, { "gif", ExportCodec::Gif }, { "apng", ExportCodec::Apng }, { "webp", ExportCodec::WebP },
         };
         for (auto& c : codecs)
             if (opts.exportCodec == c.name) m_batchOpt.codec = c.codec;
+        bool animBad = false;
+        if (ExportCodecIsAnimated(m_batchOpt.codec)) {   // only what the command line asks for
+            m_batchOpt.anim = AnimatedOptions();
+            double animFps = 0;
+            int animScale = 0;
+            std::string animError;
+            if (!ParseAnimated(opts.exportAnim, m_batchOpt.anim, animFps, animScale, animError)) { Log("batch refused: %s", animError.c_str()); animBad = true; }
+            if (animFps > 0) m_batchOpt.fps = animFps;
+            if (animScale > 0) m_batchOpt.scalePercent = animScale;
+        }
         m_batchOpt.hardware = opts.exportHardware;
         m_batchOpt.alpha = opts.exportAlpha;
         m_batchOpt.premultiplied = opts.exportPremultiplied;
         if (fpsOverride > 0) m_batchOpt.fps = fpsOverride;
-        batchAddPaths({ opts.batchRoot });
+        if (!animBad) batchAddPaths({ opts.batchRoot });
         if (m_batch.empty()) {
             Log("batch: no sequences found in %s", ToUtf8(opts.batchRoot).c_str());
             m_exitCode = 1;
@@ -1513,6 +1523,19 @@ void App::frame()
     if(const auto* dual=_wgetenv(L"SP_TEST_DUAL");dual&&wcsstr(dual,L"deferred")) {
         static bool activated=false;
         if(!activated&&m_framesRendered>=3){activated=true;defer([this]{toggleDualScreen();});}
+    }
+    // Debug: SP_TEST_EXPORT=gif|apng|webp|movie opens the export dialog once the first frame is shown.
+    if (const wchar_t* t = _wgetenv(L"SP_TEST_EXPORT"); t && m_shown && m_shown->valid()) {
+        static bool opened = false;
+        if (!opened && m_framesRendered >= 3) {
+            opened = true;
+            openExportDialog();
+            const std::wstring codec = t;
+            if (codec == L"gif") m_exportOpt.codec = ExportCodec::Gif;
+            else if (codec == L"apng") m_exportOpt.codec = ExportCodec::Apng;
+            else if (codec == L"webp") m_exportOpt.codec = ExportCodec::WebP;
+            m_exportOpt.outputPath = defaultExportPath();
+        }
     }
     m_inFrame = false;
 }
