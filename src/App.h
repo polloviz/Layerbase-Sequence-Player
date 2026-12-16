@@ -293,6 +293,10 @@ private:
     bool loadBloomMaskSequence(const std::wstring& path);
     void clearBloomMaskSequence();
     void drawBloomMask(float fieldX);
+    void drawBloomLicense(float fieldX);
+    // The plugin is in demo mode while it is used: its frames carry a watermark and the player
+    // does not export them.
+    bool bloomBlocksExport() const;
     void bloomSettingsChanged();
     void bloomPreview();                           // while a slider moves: this frame, right away
     void applyBloomPreview();                      // shows the preview until the decoded frame is current
@@ -550,6 +554,11 @@ private:
     std::string m_oidnRemoveError;
     bool m_bloom = false;                       // not saved, like the denoise
     std::string m_bloomLoadError;
+    char m_bloomLicenseKey[96] = {};
+    std::shared_ptr<BloomLicenseJob> m_bloomLicenseJob;   // activation or release in progress
+    bool m_bloomLicenseJobActivates = true;
+    std::string m_bloomLicenseMessage;
+    bool m_bloomLicenseMessageError = false;
     std::unique_ptr<BloomPreview> m_bloomPreview;   // created on the first slider drag
     // Bloom mask. Not saved: it belongs to the opened shot.
     BloomMaskSource m_bloomMaskSource = BloomMaskSource::None;

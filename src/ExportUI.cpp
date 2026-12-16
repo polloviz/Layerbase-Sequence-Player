@@ -93,6 +93,10 @@ void App::openExportDialog()
 
 void App::startExport()
 {
+    if (bloomBlocksExport()) {   // its frames would carry the demo watermark
+        showToast(tr(S::LicExportBlocked), true);
+        return;
+    }
     if(m_shown){const auto size=m_settings.reframe.size(m_shown->fullWidth(),m_shown->fullHeight());m_exportOpt.width=size.first;m_exportOpt.height=size.second;}
     m_exportFinishSettings = m_settings.finishing;
     deriveColorTags(m_exportOpt);

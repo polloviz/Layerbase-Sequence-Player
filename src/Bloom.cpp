@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <cmath>
 #include <mutex>
+#include <thread>
 
-const wchar_t* const kBloomStoreUrl = L"https://layerbase.it";
+// Before the plugin is installed (afterwards its own store address is used).
+const wchar_t* const kBloomStoreUrl = L"https://layerbase.gumroad.com/l/bloomglare";
 
 namespace {
 
@@ -23,6 +25,9 @@ struct Plugin {
     decltype(&lbgGetStatus) getStatus = nullptr;
     decltype(&lbgWarmup) warmup = nullptr;
     decltype(&lbgRelease) release = nullptr;
+    decltype(&lbgGetLicense) getLicense = nullptr;
+    decltype(&lbgActivate) activate = nullptr;
+    decltype(&lbgDeactivate) deactivate = nullptr;
 };
 
 std::mutex g_mutex;          // loading and g_error
@@ -128,7 +133,8 @@ bool LoadBloomPlugin(std::string& err)
     if (!Resolve(lib, p.process, "lbgProcess") || !Resolve(lib, p.processMasked, "lbgProcessMasked") ||
         !Resolve(lib, p.setBackend, "lbgSetBackend") ||
         !Resolve(lib, p.getStatus, "lbgGetStatus") || !Resolve(lib, p.warmup, "lbgWarmup") ||
-        !Resolve(lib, p.release, "lbgRelease")) {
+        !Resolve(lib, p.release, "lbgRelease") || !Resolve(lib, p.getLicense, "lbgGetLicense") ||
+        !Resolve(lib, p.activate, "lbgActivate") || !Resolve(lib, p.deactivate, "lbgDeactivate")) {
         FreeLibrary(lib);
         err = "LayerbaseBloom.dll is incomplete";
         return false;
@@ -187,6 +193,70 @@ void BloomWarmup(const BloomSpec& spec)
 void ReleaseBloom()
 {
     if (const Plugin* p = Loaded()) p->release();
+}
+
+BloomLicense GetBloomLicense()
+{
+    BloomLicense l;
+    if (const Plugin* p = Loaded()) {
+        LbgLicense info{};
+        p->getLicense(&info);
+        l.state = info.state;
+        l.email = info.email;
+        l.licenseId = info.licenseId;
+        l.machineId = info.machineId;
+        l.storeUrl = info.storeUrl;
+        l.expiresAt = info.expiresAt;
+        l.seats = info.seats;
+    }
+    return l;
+}
+
+bool BloomLicensed() { return GetBloomLicense().licensed(); }
+
+namespace {
+
+std::shared_ptr<BloomLicenseJob> RunLicenseJob(std::function<int(std::string&)> call, std::function<void()> wake)
+{
+    auto job = std::make_shared<BloomLicenseJob>();
+    std::thread([job, call = std::move(call), wake = std::move(wake)] {
+        job->result = call(job->detail);
+        job->done = true;
+        if (wake) wake();
+    }).detach();
+    return job;
+}
+
+}  // namespace
+
+std::shared_ptr<BloomLicenseJob> StartBloomActivation(const std::string& key, std::function<void()> wake)
+{
+    const Plugin* p = Loaded();
+    if (!p) return nullptr;
+    auto activate = p->activate;
+    return RunLicenseJob(
+        [activate, key](std::string& detail) {
+            char buf[128] = {};
+            const int r = activate(key.c_str(), buf, (int32_t)sizeof(buf));
+            detail = buf;
+            return r;
+        },
+        std::move(wake));
+}
+
+std::shared_ptr<BloomLicenseJob> StartBloomDeactivation(std::function<void()> wake)
+{
+    const Plugin* p = Loaded();
+    if (!p) return nullptr;
+    auto deactivate = p->deactivate;
+    return RunLicenseJob(
+        [deactivate](std::string& detail) {
+            char buf[128] = {};
+            const int r = deactivate(buf, (int32_t)sizeof(buf));
+            detail = buf;
+            return r;
+        },
+        std::move(wake));
 }
 
 BloomStatus GetBloomStatus()

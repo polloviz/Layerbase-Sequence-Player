@@ -78,6 +78,10 @@ void App::startBatch()
 {
     // Open Image Denoise not downloaded yet: ask first, the batch starts once it is installed.
     if (m_settings.batchDenoise && !requireDenoiser([this] { startBatch(); })) return;
+    if (bloomBlocksExport()) {   // every sequence opens with the view's bloom: demo frames
+        showToast(tr(S::LicExportBlocked), true);
+        return;
+    }
     for (auto& it : m_batch) {
         if (it.include) it.state = BatchItem::State::Pending;
         it.message.clear();
@@ -144,7 +148,7 @@ void App::processBatch()
         startExport();
         if (!m_exporter) {
             it.state = BatchItem::State::Failed;
-            it.message = "FFmpeg";
+            it.message = bloomBlocksExport() ? tr(S::LicExportBlocked) : "FFmpeg";
             return;
         }
         m_batchAwaitingResult = true;

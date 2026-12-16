@@ -651,6 +651,35 @@ enum class Lang { English = 0, Italian = 1 };
     X(BloomTargetGlare, "Glare only", "Solo glare") \
     X(BloomMaskTargetHint, "Limiting only one of the two costs a second convolution.", "Limitarne solo uno dei due richiede una seconda convoluzione.") \
     X(ReplaceBloomMask, "Bloom mask sequence", "Sequenza maschera del bloom") \
+    X(LicTitle,         "License", "Licenza") \
+    X(LicHint,          "One license covers Layerbase Bloom&Glare in Sequence Player and in After Effects. A computer takes one seat for both. The license is checked offline; the plugin renews it by itself every few months, and keeps working for 30 days without a connection after that.", "Una licenza copre Layerbase Bloom&Glare in Sequence Player e in After Effects. Un computer occupa un solo posto per entrambi. La licenza è verificata offline; il plugin la rinnova da solo ogni qualche mese e, dopo, continua a funzionare per 30 giorni senza connessione.") \
+    X(LicMachine,       "Computer ID (for support):", "ID del computer (per l'assistenza):") \
+    X(LicDemo,          "Demo: the frames carry a watermark and exports are disabled.", "Demo: i frame hanno un watermark e gli export sono disattivati.") \
+    X(LicExpired,       "The license has not been renewed for a long time: connect to the internet and activate it again.", "La licenza non viene rinnovata da molto tempo: collegati a internet e attivala di nuovo.") \
+    X(LicLicensedTo,    "Licensed to %s", "Licenza di %s") \
+    X(LicGrace,         "Offline: the license renews itself once the network is back.", "Offline: la licenza si rinnova da sola quando torna la rete.") \
+    X(LicKey,           "Key", "Chiave") \
+    X(LicActivate,      "Activate", "Attiva") \
+    X(LicWorking,       "Please wait...", "Attendere...") \
+    X(LicBuy,           "Buy a license...", "Acquista una licenza...") \
+    X(LicDeactivate,    "Release this computer", "Libera questo computer") \
+    X(LicDeactivateHint, "Frees this computer's seat, so the license can be activated on another one. Here the plugin goes back to demo mode.", "Libera il posto di questo computer, così la licenza può essere attivata su un altro. Qui il plugin torna in modalità demo.") \
+    X(LicOk,            "Done.", "Fatto.") \
+    X(LicActivated,     "License activated. Thank you!", "Licenza attivata. Grazie!") \
+    X(LicReleased,      "This computer's seat was released: the license can now be activated on another computer.", "Il posto di questo computer è stato liberato: ora la licenza può essere attivata su un altro computer.") \
+    X(LicEmptyKey,      "Enter the license key from your Gumroad receipt.", "Inserisci la chiave di licenza della ricevuta Gumroad.") \
+    X(LicInvalidKey,    "This license key was not recognised: check it against your Gumroad receipt.", "Chiave di licenza non riconosciuta: controllala sulla ricevuta Gumroad.") \
+    X(LicRefunded,      "This purchase was refunded: the license is no longer valid.", "L'acquisto è stato rimborsato: la licenza non è più valida.") \
+    X(LicSeatLimit,     "This license is already active on the maximum number of computers. Release it on a computer you no longer use.", "Questa licenza è già attiva sul numero massimo di computer. Liberala su un computer che non usi più.") \
+    X(LicSubscriptionEnded, "The subscription for this license has ended.", "L'abbonamento di questa licenza è terminato.") \
+    X(LicPaymentFailed, "The last payment for this license did not go through.", "L'ultimo pagamento di questa licenza non è andato a buon fine.") \
+    X(LicStoreUnavailable, "The store could not be reached to check the key: try again in a few minutes.", "Il negozio non è raggiungibile per verificare la chiave: riprova tra qualche minuto.") \
+    X(LicNetwork,       "The activation server could not be reached: check the internet connection and try again.", "Il server di attivazione non è raggiungibile: controlla la connessione a internet e riprova.") \
+    X(LicRejected,      "The license was rejected by this version of the plugin.", "La licenza è stata rifiutata da questa versione del plugin.") \
+    X(LicDisk,          "The license could not be saved on this computer.", "Non è stato possibile salvare la licenza su questo computer.") \
+    X(LicNoLicense,     "There is no license on this computer to release.", "Su questo computer non c'è nessuna licenza da liberare.") \
+    X(LicOther,         "Activation failed", "Attivazione non riuscita") \
+    X(LicExportBlocked, "Layerbase Bloom&Glare is in demo mode: activate a license (Filters, Bloom tab) or switch the filter off to export.", "Layerbase Bloom&Glare è in modalità demo: attiva una licenza (Filtri, scheda Bloom) oppure spegni il filtro per esportare.") \
     X(BloomNotInstalled, "The Layerbase Bloom&Glare plugin is not installed.", "Il plugin Layerbase Bloom&Glare non è installato.") \
     X(BloomGet,         "Get Layerbase Bloom&Glare...", "Ottieni Layerbase Bloom&Glare...") \
     X(BloomIntensity,   "Intensity", "Intensità") \

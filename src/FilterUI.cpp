@@ -13,6 +13,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace {
 
@@ -587,6 +588,8 @@ BloomSpecPtr App::makeBloomSpec(const std::vector<ExrLayer>& layers, const std::
                   p.kernelScale, p.coreStrength, p.haloStrength, p.glare, p.glare ? p.starRays : 0, p.glareStrength,
                   p.starSharpness, p.rayTaper, p.starRotationDeg, p.glareThreshold, p.proxySize, p.padding, p.output);
     b->key = key;
+    // Demo frames carry the plugin's watermark: once licensed they must be made again.
+    if (!BloomLicensed()) b->key += "|demo";
 
     // A requested but unavailable mask remains enabled with zero coverage.
     BloomMask& m = b->mask;
@@ -678,6 +681,85 @@ void App::stackSetBloom(int index, bool on)
 void App::bloomSettingsChanged()
 {
     if (bloomInUse()) applyLoadPlan();
+}
+
+// ---------------------------------------------------------------------------
+// Bloom license: kept by the plugin, which marks its frames while it has none
+
+bool App::bloomBlocksExport() const { return bloomInUse() && BloomPluginLoaded() && !BloomLicensed(); }
+
+void App::drawBloomLicense(float fieldX)
+{
+    const float s = m_dpiScale;
+    // The panel opens the plugin to read its license: only when it is shown, never at startup.
+    if (!requireBloomPlugin()) return;
+    const BloomLicense lic = GetBloomLicense();
+
+    // A finished activation or release: its message, and the frames made again (with or
+    // without the watermark).
+    if (m_bloomLicenseJob && m_bloomLicenseJob->done) {
+        const int r = m_bloomLicenseJob->result;
+        static const S kMessages[] = { S::LicOk, S::LicEmptyKey, S::LicInvalidKey, S::LicRefunded, S::LicSeatLimit,
+                                       S::LicSubscriptionEnded, S::LicPaymentFailed, S::LicStoreUnavailable, S::LicNetwork,
+                                       S::LicRejected, S::LicDisk, S::LicNoLicense, S::LicOther };
+        m_bloomLicenseMessageError = r != LBG_RESULT_OK;
+        if (r == LBG_RESULT_OK) m_bloomLicenseMessage = tr(m_bloomLicenseJobActivates ? S::LicActivated : S::LicReleased);
+        else m_bloomLicenseMessage = tr(kMessages[std::clamp(r, 0, (int)std::size(kMessages) - 1)]);
+        if (r == LBG_RESULT_OTHER && !m_bloomLicenseJob->detail.empty()) m_bloomLicenseMessage += " (" + m_bloomLicenseJob->detail + ")";
+        if (r == LBG_RESULT_OK) {
+            std::memset(m_bloomLicenseKey, 0, sizeof(m_bloomLicenseKey));
+            bloomSettingsChanged();
+        }
+        m_bloomLicenseJob.reset();
+    }
+    const bool busy = m_bloomLicenseJob != nullptr;
+
+    bool unused = false;
+    const std::string info = std::string(tr(S::LicHint)) + "\n\n" + tr(S::LicMachine) + " " + lic.machineId;
+    if (SubSection("license", tr(S::LicTitle), nullptr, info.c_str(), unused, !lic.licensed())) {
+        ImGui::Indent(6 * s);
+        auto wake = [hwnd = m_hwnd] { PostMessageW(hwnd, WM_NULL, 0, 0); };
+        if (lic.licensed()) {
+            ImGui::TextWrapped(tr(S::LicLicensedTo), lic.email.c_str());
+            if (lic.state == LBG_LICENSE_GRACE) ImGui::TextColored(kWarn, "%s", tr(S::LicGrace));
+            ImGui::BeginDisabled(busy);
+            if (ImGui::Button(busy ? tr(S::LicWorking) : tr(S::LicDeactivate))) {
+                m_bloomLicenseMessage.clear();
+                m_bloomLicenseJobActivates = false;
+                m_bloomLicenseJob = StartBloomDeactivation(wake);
+            }
+            ImGui::EndDisabled();
+            Info(tr(S::LicDeactivateHint));
+        } else {
+            ImGui::PushStyleColor(ImGuiCol_Text, kWarn);
+            ImGui::TextWrapped("%s", tr(lic.state == LBG_LICENSE_EXPIRED ? S::LicExpired : S::LicDemo));
+            ImGui::PopStyleColor();
+            Label(tr(S::LicKey));
+            ImGui::SameLine(fieldX);
+            ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - InfoSpace());
+            ImGui::BeginDisabled(busy);
+            const bool enter = ImGui::InputTextWithHint("##lickey", "XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX", m_bloomLicenseKey,
+                                                        sizeof(m_bloomLicenseKey), ImGuiInputTextFlags_EnterReturnsTrue);
+            ImGui::PushStyleColor(ImGuiCol_Button, kAccentButton);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kAccentButtonHover);
+            const bool activate = ImGui::Button(busy ? tr(S::LicWorking) : tr(S::LicActivate));
+            ImGui::PopStyleColor(2);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button(tr(S::LicBuy))) OpenUrl(FromUtf8(lic.storeUrl.empty() ? ToUtf8(kBloomStoreUrl) : lic.storeUrl).c_str());
+            if ((activate || enter) && !busy) {
+                m_bloomLicenseMessage.clear();
+                m_bloomLicenseJobActivates = true;
+                m_bloomLicenseJob = StartBloomActivation(m_bloomLicenseKey, wake);
+            }
+        }
+        if (!m_bloomLicenseMessage.empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, m_bloomLicenseMessageError ? kErr : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::TextWrapped("%s", m_bloomLicenseMessage.c_str());
+            ImGui::PopStyleColor();
+        }
+        ImGui::Unindent(6 * s);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -852,6 +934,7 @@ void App::drawBloomSection()
         ImGui::SameLine(fieldX);
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - InfoSpace());
     };
+    drawBloomLicense(fieldX);
     // The current frame follows the slider at once; every frame is redone on release. Ctrl+click
     // types a value, which may go past the slider range (not below `minimum`).
     auto slider = [&](const char* label, const char* id, float* v, float lo, float hi, const char* fmt, bool log,

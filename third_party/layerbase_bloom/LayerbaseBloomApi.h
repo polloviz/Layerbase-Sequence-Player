@@ -71,6 +71,43 @@ LBG_API int32_t lbgProcessMasked(const float* in, float* out, int32_t width, int
                                  const LbgParams* p, char* err, int32_t errSize);
 LBG_API void lbgSetBackend(int32_t backend);
 LBG_API void lbgGetStatus(LbgStatus* s);
+// --- License -----------------------------------------------------------------------------------
+// Without a license (or past its grace period) every processed frame carries a watermark.
+
+enum { LBG_LICENSE_NONE = 0, LBG_LICENSE_ACTIVE = 1, LBG_LICENSE_GRACE = 2, LBG_LICENSE_EXPIRED = 3 };
+
+typedef struct LbgLicense {
+    int32_t state;            // LBG_LICENSE_*; ACTIVE and GRACE are licensed
+    char email[128];
+    char licenseId[32];       // names the sale (not the key), for support
+    int64_t expiresAt;        // unix seconds; renewed automatically before that
+    int32_t seats;
+    char machineId[72];       // this computer, as the activation server knows it
+    char storeUrl[160];       // where to buy
+} LbgLicense;
+
+// What lbgActivate / lbgDeactivate came to. Hosts show their own words for each.
+enum {
+    LBG_RESULT_OK = 0,
+    LBG_RESULT_EMPTY_KEY = 1,
+    LBG_RESULT_INVALID_KEY = 2,
+    LBG_RESULT_REFUNDED = 3,
+    LBG_RESULT_SEAT_LIMIT = 4,
+    LBG_RESULT_SUBSCRIPTION_ENDED = 5,
+    LBG_RESULT_PAYMENT_FAILED = 6,
+    LBG_RESULT_STORE_UNAVAILABLE = 7,
+    LBG_RESULT_NETWORK = 8,
+    LBG_RESULT_REJECTED = 9,
+    LBG_RESULT_DISK = 10,
+    LBG_RESULT_NO_LICENSE = 11,
+    LBG_RESULT_OTHER = 12,    // the server's code is in `detail`
+};
+
+LBG_API void lbgGetLicense(LbgLicense* out);
+// Blocking network calls (up to ~15 s offline): call them off the UI thread.
+LBG_API int32_t lbgActivate(const char* key, char* detail, int32_t detailSize);
+LBG_API int32_t lbgDeactivate(char* detail, int32_t detailSize);
+
 // Prepares the GPU and the kernel for these settings on a background thread, so the first frame
 // does not pay for it. Returns at once.
 LBG_API void lbgWarmup(const LbgParams* p);

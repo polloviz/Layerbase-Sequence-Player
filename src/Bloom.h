@@ -7,6 +7,8 @@
 
 #include <LayerbaseBloomApi.h>
 
+#include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -50,6 +52,27 @@ void BloomSetBackend(int backend);     // LBG_BACKEND_*
 void BloomWarmup(const BloomSpec& spec);
 // Frees the GPU memory when the filter is switched off.
 void ReleaseBloom();
+
+// License of the plugin (kept by the plugin itself; shared with its After Effects version).
+// Without one, every frame it processes carries a watermark and the player does not export.
+struct BloomLicense {
+    int state = LBG_LICENSE_NONE;   // LBG_LICENSE_*
+    std::string email, licenseId, machineId, storeUrl;
+    long long expiresAt = 0;
+    int seats = 0;
+    bool licensed() const { return state == LBG_LICENSE_ACTIVE || state == LBG_LICENSE_GRACE; }
+};
+BloomLicense GetBloomLicense();         // the plugin must be loaded; otherwise "none"
+bool BloomLicensed();
+
+// Activation and release run on a thread of their own (network, up to ~15 s): poll `done`.
+struct BloomLicenseJob {
+    std::atomic<bool> done{ false };
+    int result = LBG_RESULT_OK;           // LBG_RESULT_*, valid once done
+    std::string detail;                   // server code for LBG_RESULT_OTHER
+};
+std::shared_ptr<BloomLicenseJob> StartBloomActivation(const std::string& key, std::function<void()> wake);
+std::shared_ptr<BloomLicenseJob> StartBloomDeactivation(std::function<void()> wake);
 
 // What the filter panel shows.
 struct BloomStatus {
