@@ -269,6 +269,7 @@ bool GLViewer::init(std::string& err, void* dc, void* context)
 void GLViewer::shutdown()
 {
     releaseFinishing();
+    releaseDither();
     if (m_backgroundTex) glDeleteTextures(1, &m_backgroundTex);
     m_backgroundTex = 0;
     m_backgroundImage.reset();
@@ -726,11 +727,20 @@ void GLViewer::draw(int fbW, int fbH, int vx, int vy, int vw, int vh,
     }
 
     if(m_reframe.enabled&&m_reframePreview&&!m_reframeEditor){auto size=m_reframe.size(fullW,fullH);fullW=size.first;fullH=size.second;}
+    // Output depth simulation: the picture is drawn into a float target and rounded to the chosen depth, with or
+    // without the dither, onto the screen. Costs nothing while off.
+    GLint screenFbo = 0;
+    const bool simulate = m_ditherSim > 0 && tex && texW > 0 && fullW > 0 && m_display.id &&
+                          ditherTarget(m_simFbo, m_simTex, m_simW, m_simH, fbW, fbH);
+    if (simulate) glGetIntegerv(GL_FRAMEBUFFER_BINDING, &screenFbo);
+    if (simulate) glBindFramebuffer(GL_FRAMEBUFFER, m_simFbo);
     glViewport(0, 0, fbW, fbH);
     glEnable(GL_SCISSOR_TEST);
     glScissor(vx, vy, vw, vh);
     glClearColor(0.075f, 0.075f, 0.08f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
+    float maskRect[4] = {};
+    const float* maskRectPtr = nullptr;
 
     if (tex && texW > 0 && fullW > 0 && m_display.id) {
         if (m_imageB && !m_useComp) {
@@ -744,7 +754,14 @@ void GLViewer::draw(int fbW, int fbH, int vx, int vy, int vw, int vh,
             const bool nearest = zoom >= 1.0f && texW == fullW;
             drawDisplay(m_display, x0 / fbW * 2 - 1, y0 / fbH * 2 - 1, x1 / fbW * 2 - 1, y1 / fbH * 2 - 1, nearest, channel, false, tex,
                         sourceMatte(), sourceAlpha(), (int)m_check, true);
+            maskRect[0] = x0; maskRect[1] = y0; maskRect[2] = x1 - x0; maskRect[3] = y1 - y0;
+            maskRectPtr = maskRect;   // with the A/B compare the mask does not apply (no single image rectangle)
         }
+    }
+    if (simulate) {
+        glBindFramebuffer(GL_FRAMEBUFFER, screenFbo);
+        glViewport(0, 0, fbW, fbH);
+        ditherPass(m_simTex, fbW, fbH, m_ditherSim, m_dither.active(), false, maskRectPtr, maskRectPtr != nullptr);
     }
     glDisable(GL_SCISSOR_TEST);
 }
@@ -996,16 +1013,16 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     glUseProgram(0);
 }
 
-bool GLViewer::renderToMemory(const ImagePtr& img, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out)
+bool GLViewer::renderToMemory(const ImagePtr& img, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out, int ditherBits)
 {
     if (!img || !img->valid()) return false;
     setImage(img);
-    return renderSource(false, channel, sixteenBit, withAlpha, out);
+    return renderSource(false, channel, sixteenBit, withAlpha, out, nullptr, false, ditherBits);
 }
 
-bool GLViewer::renderCompositeToMemory(ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out)
+bool GLViewer::renderCompositeToMemory(ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out, int ditherBits)
 {
-    return m_useComp && renderSource(true, channel, sixteenBit, withAlpha, out);
+    return m_useComp && renderSource(true, channel, sixteenBit, withAlpha, out, nullptr, false, ditherBits);
 }
 
 bool GLViewer::setLinearExportProcessor(const OCIO::ConstGPUProcessorRcPtr& input,std::string& error)
@@ -1017,12 +1034,12 @@ void GLViewer::releaseLinearExport(){
     releaseProgram(m_linearDisplay);
     if(m_fboFormat==2){glDeleteTextures(1,&m_fboTex);glDeleteFramebuffers(1,&m_fbo);m_fbo=m_fboTex=0;m_fboW=m_fboH=m_fboFormat=0;}
 }
-bool GLViewer::renderFloatToMemory(bool linear,std::vector<float>& out)
+bool GLViewer::renderFloatToMemory(bool linear,std::vector<float>& out,int ditherBits,bool premultiply)
 {
     std::vector<uint8_t> unused;
-    return renderSource(m_useComp,ChannelMode::RGB,true,true,unused,&out,linear);
+    return renderSource(m_useComp,ChannelMode::RGB,true,true,unused,&out,linear,ditherBits,premultiply);
 }
-bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out,std::vector<float>* floating,bool linear)
+bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out,std::vector<float>* floating,bool linear,int ditherBits,bool premultiply)
 {
     if (composite) compose();
     const unsigned tex = composite ? m_compTex : m_image && m_image->valid() ? texture(m_image) : 0;
@@ -1052,7 +1069,14 @@ bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit
         m_fboFormat = format;
     }
 
-    glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
+    // Dithering: the picture goes to a float target first and is rounded, with noise, into the real one.
+    // Only for integer display outputs; a float output keeps its values.
+    if (linear || !m_dither.active()) ditherBits = 0;
+    if (!floating && ditherBits > (sixteenBit ? 16 : 8)) ditherBits = sixteenBit ? 16 : 8;
+    ditherBits = std::min(ditherBits, 16);
+    const bool dithering = ditherBits > 0;
+    if (dithering && !ditherTarget(m_ditherFbo, m_ditherTex, m_ditherW, m_ditherH, w, h)) return false;
+    glBindFramebuffer(GL_FRAMEBUFFER, dithering ? m_ditherFbo : m_fbo);
     glViewport(0, 0, w, h);
     glDisable(GL_SCISSOR_TEST);
     // Image top row lands in framebuffer row 0, so glReadPixels returns top-down rows.
@@ -1060,6 +1084,14 @@ bool GLViewer::renderSource(bool composite, ChannelMode channel, bool sixteenBit
     else if (!drawDisplay(display, -1.0f, 1.0f, 1.0f, -1.0f, true, channel, withAlpha, tex, sourceMatte(), sourceAlpha(), 0)) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return false;
+    }
+    if (dithering) {
+        glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
+        glViewport(0, 0, w, h);
+        if (!ditherPass(m_ditherTex, w, h, ditherBits, true, premultiply, nullptr, true)) {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            return false;
+        }
     }
 
     const int comps = withAlpha ? 4 : 3;

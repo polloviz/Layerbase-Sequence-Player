@@ -36,6 +36,7 @@ bool App::filterMaskNeeded(int target) const {
     case MaskTarget::Defirefly:return m_settings.defirefly.enabled;
     case MaskTarget::Denoise:return denoiseInUse();
     case MaskTarget::Bloom:return bloomInUse();
+    case MaskTarget::Dither:return m_settings.dither.active();
     default:return false;
     }
 }

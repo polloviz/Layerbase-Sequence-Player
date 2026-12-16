@@ -85,7 +85,7 @@ void Exr(const std::wstring& path,const std::vector<float>& rgba,int w,int h,con
 }
 }
 bool WriteSequenceImage(const std::wstring& path,const std::vector<float>& input,int width,int height,
-                        const ImageSequenceOptions& o,const std::string& color,std::string& error)
+                        const ImageSequenceOptions& o,const std::string& color,std::string& error,bool colorFinal)
 {
     std::wstring temporary;
     try {
@@ -99,7 +99,7 @@ bool WriteSequenceImage(const std::wstring& path,const std::vector<float>& input
         std::vector<float> rgba=input;
         for(size_t p=0;p<rgba.size();p+=4){
             float alpha=std::clamp(std::isfinite(rgba[p+3])?rgba[p+3]:0.f,0.f,1.f);rgba[p+3]=alpha;
-            if(premult || !o.alpha)for(int c=0;c<3;++c)rgba[p+c]*=alpha;
+            if((premult || !o.alpha)&&!colorFinal)for(int c=0;c<3;++c)rgba[p+c]*=alpha;
         }
         if(o.format==ImageExportFormat::ExrHalf||o.format==ImageExportFormat::ExrFloat)Exr(temporary,rgba,width,height,o,color);
         else {

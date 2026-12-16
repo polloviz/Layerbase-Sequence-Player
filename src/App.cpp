@@ -178,6 +178,19 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         if(m_settings.defirefly.enabled) applyLoadPlan();
         if(names.find(L"bloom")!=std::wstring::npos)setBloom(true);
     }
+    // SP_TEST_DITHER=tpdf|bayer[,animated][,seed=N][,intensity=X][,sim6|sim8|sim10]
+    if (const wchar_t* test = _wgetenv(L"SP_TEST_DITHER")) {
+        const std::wstring names = test;
+        auto& d = m_settings.dither;
+        d.enabled = true;
+        d.method = names.find(L"bayer") != std::wstring::npos ? int(DitherMethod::Ordered) : int(DitherMethod::Triangular);
+        d.animated = names.find(L"animated") != std::wstring::npos;
+        if (const auto at = names.find(L"seed="); at != std::wstring::npos) d.seed = _wtoi(names.c_str() + at + 5);
+        if (const auto at = names.find(L"intensity="); at != std::wstring::npos) d.intensity = float(_wtof(names.c_str() + at + 10));
+        if (names.find(L"sim6") != std::wstring::npos) m_ditherSimulate = 6;
+        else if (names.find(L"sim10") != std::wstring::npos) m_ditherSimulate = 10;
+        else if (names.find(L"sim8") != std::wstring::npos) m_ditherSimulate = 8;
+    }
     if (const wchar_t* test = _wgetenv(L"SP_TEST_BACKGROUND")) m_settings.background.mode = std::clamp(_wtoi(test), 0, 4);
     if(_wgetenv(L"SP_TEST_GRADE")) {auto& g=m_settings.grade;g.enabled=true;g.contrast=1.2f;g.shadows=.4f;g.highlights=-.3f;g.saturation=1.15f;g.vibrance=.3f;}
     if(const auto* advanced=_wgetenv(L"SP_TEST_GRADE_ADVANCED")) {
@@ -1405,6 +1418,8 @@ void App::frame()
         }
     }
     m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
+    m_viewer.setDither(m_settings.dither);
+    m_viewer.setDitherSimulation(m_ditherSimulate);
     m_viewer.setBackground(m_settings.background, m_backgroundReference);
     const ImagePtr imageB = compareImage(m_shownSet);
     m_viewer.setCompare(imageB, m_cmpMode, m_wipe, m_cmpSwap, m_diffGain, AutoAlphaMode(imageB));
@@ -1437,6 +1452,8 @@ void App::frame()
     trackEdits(m_videoDragging || m_controlsDragging);
     // UI changes affect this draw, without invalidating or rereading decoded images.
     m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
+    m_viewer.setDither(m_settings.dither);
+    m_viewer.setDitherSimulation(m_ditherSimulate);
     m_viewer.setBackground(m_settings.background, m_backgroundReference);
     ImGui::Render();
 

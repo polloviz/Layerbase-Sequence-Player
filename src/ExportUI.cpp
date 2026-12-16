@@ -99,6 +99,9 @@ void App::startExport()
     }
     if(m_shown){const auto size=m_settings.reframe.size(m_shown->fullWidth(),m_shown->fullHeight());m_exportOpt.width=size.first;m_exportOpt.height=size.second;}
     m_exportFinishSettings = m_settings.finishing;
+    m_exportDither = m_settings.dither;
+    m_exportOpt.dither = m_exportDither.active();
+    if (m_exportOpt.dither && m_exportOpt.scalePercent != 100) { showToast(tr(S::DitherScaleWarn)); Log("export: dither is applied before FFmpeg scales to %d%%", m_exportOpt.scalePercent); }
     deriveColorTags(m_exportOpt);
     m_settings.exportCodec = (int)m_exportOpt.codec;
     m_settings.exportQuality = (int)m_exportOpt.quality;
@@ -219,13 +222,19 @@ void App::processExport()
         setViewerMasks(set);
         bool rendered;
         m_viewer.setFinishing(m_exportFinishSettings, m_seq->frames[m_exportNext].number);
+        // FFmpeg turns the RGB frames into limited-range YUV (219 of 255 levels per unit), so the noise is scaled up to be
+        // one LSB of the codec's luma. Its own rounding still follows: raise the intensity if bands remain.
+        DitherSettings yuvDither = m_exportDither;
+        yuvDither.intensity *= 255.0f / 219.0f;
+        m_viewer.setDither(yuvDither);
+        const int ditherBits = m_exportOpt.dither ? m_exporter->outputBits() : 0;
         if (stackActive()) {
             m_viewer.setComposite(compLayers(set), img->width, img->height, img->fullWidth(), img->fullHeight());
-            rendered = m_viewer.renderCompositeToMemory(m_channel, m_exporter->is16Bit(), m_exporter->hasAlpha(), buf);
+            rendered = m_viewer.renderCompositeToMemory(m_channel, m_exporter->is16Bit(), m_exporter->hasAlpha(), buf, ditherBits);
         } else {
             m_viewer.setMatteMode(m_loadOpts && m_loadOpts->cryptoActive() ? m_matte : MatteMode::Off);
             m_viewer.setAlphaMode(alphaModeFor(img));
-            rendered = m_viewer.renderToMemory(img, m_channel, m_exporter->is16Bit(), m_exporter->hasAlpha(), buf);
+            rendered = m_viewer.renderToMemory(img, m_channel, m_exporter->is16Bit(), m_exporter->hasAlpha(), buf, ditherBits);
         }
         if (!rendered) {
             finishExport(false, "GPU render", true);
