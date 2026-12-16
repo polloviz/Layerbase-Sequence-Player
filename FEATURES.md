@@ -18,6 +18,9 @@ It is free and open source, including for commercial use.
 | Send a preview to a client | Render queue, codecs, export settings | Ctrl+E → H.264, H.265 or ProRes, with colors exactly as you see them |
 | Convert dozens of shots | One export at a time | Batch-convert entire folders, subfolders included |
 | Isolate an object (jewelry, product, character) | Compositing with Cryptomatte nodes | Click the object in the viewer → mask ready, exportable as ProRes 4444 alpha |
+| Send a short animation to a chat or a web page | Export a movie, then convert it to GIF with another tool | Ctrl+E → GIF, APNG or WebP, with the palette and transparency options in the same dialog |
+| Deliver several outputs of a shot | Re-export by hand with different settings | Add each output to the Deliveries queue and run them all, even from the command line |
+| Find the cuts in a long render | Scrub the timeline looking for them | Shots analysis marks them on the timeline, PageUp / PageDown jump between them |
 | Cost | Professional software licenses | Free, commercial work included |
 
 ---
@@ -37,6 +40,12 @@ It is free and open source, including for commercial use.
   unreadable frames are read again, while playback goes on.
 - **Versions in one key**: when the name has a version (`shot_v002`, or a `v002` folder), Alt+Up / Alt+Down open the newer
   or older version on the same frame, with the same In/Out, colors, AOV stack and comparison.
+- **Disk cache**: proxies, PNG/TIFF frames and the results of denoise, Bloom&Glare, defirefly and motion blur are kept on disk,
+  so sequences and projects you have already viewed open and export faster. An entry is reused only when the source file and every
+  setting that changes pixels are unchanged; a new render is always decoded again. Full-resolution EXR is not stored (reading it
+  back is not faster than decoding it) and the grade is never stored. The size limit (10 GB by default, 0 turns it off) and the
+  folder are set in Settings; the least recently used entries are deleted when the limit is reached, and nothing is scanned at
+  launch. On a 4K test a 16-bit PNG took 990 ms to decode and 92 ms from the cache.
 
 **Why it helps:** checking a render becomes as quick as opening a photo. No projects to create, nothing to import.
 
@@ -82,6 +91,36 @@ and without color mistakes in your previews.
   at full resolution and exactly as you see it (color, LUT, exposure, channel, mask, AOV stack).
   Another button shows the frame's file selected in File Explorer.
 - **No lost work**: opening another sequence by mistake asks for confirmation first.
+
+### Timeline thumbnails
+
+- Two options in the main menu, both remembered: a **preview of the frame under the cursor** (on by default) and a **filmstrip**
+  above the timeline (off by default). In the filmstrip, clicking or dragging scrubs, and the In/Out shading covers it.
+- Thumbnails show the source image through the current input and display/view, without grade, filters, masks or the AOV stack,
+  so they do not change when you move a slider.
+- They are made in the background, only for the frames you can see, and pause during playback, export and batch conversion.
+  Nothing is created while both options are off.
+- Gray means not made yet, an amber crossed box a missing frame, a red crossed box an unreadable frame.
+
+**Why it helps:** you find the moment you are looking for without stepping through the sequence.
+
+### Shots: cut detection and navigation
+
+- The **Shots** window (main menu or command palette) analyses the whole sequence, or In to Out, for **cuts, fades/dissolves and
+  numbering gaps**. It runs only when you press Analyse, in the background, with progress and cancel, and never changes the
+  sequence, the range or playback. *Sensitivity* sets how many candidates are proposed; analysing again with another sensitivity
+  does not read the frames again.
+- Flashes, fades, light changes, slow pans and fast motion are not taken for cuts. Detection is a proposal: confirm, reject or
+  remove each boundary, confirm all cuts and gaps at once, or add a boundary at the current frame. Fades stay proposals until
+  you confirm them one by one.
+- Confirmed boundaries are solid cyan on the timeline and proposed ones dashed amber (also over the filmstrip).
+  **PageUp / PageDown** jump to the previous / next boundary, and *Set In/Out to the current shot* sets the range.
+- Boundaries are saved in the project with the analysis parameters, and edits can be undone. A warning appears if the sequence
+  changed since the analysis.
+- Confirmed boundaries are respected by the temporal filters: OptiX temporal denoise restarts its chain, deflicker does not
+  smooth across them, and motion blur does not estimate across them.
+
+**Why it helps:** you can move through a long render shot by shot, and the temporal filters do not mix frames of different shots.
 
 ### Compare versions (A/B)
 
@@ -151,6 +190,46 @@ the result, without opening compositing software.
 
 **Why it helps:** you can judge a quick low-sample render, or send a clean preview, without a compositing pass.
 
+### Motion blur
+
+- A row in the **Filters** panel that adds blur along the movement, like a shutter left open.
+- It uses the **motion vectors rendered with the sequence** when they exist (an EXR layer or a separate sequence). Otherwise it
+  **estimates the motion from the neighbouring frames** with a built-in CPU optical flow, so no special GPU is needed.
+- Controls: shutter angle (180 = half a frame of motion, 360 = a full frame), shutter position (centered on the frame, opens
+  at it or closes at it), intensity, samples and maximum radius. The motion source is Auto, Estimate or a separate vector
+  sequence, with Invert, Flip Y, vector scale and vectors span for other renderers' conventions; it is shared with the
+  temporal denoise. Estimation quality is Fast, Balanced or High.
+- Estimated motion is kept in the disk cache, so changing the shutter or intensity does not estimate again.
+- It never blurs across a confirmed shot boundary, a numbering gap or the ends of the sequence: a frame with one usable
+  neighbour is blurred on one side, and a frame with none stays sharp (the reason is logged), never replaced by a generic blur.
+- Applied after denoise and defirefly and before Bloom&Glare. In the AOV stack each layer has its own switch, and the common
+  filter mask applies. An export warns before starting when motion is not available. From the command line: `--motion-blur`
+  with `--export` or `--export-images`.
+- **Limits:** with estimated motion, the edges of fast objects can be ragged and small fast objects can be missed; vectors
+  rendered with the sequence give cleaner results. NVIDIA hardware optical flow is not used by this filter yet.
+  Measured on a 24-thread CPU: estimation takes about 0.05 to 0.6 s per frame depending on quality, the blur about 0.13 s at
+  1080p and 0.6 to 0.9 s at 4K.
+
+**Why it helps:** you can add the motion blur a render was missing, or check how a shutter setting will look, without a compositing pass.
+
+### Deflicker
+
+- A row in the **Filters** panel that evens out frame-to-frame exposure flicker (for example from unstable lighting in a render).
+- **Press Analyse first**, for all frames or In/Out. Nothing is measured until then, and opening a project never analyses.
+  The measurements are saved in the project.
+- *Window* (how many frames the reference is averaged over), *Strength* and *Largest correction (stops)* change the result at
+  once, with no new analysis. The correction can use luminance only or each channel, which also removes color flicker.
+  A bypass shows before/after, and a plot compares measured and corrected values.
+- The reference never crosses a confirmed shot boundary or a numbering gap, and slow fades and ramps are preserved.
+- Frames that were not analysed, changed on disk since the analysis or cannot be measured get no correction: the row says how
+  many, and an export warns before starting.
+- It needs OCIO color management with a working space, and it applies to the composite when an AOV stack is active.
+  Preview, seek, reverse playback and every export give the same result.
+- The common filter mask limits where the correction is applied. Choosing which pixels are measured is not available yet.
+- It is not applied in multi-sequence batch conversion, and a command-line export needs a project file that holds the measurements.
+
+**Why it helps:** a render with unstable exposure becomes steady without a compositing pass or a manual keyframe curve.
+
 ### Bloom&Glare (optional paid plugin)
 
 - **Lens bloom and star glare** on the scene-linear frame, before the OCIO view: the glow comes from the real HDR values of the render, not from the clipped display image.
@@ -194,6 +273,73 @@ without going through compositing.
 
 **Why it helps:** from render to client movie in a single step, with no color difference between the preview and the final file.
 
+### Output dither
+
+- Adds a little noise just before the picture is rounded to an 8, 10 or 16-bit output, so smooth gradients do not show bands.
+  It is separate from film grain and from debanding, and it is in **Filters → Finishing**.
+- It applies to movie export (at the codec's depth), 16-bit PNG/TIFF sequences and Save frame / copy. It is never added to
+  EXR files, scene-linear output or alpha.
+- Triangular noise or an 8x8 ordered pattern; intensity in output steps (1 is the usual value); the same pattern on every frame
+  or one that changes with the source frame; a seed. Preview, seek, reverse playback and export give the same result.
+- It can be limited with a filter mask, and it is saved in the project and in undo.
+- *Simulate output depth* shows the viewer rounded to 8, 10 or 6 bit, with or without the dither. 6 bit is exaggerated on
+  purpose, to make the effect easy to see; use 100% zoom.
+- **Limits:** video codecs convert RGB to YUV after the dither, so triangular noise works best, and exporting below 100% scale
+  weakens it (a notice is shown). When dither is on and the output is 8 bit, frames reach FFmpeg already at 8 bit, so FFmpeg's own
+  dither is not added on top.
+
+**Why it helps:** smooth skies and gradients stay smooth in the delivered file.
+
+### Animated GIF, APNG and WebP
+
+- Choose them in the movie export dialog next to H.264, H.265 and ProRes. Range, frame rate, size, framing, burn-in and color work
+  as for movies, and they are also available in batch conversion.
+- **GIF**: up to 256 colors and transparency that is only on or off (alpha threshold). Time is in 1/100 s, so 24 fps becomes
+  25 fps (the dialog says so). One palette for the whole clip (two passes, stable colors) or one per frame; palette dither none,
+  Bayer or error diffusion (Sierra, Floyd-Steinberg). It plays everywhere.
+- **APNG**: lossless 8-bit with full alpha, large files. **WebP**: lossless or lossy (quality, effort), full alpha, small files.
+- **Loop**: forever, once or a number of times. A **max width** field reduces the picture, never enlarges it.
+- **Transparency is an explicit choice**: fill with black, white, a color or the viewer background, or keep it.
+- A lower frame rate than the shot skips frames and keeps the duration; a higher one plays faster.
+- The palette dither replaces the output dither for GIF, and output dither is not applied to lossy WebP. These files carry no
+  color tag, so viewers assume sRGB; a note appears when the display is not sRGB-like.
+- Format limits are reported with a clear message before the export starts (GIF: 2000 frames and 4 megapixels per frame;
+  APNG: 10000 frames and 16 megapixels; WebP: 5000 frames and 16383 pixels per side). The file appears only when the export
+  succeeds, and the completion message shows its size.
+- From the command line: `--codec gif|apng|webp` (or the file extension) and an optional `--anim` string such as
+  `"loops=3,colors=128,palette=frame,dither=bayer:2,fps=12,maxwidth=480"`.
+
+**Why it helps:** a short loop for a chat, a presentation or a web page, straight from the render with the colors you see.
+
+### Deliveries: a queue of outputs
+
+- **Deliveries** (main menu or command palette) holds several outputs of the same work. *Add to queue* in the movie and image
+  export dialogs stores the current look and output settings as a job, without rendering.
+- A job's look is frozen when it is added: later edits to the shot do not change it. *Update look* or *Update all looks* takes
+  the current look, and the window shows when a job's look differs from the current one.
+- Name and folder templates with `{shot}`, `{version}`, `{job}`, `{codec}`, `{format}`, `{width}`, `{height}` and `{date}`;
+  the resolved path is shown as you type.
+- A job whose output would overwrite another job's output, an existing file or a source image is refused before rendering, with
+  the reason. A movie job can be set to replace its file, and an image job can resume.
+- Run all or run selected, one job at a time. States: prepared, running, done, cancelled, failed, skipped. Cancel a job or the
+  queue, retry, duplicate, reorder, switch a job off with its checkbox, or stop at the first error. Your own look, range and
+  export settings come back afterwards.
+- The queue is saved in the project file and never runs by itself when a project opens.
+- From the command line: `SequencePlayer project.lbsp --run-deliveries [--stop-on-error] [--deliveries-report file]`.
+  Exit code 0 = all done, 1 = a job failed or no project, 2 = cancelled.
+
+**Why it helps:** prepare the review movie, the master and the image sequence once, then run them together, for example overnight.
+
+### Image sequence export and resume
+
+- Besides movies, **Export image sequence** (Ctrl+Shift+E) writes PNG/TIFF 16-bit or OpenEXR half/float at full resolution.
+- **Resume an interrupted export**: the finished files are kept and skipped, only the missing frames are rendered, and nothing is
+  overwritten. A small description file next to the frames lets a resume refuse different settings or a different look; folders
+  exported by earlier versions have no such file and cannot be resumed. Progress shows written and skipped files separately.
+  Command line: `--image-resume`.
+
+**Why it helps:** an export that was cut short continues where it stopped instead of starting again.
+
 ## 8. Batch conversion (Ctrl+B)
 
 - Add several sequences, or an entire folder with all its subfolders: every sequence inside is found automatically.
@@ -232,6 +378,7 @@ without going through compositing.
 | J / K / L | reverse / stop / forward |
 | ← / → | previous / next frame |
 | I / O / U | set in / set out / clear |
+| PageUp / PageDown | previous / next shot boundary |
 | F, 1 | fit, 100% |
 | R G B A Y, C | channels, back to RGB |
 | Tab | hide interface |
