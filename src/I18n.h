@@ -712,6 +712,47 @@ enum class Lang { English = 0, Italian = 1 };
     X(ThumbHint,        "Thumbnails show the source image through the current input and display/view transform, without grade, filters, masks or the AOV stack (the default view of the opened sequence). They are made in the background for the visible frames only, never during export, and during playback only from cached frames.", "Le miniature mostrano l'immagine sorgente con l'input e la vista correnti, senza grade, filtri, maschere né stack AOV (la vista predefinita della sequenza aperta). Si creano in background solo per i fotogrammi visibili, mai durante l'export, e durante la riproduzione solo dai fotogrammi in cache.") \
     X(ThumbMissingFrame, "Missing frame", "Fotogramma mancante") \
     X(ThumbUnreadable,  "Unreadable frame", "Fotogramma illeggibile") \
+    X(ShotsMenu,        "Shots...", "Stacchi...") \
+    X(ShotsTitle,       "Shot boundaries", "Stacchi tra i shot") \
+    X(ShotsHint,        "Finds where the picture changes from one shot to the next, for navigation and for temporal filters. It only runs when you press Analyse, in the background, and never changes the sequence, the In/Out range or the playback.", "Trova dove l'immagine passa da uno shot al successivo, per spostarsi sulla timeline e per i filtri temporali. Parte solo quando premi Analizza, in background, e non cambia mai la sequenza, l'intervallo In/Out né la riproduzione.") \
+    X(ShotsRange,       "Range", "Intervallo") \
+    X(ShotsRangeAll,    "Whole sequence", "Intera sequenza") \
+    X(ShotsRangeInOut,  "In to Out", "Da In a Out") \
+    X(ShotsSensitivity, "Sensitivity", "Sensibilità") \
+    X(ShotsSensitivityHint, "Higher finds more candidates, including doubtful ones; lower keeps only the clear cuts. Flashes, fades, light changes and fast camera moves are not taken for cuts.", "Più alta trova più candidati, anche dubbi; più bassa tiene solo i tagli netti. Flash, dissolvenze, cambi di luce e movimenti veloci di camera non vengono scambiati per tagli.") \
+    X(ShotsAnalyse,     "Analyse", "Analizza") \
+    X(ShotsAnalysing,   "Analysing", "Analisi in corso") \
+    X(ShotsAnalyseHint, "Reads the frames of the range once, in the background, at low priority. Frames already in the cache are reused. The signatures are kept, so changing the sensitivity and analysing again does not read the files again.", "Legge una volta i frame dell'intervallo, in background e a bassa priorità. I frame già in cache vengono riusati. Le firme restano in memoria: cambiando la sensibilità e rianalizzando i file non vengono riletti.") \
+    X(ShotsCancelled,   "Analysis cancelled", "Analisi annullata") \
+    X(ShotsFound,       "candidates", "candidati") \
+    X(ShotsEmpty,       "No boundaries yet. Analyse the sequence, or add one at the current frame.", "Ancora nessuno stacco. Analizza la sequenza oppure aggiungine uno sul frame corrente.") \
+    X(ShotsKindCut,     "Cut", "Taglio") \
+    X(ShotsKindGradual, "Fade / dissolve", "Dissolvenza") \
+    X(ShotsKindGap,     "Numbering gap", "Salto di numerazione") \
+    X(ShotsProposed,    "Proposed", "Proposto") \
+    X(ShotsConfirmed,   "Confirmed", "Confermato") \
+    X(ShotsRejected,    "Rejected", "Rifiutato") \
+    X(ShotsAuto,        "Auto", "Auto") \
+    X(ShotsManual,      "Manual", "Manuale") \
+    X(ShotsConfirm,     "Confirm", "Conferma") \
+    X(ShotsReject,      "Reject", "Rifiuta") \
+    X(ShotsRemove,      "Remove", "Rimuovi") \
+    X(ShotsConfirmAll,  "Confirm all", "Conferma tutti") \
+    X(ShotsConfirmAllHint, "Confirms the proposed cuts and numbering gaps. Fades and dissolves stay proposals until you confirm them one by one.", "Conferma i tagli proposti e i salti di numerazione. Le dissolvenze restano proposte finché non le confermi una per una.") \
+    X(ShotsAddHere,     "Add boundary at this frame", "Aggiungi stacco su questo frame") \
+    X(ShotsRemoveHere,  "Remove boundary at this frame", "Rimuovi stacco da questo frame") \
+    X(ShotsPrev,        "Previous shot boundary", "Stacco precedente") \
+    X(ShotsNext,        "Next shot boundary", "Stacco successivo") \
+    X(ShotsSetInOut,    "Set In/Out to the current shot", "Imposta In/Out sullo shot corrente") \
+    X(ShotsNoMore,      "No more boundaries in that direction", "Nessun altro stacco in quella direzione") \
+    X(ShotsNoneHere,    "No boundary at this frame", "Nessuno stacco su questo frame") \
+    X(ShotsConfidence,  "Confidence", "Affidabilità") \
+    X(ShotsStale,       "The sequence has changed since these boundaries were made (new render or other files). They are kept by frame number and may be out of date: check them.", "La sequenza è cambiata da quando sono stati fatti questi stacchi (nuovo render o altri file). Restano ancorati al numero di frame e potrebbero non essere più giusti: controllali.") \
+    X(ShotsStaleKeep,   "Keep as they are", "Mantieni così") \
+    X(ShotsCurrentShot, "Current shot", "Shot corrente") \
+    X(ShotsTemporalNote, "Confirmed boundaries restart the temporal denoise chain.", "Gli stacchi confermati fanno ripartire la catena del denoise temporale.") \
+    X(ShotsLost,        "Shot boundaries", "Stacchi tra i shot") \
+    X(ShotsNeedRange,   "The range has fewer than two frames", "L'intervallo ha meno di due frame") \
     X(BloomReset,       "Reset", "Ripristina") \
     X(DitherTitle, "Output dither", "Dither di uscita") \
     X(DitherHint, "Noise added just before the picture is rounded to the whole numbers of the output (8, 10 or 16 bit), so smooth gradients do not show bands. It is not the film grain, and it is never added to EXR files or to alpha.", "Rumore aggiunto subito prima che l'immagine venga arrotondata ai numeri interi dell'uscita (8, 10 o 16 bit), così i gradienti morbidi non mostrano scalini. Non è la grana e non viene mai aggiunto ai file EXR né all'alpha.") \

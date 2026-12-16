@@ -698,10 +698,10 @@ void Resolve(float* out, const std::vector<float>& spatial, const std::vector<fl
 
 // The chain that `frame` continues (the one that ended on the frame before), else a new one:
 // a free slot, or the least recently used chain.
-Chain* UseChain(const std::string& stream, int frame, int w, int h, bool& chained, std::string& err)
+Chain* UseChain(const std::string& stream, int frame, int w, int h, bool restart, bool& chained, std::string& err)
 {
     for (Chain& c : g_chains)
-        if (c.stream == stream && c.width == w && c.height == h && c.last >= 0 && c.last == frame - 1) {
+        if (!restart && c.stream == stream && c.width == w && c.height == h && c.last >= 0 && c.last == frame - 1) {
             chained = true;
             c.used = ++g_chainClock;
             return &c;
@@ -775,7 +775,7 @@ bool Run(OptixFrame& f, std::string& err)
     }
 
     bool chained = false;
-    Chain* c = UseChain(*f.stream, f.frame, w, h, chained, err);
+    Chain* c = UseChain(*f.stream, f.frame, w, h, f.restart, chained, err);
     if (!c) return false;
     f.chained = chained;
     c->last = -1;   // until this frame succeeds

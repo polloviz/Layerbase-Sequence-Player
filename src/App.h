@@ -7,6 +7,8 @@
 #include "FrameCache.h"
 #include "GLViewer.h"
 #include "Metadata.h"
+#include "SceneCuts.h"
+#include "SceneCutsRun.h"
 #include "Sequence.h"
 #include "Settings.h"
 #include "Thumbnails.h"
@@ -24,6 +26,7 @@ typedef struct HWND__* HWND;
 typedef struct HDC__* HDC;
 typedef struct HGLRC__* HGLRC;
 struct ImFont;
+struct ImDrawList;
 struct ImGuiContext;
 
 struct StartupOptions {
@@ -108,6 +111,7 @@ private:
         BloomMaskSource maskSource=BloomMaskSource::None;
         int maskStack=-1,maskChannel=0,maskTarget=LBG_MASK_BOTH;
         bool maskInvert=false;
+        std::vector<cuts::Boundary> shots;   // scene cut boundaries (the list only: parameters and analysis state are not undone)
         bool operator==(const EditState&) const = default;
     };
     EditState captureEditState() const;
@@ -237,6 +241,25 @@ private:
     void drawFrameReport();
     void startFrameCheck();
     std::string frameReportText() const;
+
+    // Shot boundaries (ShotsUI.cpp): explicit scene cut analysis, the list, timeline markers and navigation
+    void drawShotsDialog();
+    void drawShotMarkers(ImDrawList* dl, const thumb::TimelineMap& tm, float top, float bottom);
+    void shotsStart();                                       // background analysis of the chosen range; only on command
+    void shotsCancel();
+    void shotsPoll();                                        // takes the result of a finished analysis
+    void shotsReset();                                       // another sequence was opened
+    void shotsSequenceChanged();                             // live refresh: kept by frame number, flagged as possibly stale
+    void shotsChanged();                                     // the list changed (edit, analysis, undo, project): swap the snapshot
+    void shotsAddHere();
+    void shotsRemoveHere();
+    void shotsGo(int direction);                             // previous / next boundary
+    void shotsSetInOut();                                    // In/Out = the current shot
+    void shotsConfirmAll();
+    std::vector<int> shotIndices() const;                    // frame indices of the boundaries that are not rejected
+    int shotIndexOf(int frameNumber) const;                  // first existing frame at or after the number; -1 = none
+    bool shotsStale() const;
+    void shotsTest();                                        // SP_TEST_SHOTS=<sensitivity>
 
     // A/B compare (CompareUI.cpp): B frames matched by number, decoded with A
     bool compareActive() const { return m_cmpSeq != nullptr; }
@@ -596,6 +619,16 @@ private:
     uint64_t m_metaStamp = 0;
     double m_metaAt = 0.0;
     char m_metaFilter[128] = {};
+
+    // Shot boundaries. Declared after the cache and the decoders: the analysis stops first.
+    cuts::Set m_cuts;
+    cuts::SnapshotHolder m_cutSnap;                          // confirmed boundaries, for the temporal filters (any thread)
+    std::shared_ptr<cuts::SignatureStore> m_shotStore;
+    std::unique_ptr<cuts::Analysis> m_shotJob;
+    bool m_shotsOpen = false;
+    int m_shotsRange = 0;                                    // 0 whole sequence, 1 In to Out
+    std::string m_shotsStatus;
+    int m_shotsTestPhase = 0;
 
     // Frame report
     bool m_reportOpen = false;

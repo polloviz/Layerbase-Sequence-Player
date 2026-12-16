@@ -469,7 +469,7 @@ ImagePtr DenoiseImage(const DenoiseInput& in, const DenoiseSpec& spec)
     std::vector<float> out(rgb.size());
 
     const int epoch = g_epoch;
-    if (temporal && in.frame > 0) {
+    if (temporal && in.frame > 0 && !in.restart) {
         // Follow the frame order: while the previous frame is still being decoded, wait for it.
         std::unique_lock l(g_orderMutex);
         g_orderCv.wait_for(l, std::chrono::seconds(10), [&] {
@@ -503,6 +503,7 @@ ImagePtr DenoiseImage(const DenoiseInput& in, const DenoiseSpec& spec)
             f.antiGhost = temporal && spec.antiGhost;
             f.stream = &in.stream;
             f.frame = in.frame;
+            f.restart = in.restart;
             f.out = out.data();
             ok = OptixDenoise(f, device, err);
             chained = f.chained;

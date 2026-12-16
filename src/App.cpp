@@ -256,6 +256,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         if (w == L"filters" || w == L"bloom") m_filterPanel = true;
         if (w == L"scopes") m_scopesOpen = true;
         if (w == L"report" || w == L"reportcheck") m_reportOpen = true;
+        if (w == L"shots") m_shotsOpen = true;
         if (w == L"reportcheck") startFrameCheck();
         if (w == L"batch") {
             openBatchDialog();
@@ -768,6 +769,7 @@ void App::pollOpen()
     resetCompare();       // and the compared sequence
     m_badImage.reset();
     m_frameCheck.reset();
+    shotsReset();         // shot boundaries belong to the previous sequence
     if (!hasCrypto()) { m_matte = MatteMode::Off; m_cryptoPanel = false; }
     // A Cryptomatte-only file (no color channels) would be black: show its IDs.
     if (m_exrInfo.layers.empty() && hasCrypto() && m_matte == MatteMode::Off) { m_matte = MatteMode::Ids; m_cryptoPanel = true; }
@@ -821,6 +823,7 @@ std::vector<const char*> App::workToLose() const
     if (m_bloomMaskSeq) w.push_back(tr(S::ReplaceBloomMask));
     if (m_alphaOverride >= 0) w.push_back(tr(S::ReplaceAlpha));
     if (compareActive()) w.push_back(tr(S::ReplaceCompare));
+    if (!m_cuts.list.empty()) w.push_back(tr(S::ShotsLost));
     return w;
 }
 
@@ -1221,6 +1224,8 @@ void App::handleShortcuts()
     if (pressed(ImGuiKey_I) && frameCount()) { m_in = m_index; m_out = std::max(m_out, m_in); }
     if (pressed(ImGuiKey_O) && frameCount()) { m_out = m_index; m_in = std::min(m_in, m_out); }
     if (pressed(ImGuiKey_U)) { m_in = 0; m_out = std::max(0, frameCount() - 1); }
+    if (m_seq && pressed(ImGuiKey_PageUp)) shotsGo(-1);
+    if (m_seq && pressed(ImGuiKey_PageDown)) shotsGo(1);
     if (pressed(ImGuiKey_F)) m_fit = true;
     if (pressed(ImGuiKey_1)) { m_fit = false; m_zoom = 1.0f; m_panX = m_panY = 0; }
     if (pressed(ImGuiKey_2)) { m_fit = false; m_zoom = 2.0f; m_panX = m_panY = 0; }

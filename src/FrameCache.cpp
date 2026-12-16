@@ -188,6 +188,7 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
                 in.flowScale = 1.0f / float(std::max(1, plan.proxy));
                 in.stream = streams[k];
                 in.frame = streams[k].empty() ? -1 : index;
+                in.restart = !streams[k].empty() && index > 0 && cuts::Differs(plan.layers[k].denoise->boundaries, seq.frames[index - 1].number, seq.frames[index].number);
                 images[k] = masked(MaskTarget::Denoise,images[k],DenoiseImage(in, *plan.layers[k].denoise));
             }
     // Reused cached layers contain their filters. Recover a raw stack mask only when

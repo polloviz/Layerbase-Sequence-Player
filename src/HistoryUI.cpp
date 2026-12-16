@@ -19,6 +19,7 @@ App::EditState App::captureEditState() const
     s.albedo=m_guideAlbedo; s.normal=m_guideNormal; s.flow=m_guideFlow;
     s.maskLayer=m_bloomMaskLayer; s.maskSource=m_bloomMaskSource; s.maskStack=m_bloomMaskStackId;
     s.maskChannel=m_bloomMaskChannel; s.maskTarget=m_bloomMaskTarget; s.maskInvert=m_bloomMaskInvert;
+    s.shots=m_cuts.list;
     return s;
 }
 
@@ -63,7 +64,9 @@ bool App::restoreEditState(const EditState& s)
     m_bloomMaskChannel=s.maskChannel; m_bloomMaskTarget=s.maskTarget; m_bloomMaskInvert=s.maskInvert;
     // Exposure/gamma and GPU finishing reuse textures. Other decode keys are compared
     // by FrameCache, so unchanged layers survive an undo of a stack/filter edit.
+    if(old.shots!=s.shots) { m_cuts.list=s.shots; shotsChanged(); }
     EditState a=old,b=s;
+    a.shots.clear(); b.shots.clear();
     a.filters.finishing=b.filters.finishing=FinishingSettings{};
     a.filters.dither=b.filters.dither=DitherSettings{};
     a.filters.grade=b.filters.grade=GradeSettings{};
