@@ -784,6 +784,7 @@ void App::pollOpen()
     m_badImage.reset();
     m_frameCheck.reset();
     shotsReset();         // shot boundaries belong to the previous sequence
+    deflickerReset();     // and so do the deflicker measurements
     if (!hasCrypto()) { m_matte = MatteMode::Off; m_cryptoPanel = false; }
     // A Cryptomatte-only file (no color channels) would be black: show its IDs.
     if (m_exrInfo.layers.empty() && hasCrypto() && m_matte == MatteMode::Off) { m_matte = MatteMode::Ids; m_cryptoPanel = true; }
@@ -838,6 +839,7 @@ std::vector<const char*> App::workToLose() const
     if (m_alphaOverride >= 0) w.push_back(tr(S::ReplaceAlpha));
     if (compareActive()) w.push_back(tr(S::ReplaceCompare));
     if (!m_cuts.list.empty()) w.push_back(tr(S::ShotsLost));
+    if (!m_flick.empty()) w.push_back(tr(S::DeflickerLost));
     return w;
 }
 
@@ -1134,7 +1136,9 @@ void App::updatePlayback()
 
 void App::rebuildColorIfNeeded()
 {
-    const bool gradeWanted=m_settings.grade.active() && m_colorManaged && !m_color.workingSpace().empty();
+    deflickerUpdate();
+    // The working space is also where the deflicker gain is applied: the pipeline runs when either is on.
+    const bool gradeWanted=(m_settings.grade.active() || deflickerWantsPipeline()) && m_colorManaged && !m_color.workingSpace().empty();
     if(gradeWanted!=m_gradePipeline)m_colorDirty=true;
     if (!m_colorDirty) return;
     m_gradePipeline=gradeWanted;
@@ -1414,6 +1418,8 @@ void App::frame()
     m_inFrame = true;
     wglMakeCurrent(m_hdc, m_glrc);
     if (m_refreshFirst > 0.0 && (Now() >= m_refreshDue || Now() - m_refreshFirst > 1.5)) refreshSequence();
+    deflickerPoll();
+    deflickerTest();
     rebuildColorIfNeeded();
     m_viewer.setGrade(m_gradePipeline?m_settings.grade:GradeSettings{});
     m_viewer.setExposure(m_exposure);
@@ -1450,6 +1456,7 @@ void App::frame()
         }
     }
     m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
+    deflickerApply(m_shownFrameNumber);
     m_viewer.setDither(m_settings.dither);
     m_viewer.setDitherSimulation(m_ditherSimulate);
     m_viewer.setBackground(m_settings.background, m_backgroundReference);
@@ -1484,6 +1491,7 @@ void App::frame()
     trackEdits(m_videoDragging || m_controlsDragging);
     // UI changes affect this draw, without invalidating or rereading decoded images.
     m_viewer.setFinishing(m_settings.finishing, m_shownFrameNumber);
+    deflickerApply(m_shownFrameNumber);
     m_viewer.setDither(m_settings.dither);
     m_viewer.setDitherSimulation(m_ditherSimulate);
     m_viewer.setBackground(m_settings.background, m_backgroundReference);

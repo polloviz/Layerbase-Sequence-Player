@@ -69,6 +69,7 @@ bool App::restoreEditState(const EditState& s)
     a.shots.clear(); b.shots.clear();
     a.filters.finishing=b.filters.finishing=FinishingSettings{};
     a.filters.dither=b.filters.dither=DitherSettings{};
+    a.filters.deflicker=b.filters.deflicker=DeflickerSettings{};   // only changes the gains derived from the measurements
     a.filters.grade=b.filters.grade=GradeSettings{};
     a.filters.reframe=b.filters.reframe=ReframeSettings{};
     a.config=b.config="";a.input=b.input="";a.display=b.display="";a.view=b.view="";a.look=b.look="";a.lut=b.lut="";

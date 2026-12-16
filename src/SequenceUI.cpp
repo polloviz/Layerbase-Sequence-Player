@@ -60,6 +60,7 @@ void App::refreshSequence()
     m_cache.remap(m_seq, from);
     m_thumbs.remap(m_seq, from);
     shotsSequenceChanged();   // boundaries stay by frame number; the files are not the ones analysed
+    deflickerSequenceChanged();   // measurements stay by frame number; each frame is checked against its file stamp
     m_index = m_seq->indexOfNumber(number);
     m_in = fromStart ? 0 : m_seq->indexOfNumber(inNumber);
     m_out = toEnd ? m_seq->count() - 1 : std::max(m_in, m_seq->indexOfNumber(outNumber));

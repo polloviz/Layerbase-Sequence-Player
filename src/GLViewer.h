@@ -58,6 +58,9 @@ public:
     void setReframe(const ReframeSettings& settings,bool preview=true,bool editor=false){m_reframe=settings;m_reframePreview=preview;m_reframeEditor=editor;}
     void setGrade(const GradeSettings& settings);
     void setGradeLuma(const std::array<float,3>& weights) {m_gradeLuma=weights;}
+    // Deflicker (see Deflicker.h): the gain of the frame being drawn, one multiplication of the scene-linear color
+    // before the grade, in the display pipeline and in the linear export alike. Nothing is read or computed here.
+    void setDeflicker(bool on, const float gain[3]) {m_deflicker=on;for(int i=0;i<3;++i)m_deflickerGain[i]=gain[i];}
     // Input transforms of the composite layers; null = passthrough.
     bool setInputTransforms(const std::vector<OCIO::ConstGPUProcessorRcPtr>& procs, std::string& err);
     void setExposure(float stops);
@@ -177,6 +180,8 @@ private:
     bool m_reframePreview=true;
     bool m_reframeEditor=false;
     GradeSettings m_grade;
+    bool m_deflicker=false;
+    float m_deflickerGain[3]={1,1,1};
     GradeCurveCoefficients m_gradeCurves;
     std::array<float,3> m_gradeLuma={.2126f,.7152f,.0722f};
     int m_sourceFrame = 0;

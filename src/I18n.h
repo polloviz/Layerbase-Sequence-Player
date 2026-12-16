@@ -841,7 +841,43 @@ enum class Lang { English = 0, Italian = 1 };
     X(AnimPass2, "Pass 2 of 2: encoding", "Passata 2 di 2: codifica") \
     X(AnimOverwriteSource, "The output file is one of the source frames. Choose another name.", "Il file di uscita è uno dei frame sorgente. Scegli un altro nome.") \
     X(AnimMaxWidthHint, "In pixels. 0 means no limit. The picture is only ever reduced, never enlarged.", "In pixel. 0 significa nessun limite. L'immagine viene solo ridotta, mai ingrandita.") \
-    X(AnimEffortHint, "0 is fast, 6 gives the smallest file.", "0 è veloce, 6 dà il file più piccolo.")
+    X(AnimEffortHint, "0 is fast, 6 gives the smallest file.", "0 è veloce, 6 dà il file più piccolo.") \
+    X(DeflickerHint, "Evens out exposure that flickers from frame to frame. It measures every frame once, on request, in scene-linear light, then multiplies each frame by a gain that follows the slow trend, so fades and light changes stay. Applied to the scene-linear image before the grade (after denoise and bloom): a frame gets the same gain on screen and in every export. In a stack it applies to the composite; the measurement is made on the opened sequence.", "Livella l'esposizione che sfarfalla da un frame all'altro. Misura una sola volta ogni frame, su richiesta, in luce lineare di scena, poi moltiplica ogni frame per un guadagno che segue l'andamento lento: dissolvenze e cambi di luce restano. Si applica all'immagine lineare prima del grade (dopo denoise e bloom): un frame ha lo stesso guadagno a schermo e in ogni export. Nello stack agisce sul composito; la misura è fatta sulla sequenza aperta.") \
+    X(DeflickerAnalyse, "Analyse", "Analizza") \
+    X(DeflickerAnalyseHint, "Reads the frames of the range once, in the background and at low priority, and keeps their exposure values. Nothing is analysed unless you press this.", "Legge una volta i frame dell'intervallo, in background e a bassa priorità, e conserva i loro valori di esposizione. Non viene analizzato nulla se non premi questo pulsante.") \
+    X(DeflickerAnalysing, "Analysing", "Analisi in corso") \
+    X(DeflickerCancelled, "Analysis cancelled", "Analisi annullata") \
+    X(DeflickerDone, "frames analysed", "frame analizzati") \
+    X(DeflickerWindow, "Window (frames)", "Finestra (frame)") \
+    X(DeflickerWindowHint, "How many frames the reference is smoothed over. A longer window removes slower flicker but follows fast intended changes less. It never crosses a confirmed shot boundary or a gap in the numbering.", "Su quanti frame viene lisciato il riferimento. Una finestra più lunga toglie sfarfallii più lenti ma segue meno i cambi veloci voluti. Non supera mai uno stacco confermato né un salto nella numerazione.") \
+    X(DeflickerStrength, "Strength", "Intensità") \
+    X(DeflickerLimit, "Largest correction (stops)", "Correzione massima (stop)") \
+    X(DeflickerLimitHint, "No frame is corrected by more than this, either way. A frame that needs more is brought only this far.", "Nessun frame viene corretto di più di questo valore, in più o in meno. Un frame che ne richiederebbe di più arriva solo fin qui.") \
+    X(DeflickerMode, "Correct", "Correggi") \
+    X(DeflickerLuma, "Luminance", "Luminanza") \
+    X(DeflickerChannels, "Each channel", "Ogni canale") \
+    X(DeflickerModeHint, "Luminance: one gain per frame. Each channel: red, green and blue get their own gain, which also removes flicker of color.", "Luminanza: un guadagno per frame. Ogni canale: rosso, verde e blu hanno un guadagno proprio, e si toglie anche lo sfarfallio di colore.") \
+    X(DeflickerBypass, "Show the original (before / after)", "Mostra l'originale (prima / dopo)") \
+    X(DeflickerBypassHint, "Turns the correction off in the viewer and in exports while it is ticked. The measurements are kept.", "Spegne la correzione nel visore e negli export finché è spuntato. Le misure restano.") \
+    X(DeflickerNeedsAnalysis, "Analysis needed", "Serve l'analisi") \
+    X(DeflickerNotAnalysed, "frames not analysed (no correction)", "frame non analizzati (nessuna correzione)") \
+    X(DeflickerChanged, "frames changed since the analysis (no correction)", "frame cambiati dopo l'analisi (nessuna correzione)") \
+    X(DeflickerSeqChanged, "The sequence changed since the analysis: analyse again to correct the new or rewritten frames.", "La sequenza è cambiata dopo l'analisi: analizza di nuovo per correggere i frame nuovi o riscritti.") \
+    X(DeflickerUnreliable, "frames could not be measured (no correction)", "frame non misurabili (nessuna correzione)") \
+    X(DeflickerAlone, "frames with too few neighbours in their shot (no correction)", "frame con troppo pochi vicini nello stesso shot (nessuna correzione)") \
+    X(DeflickerCorrected, "frames corrected", "frame corretti") \
+    X(DeflickerNeedsColor, "Needs OCIO color management with a scene-linear working space: the correction is a multiplication in scene-linear light.", "Richiede la gestione colore OCIO con uno spazio di lavoro scene-linear: la correzione è una moltiplicazione in luce lineare di scena.") \
+    X(DeflickerLayer, "Measured on layer", "Misurato sul layer") \
+    X(DeflickerGainNow, "Gain on this frame", "Guadagno su questo frame") \
+    X(DeflickerPlotHint, "Exposure over the analysed frames, in stops: measured (grey) and corrected (white). The line is the current frame.", "Esposizione dei frame analizzati, in stop: misurata (grigio) e corretta (bianco). La linea è il frame corrente.") \
+    X(DeflickerMaskNote, "This mask says where the correction is applied. Which pixels are measured is not selectable in this version: the measurement uses the mid-tones of the whole picture.", "Questa maschera dice dove si applica la correzione. I pixel misurati non sono selezionabili in questa versione: la misura usa i mezzitoni di tutta l'immagine.") \
+    X(DeflickerWarnTitle, "Deflicker: frames without correction", "Deflicker: frame senza correzione") \
+    X(DeflickerWarnBody, "Deflicker is on, but some of the frames to export get no correction. They are exported as they are.", "Il deflicker è attivo, ma alcuni frame da esportare non hanno correzione. Verranno esportati così come sono.") \
+    X(DeflickerWarnGo, "Export anyway", "Esporta comunque") \
+    X(DeflickerFrameNone, "Deflicker: this frame has no correction", "Deflicker: questo frame non ha correzione") \
+    X(DeflickerLost, "Deflicker analysis", "Analisi deflicker") \
+    X(DeflickerStops, "stops", "stop") \
+    X(DeflickerTooBig, "The deflicker measurements are too many for a project file and were left out. Analyse again after opening it.", "Le misure del deflicker sono troppe per un file di progetto e non sono state salvate. Dopo averlo aperto, analizza di nuovo.")
 
 enum class S {
 #define X(id, en, it) id,

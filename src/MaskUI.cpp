@@ -37,6 +37,7 @@ bool App::filterMaskNeeded(int target) const {
     case MaskTarget::Denoise:return denoiseInUse();
     case MaskTarget::Bloom:return bloomInUse();
     case MaskTarget::Dither:return m_settings.dither.active();
+    case MaskTarget::Deflicker:return m_settings.deflicker.active()&&deflickerAvailable()&&m_flickGains&&!m_flickGains->empty();
     default:return false;
     }
 }

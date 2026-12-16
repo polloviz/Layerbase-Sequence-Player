@@ -4,6 +4,7 @@
 #include "ImageIO.h"
 #include "I18n.h"
 #include "SceneCutsIO.h"
+#include "DeflickerIO.h"
 #include <algorithm>
 #include <set>
 
@@ -71,6 +72,11 @@ bool App::saveProject(const std::wstring& path)
         auto cmp=d["compare"];cmp["source"]=seq(m_cmpSeq);cmp["input"]=m_cmpInput;
         cmp["mode"]=(int)m_cmpMode;cmp["wipe"]=m_wipe;cmp["swap"]=m_cmpSwap;cmp["gain"]=m_diffGain;
         if(!m_cuts.empty())d["shots"]=cuts::ToYaml(m_cuts);
+        // The measurements (a few bytes per frame): opening the project restores them and measures nothing.
+        if(!m_flick.empty()) {
+            if(m_flick.samples.size()<=100000)d["deflicker"]=flicker::ToYaml(m_flick);
+            else{showToast(tr(S::DeflickerTooBig),true);Log("project save: %d deflicker measurements are too many for a project, left out",(int)m_flick.samples.size());}
+        }
         Save(path,d);m_projectPath=path;showToast(tr(S::ProjectSaved));return true;
     } catch(const std::exception& e) {showToast(e.what(),true);Log("project save: %s",e.what());return false;}
 }
@@ -93,6 +99,7 @@ bool App::openProject(const std::wstring& path,bool wait)
             return seq?std::make_shared<const std::vector<std::wstring>>(MatchFrames(*main,*seq)):nullptr;
         };
         cuts::Set shots;if(d["shots"])shots=cuts::FromYaml(d["shots"]);
+        flicker::Measurements flick;if(d["deflicker"])flick=flicker::FromYaml(d["deflicker"]);
         EditState s;s.filters=Filters(d["filters"]);s.shots=shots.list;
         for(auto& m:s.filters.masks)m.path=ToUtf8(Resolve(m.path,path));
 #define READ(field) s.field=Read(e,#field,s.field)
@@ -164,6 +171,7 @@ bool App::openProject(const std::wstring& path,bool wait)
         openPath(main->frames[0].path,true,[=,this]{
             if(!restoreEditState(s))return;
             m_cuts.params=shots.params;m_cuts.source=shots.source;m_cuts.list=shots.list;shotsChanged();
+            m_flick=flick;++m_flickRev;m_flickKey=0;if(!m_flick.empty())Log("deflicker: %d measured frames restored from the project (nothing is analysed)",(int)m_flick.samples.size());
             if(shotsStale())Log("shots: the sequence differs from the one analysed (boundaries kept by frame number)");
             m_fps=fps;m_proxy=proxy;m_loop=(LoopMode)loop;m_channel=(ChannelMode)channel;
             m_in=m_seq->indexOfNumber(in);m_out=m_seq->indexOfNumber(out);m_index=m_seq->indexOfNumber(frame);

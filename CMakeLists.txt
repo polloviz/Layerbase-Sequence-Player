@@ -119,6 +119,14 @@ add_executable(SequencePlayer WIN32
     src/SceneCutsRun.cpp
     src/SceneCutsRun.h
     src/ShotsUI.cpp
+    src/Deflicker.cpp
+    src/Deflicker.h
+    src/DeflickerSettings.h
+    src/DeflickerIO.cpp
+    src/DeflickerIO.h
+    src/DeflickerRun.cpp
+    src/DeflickerRun.h
+    src/DeflickerUI.cpp
     src/ThumbCore.h
     src/TimelineThumbsUI.cpp
     src/Thumbnails.cpp
@@ -210,4 +218,9 @@ if(SP_BUILD_GPU_TESTS)
     target_sources(DiskCacheTests PRIVATE tools/test_disk_cache.cpp)
     target_sources(DiskCacheBench PRIVATE tools/bench_disk_cache.cpp)
     add_test(NAME disk_cache COMMAND DiskCacheTests)
+    add_executable(DeflickerTests tools/test_deflicker.cpp src/Deflicker.cpp src/DeflickerIO.cpp src/SceneCuts.cpp)
+    target_include_directories(DeflickerTests PRIVATE src)
+    target_compile_options(DeflickerTests PRIVATE /utf-8)
+    target_link_libraries(DeflickerTests PRIVATE Imath::Imath yaml-cpp::yaml-cpp)
+    add_test(NAME deflicker COMMAND DeflickerTests)
 endif()

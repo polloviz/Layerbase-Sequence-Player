@@ -44,6 +44,9 @@ vec4 ReframeSample(vec2 uv) {
 uniform sampler2D uGradeMask,uTextureMask,uClarityMask,uCommonPreview;
 uniform int uGradeMaskMode,uTextureMaskMode,uClarityMaskMode,uCommonPreviewMode,uCommonPreviewEnabled;
 float FilterCoverage(int mode,sampler2D image,vec2 uv){return mode==0?1.0:mode==2?0.0:clamp(texture(image,uv).r,0.0,1.0);}
+uniform sampler2D uDeflickerMask;
+uniform int uDeflicker,uDeflickerMaskMode;
+uniform vec3 uDeflickerGain;
 uniform vec3 uGradeTexture; // amount, radius, protection
 uniform vec3 uGradeClarity;
 uniform vec2 uGradeFullSize;
@@ -131,6 +134,7 @@ void main() {
         return;
     }
     vec3 linear = OCIOGradeInput(vec4(src.rgb, 1.0)).rgb;
+    if(uDeflicker!=0)linear*=mix(vec3(1.0),uDeflickerGain,FilterCoverage(uDeflickerMaskMode,uDeflickerMask,vUV));
     vec3 selectionSource=linear;
     if(uCommonPreviewEnabled!=0){fragColor=vec4(vec3(FilterCoverage(uCommonPreviewMode,uCommonPreview,vUV)),1);return;}
     if(uGradeSelectPreview!=0){fragColor=vec4(vec3(GradeSelection(linear)),1);return;}
@@ -937,6 +941,9 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
         glUniform1i(glGetUniformLocation(p.id,"uReframeBorder"),m_reframe.border);
     }
     const bool grade=(&p==&m_display || &p==&m_linearDisplay) && m_grade.active() && check!=1 && matte!=1 && matte!=4;
+    const bool deflicker=(&p==&m_display || &p==&m_linearDisplay) && m_deflicker && check!=1 && matte!=1 && matte!=4;
+    glUniform1i(glGetUniformLocation(p.id,"uDeflicker"),deflicker?1:0);
+    glUniform3fv(glGetUniformLocation(p.id,"uDeflickerGain"),1,m_deflickerGain);
     glUniform1i(glGetUniformLocation(p.id,"uGrade"),grade?1:0);
     glUniform3f(glGetUniformLocation(p.id,"uGradeTexture"),m_grade.textureEnabled?m_grade.textureAmount:0,m_grade.textureRadius,m_grade.textureProtect);
     glUniform3f(glGetUniformLocation(p.id,"uGradeClarity"),m_grade.clarityEnabled?m_grade.clarityAmount:0,m_grade.clarityRadius,m_grade.clarityProtect);
@@ -1002,6 +1009,7 @@ void GLViewer::drawRawDisplay(const Program& p, float x0, float y0, float x1, fl
     bindFilterMask(p.id,"uGradeMask","uGradeMaskMode",int(MaskTarget::Grade),maskUnit,grade);
     bindFilterMask(p.id,"uTextureMask","uTextureMaskMode",int(MaskTarget::Texture),maskUnit,grade);
     bindFilterMask(p.id,"uClarityMask","uClarityMaskMode",int(MaskTarget::Clarity),maskUnit,grade);
+    bindFilterMask(p.id,"uDeflickerMask","uDeflickerMaskMode",int(MaskTarget::Deflicker),maskUnit,deflicker);
     const bool preview=viewer&&(&p==&m_display)&&m_maskPreview>=0;
     bindFilterMask(p.id,"uCommonPreview","uCommonPreviewMode",m_maskPreview,maskUnit,preview);
     glUniform1i(glGetUniformLocation(p.id,"uCommonPreviewEnabled"),preview?1:0);

@@ -19,6 +19,13 @@ template<class T,class F> void VisitFilterFields(T& s,F f) {
     f("dither.method",s.dither.method,0,1);
     f("dither.intensity",s.dither.intensity,0.000,2.000);
     f("dither.seed",s.dither.seed,0,1000000);
+    f("deflicker.enabled",s.deflicker.enabled,0,1);
+    f("deflicker.bypass",s.deflicker.bypass,0,1);
+    f("deflicker.perChannel",s.deflicker.perChannel,0,1);
+    f("deflicker.range",s.deflicker.range,0,1);
+    f("deflicker.window",s.deflicker.window,3,101);
+    f("deflicker.strength",s.deflicker.strength,0,100);
+    f("deflicker.maxStops",s.deflicker.maxStops,0.0,8.0);
     f("defirefly.enabled",s.defirefly.enabled,0,1);
     f("defirefly.preview",s.defirefly.preview,0,1);
     f("optixTemporal",s.optixTemporal,0,1);
