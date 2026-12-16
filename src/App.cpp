@@ -238,7 +238,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         if (w == L"stack") m_stackPanel = true;
         if (w == L"settings") m_openSettings = true;
         if (w == L"info") m_infoPanel = true;
-        if (w == L"filters") m_filterPanel = true;
+        if (w == L"filters" || w == L"bloom") m_filterPanel = true;
         if (w == L"scopes") m_scopesOpen = true;
         if (w == L"report" || w == L"reportcheck") m_reportOpen = true;
         if (w == L"reportcheck") startFrameCheck();

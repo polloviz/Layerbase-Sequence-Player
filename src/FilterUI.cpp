@@ -382,7 +382,8 @@ void App::drawFilterPanel(float x, float y, float w, float h)
         tab(tr(S::FinishTitle),"finish",&App::drawFinishingSection);
         tab(tr(S::CommonMasks),"masks",&App::drawCommonMasks,first&&_wgetenv(L"SP_TEST_MASK_UI"));
         tab("Denoise","denoise",&App::drawDenoiseSection);
-        tab("Bloom","bloom",&App::drawBloomSection);first=false;
+        const wchar_t* openTest=_wgetenv(L"SP_TEST_OPEN");
+        tab("Bloom","bloom",&App::drawBloomSection,first&&openTest&&wcscmp(openTest,L"bloom")==0);first=false;
         ImGui::EndTabBar();
     }
     ImGui::End();
