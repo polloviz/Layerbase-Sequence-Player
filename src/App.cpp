@@ -1061,7 +1061,8 @@ int App::nextIndex(int from, int dir, bool& reverse) const
 
 void App::bloomPreview()
 {
-    for(int i=int(MaskTarget::Defirefly);i<FilterMaskCount;++i)if(m_settings.masks[i].source){if(m_bloomPreview)m_bloomPreview->clear();return;}
+    // Only the masks of the filters applied at decode time, before or with the bloom; Dither and Deflicker are GPU-only and come after it.
+    for(MaskTarget t:{MaskTarget::Defirefly,MaskTarget::Denoise,MaskTarget::Bloom,MaskTarget::MotionBlur})if(m_settings.masks[int(t)].source){if(m_bloomPreview)m_bloomPreview->clear();return;}
     if (!bloomActive() || !m_seq || !m_shownSet || !m_shownSet->plan || m_shownSet->plan->layers.empty()) return;
     const BloomSpecPtr spec = bloomSpec();
     if (!spec) return;
