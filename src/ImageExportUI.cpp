@@ -24,7 +24,7 @@ void App::openImageExportDialog()
 
 bool App::startImageExport()
 {
-    if(!m_seq||exporting()||m_batchRunning||m_opening)return false;
+    if(!m_seq||exporting()||(m_batchRunning&&!m_queueRunning)||m_opening)return false;
     try {
         auto require=[](bool ok,const std::string& reason){if(!ok)throw std::runtime_error(reason);};
         auto& o=m_imageExportOpt;
@@ -103,6 +103,7 @@ bool App::startImageExport()
 
 void App::finishImageExport(bool ok,const std::string& message)
 {
+    m_exportResultReady=true;m_exportResultOk=ok;m_exportResultMsg=message;   // read by the delivery queue
     m_imageExportRunning=false;m_imageExportFailed=!ok&&!m_imageExportCancel;
     m_imageExportStatus=m_imageExportOpt.resume?message+" ("+std::to_string(m_imageWritten)+" "+tr(S::ImageWrittenWord)+", "+std::to_string(m_imageSkipped)+" "+tr(S::ImageSkippedWord)+")":
         message+" ("+std::to_string(m_imageWritten)+" "+tr(S::ImageFilesKept)+")";
@@ -164,23 +165,37 @@ void App::processImageExport()
 
 void App::drawImageExportDialog()
 {
+    const bool forceClose=m_deliveries.closeImageDialog;m_deliveries.closeImageDialog=false;
     if(m_openImageExport){ImGui::OpenPopup(tr(S::ExportImages));m_openImageExport=false;}
     ImGui::SetNextWindowSize(ImVec2(580*m_dpiScale,0),ImGuiCond_Appearing);
     if(!ImGui::BeginPopupModal(tr(S::ExportImages),nullptr,ImGuiWindowFlags_AlwaysAutoResize))return;
+    if(forceClose||(m_queueRunning&&!m_imageExportRunning)){ImGui::CloseCurrentPopup();ImGui::EndPopup();return;}   // between two deliveries
     if(m_imageExportRunning){
+        if(m_queueRunning)drawDeliveryRunStatus();
         const float total=float(m_exportLast-m_exportFirst+1);ImGui::ProgressBar((m_imageWritten+m_imageSkipped)/total,ImVec2(-1,0));
         if(m_imageExportOpt.resume)ImGui::Text("%d / %d  (%d %s, %d %s)",m_imageWritten+m_imageSkipped,(int)total,m_imageWritten,tr(S::ImageWrittenWord),m_imageSkipped,tr(S::ImageSkippedWord));
         else ImGui::Text("%d / %d",m_imageWritten,(int)total);
         ImGui::TextWrapped("%s",tr(S::ImagePartialHint));
         ImGui::BeginDisabled(m_imageExportCancel);
-        if(ImGui::Button(tr(S::Cancel)))m_imageExportCancel=true;
+        if(ImGui::Button(tr(m_queueRunning?S::DeliveryCancelJob:S::Cancel))){m_imageExportCancel=true;m_deliveries.cancelJob=m_queueRunning;}
+        if(m_queueRunning){ImGui::SameLine();if(ImGui::Button(tr(S::DeliveryCancelQueue))){m_imageExportCancel=true;m_deliveries.cancelJob=m_deliveries.cancelAll=true;}}
         ImGui::EndDisabled();
     }else{
         auto& o=m_imageExportOpt;
+        const bool editingJob=m_deliveries.editing>=0;
+        if(editingJob){   // the destination of a queued delivery: templates
+            if(const DeliveryJob* ej=deliveryJob(m_deliveries.editing)){char note[400];snprintf(note,sizeof(note),tr(S::DeliveryEditingNote),ej->name.c_str());ImGui::TextWrapped("%s",note);}
+            char dest[2048],pre[1024];strncpy_s(dest,m_deliveryEditDest.c_str(),_TRUNCATE);strncpy_s(pre,m_deliveryEditPrefix.c_str(),_TRUNCATE);
+            ImGui::SetNextItemWidth(410*m_dpiScale);if(ImGui::InputText(tr(S::ImageFolder),dest,sizeof(dest)))m_deliveryEditDest=dest;
+            ImGui::SetItemTooltip("%s",tr(S::DeliveryTemplateHint));
+            if(ImGui::InputText(tr(S::ImagePrefix),pre,sizeof(pre)))m_deliveryEditPrefix=pre;
+            ImGui::SetItemTooltip("%s",tr(S::DeliveryTemplateHint));
+        }else{
         char directory[2048];strncpy_s(directory,ToUtf8(o.directory).c_str(),_TRUNCATE);
         ImGui::SetNextItemWidth(410*m_dpiScale);if(ImGui::InputText(tr(S::ImageFolder),directory,sizeof(directory)))o.directory=FromUtf8(directory);
         if(ImGui::Button(tr(S::ImageBrowse)))defer([this]{auto p=ShowOpenFileDialog(m_hwnd,true,FromUtf8(tr(S::ImageFolder)).c_str());if(!p.empty())m_imageExportOpt.directory=p;});
         char prefix[256];strncpy_s(prefix,o.prefix.c_str(),_TRUNCATE);if(ImGui::InputText(tr(S::ImagePrefix),prefix,sizeof(prefix)))o.prefix=prefix;
+        }
         int format=(int)o.format;const char* formats[]={"PNG 16-bit","TIFF 16-bit","OpenEXR half (16-bit)","OpenEXR float (32-bit)"};
         if(ImGui::Combo(tr(S::ImageFormat),&format,formats,4)){o.format=(ImageExportFormat)format;if(format<2)o.linear=false;o.premultiplied=format>=2;}
         if(format>=2)ImGui::Checkbox(tr(S::ImageLinear),&o.linear);
@@ -191,12 +206,20 @@ void App::drawImageExportDialog()
         ImGui::Checkbox(tr(S::ImageSourceNumbers),&o.sourceNumbers);
         if(!o.sourceNumbers)ImGui::InputInt(tr(S::ImageStartNumber),&o.startNumber);
         ImGui::SliderInt(tr(S::ImagePadding),&o.padding,1,12);
-        ImGui::TextWrapped("%s",ToUtf8(ImageExportName(o,m_imageFirstNumber,0)).c_str());
+        if(!editingJob)ImGui::TextWrapped("%s",ToUtf8(ImageExportName(o,m_imageFirstNumber,0)).c_str());
         ImGui::Checkbox(tr(S::ImageResume),&o.resume);
         ImGui::TextWrapped("%s",tr(o.resume?S::ImageResumeHint:S::ImageOverwriteHint));
         if(!m_imageExportStatus.empty())ImGui::TextWrapped("%s",m_imageExportStatus.c_str());
+        if(editingJob){
+            if(ImGui::Button(tr(S::DeliverySaveChanges))){saveDeliveryEdit(DeliveryKind::Images);ImGui::CloseCurrentPopup();}
+            ImGui::SameLine();if(ImGui::Button(tr(S::Cancel))){m_deliveries.editing=-1;m_deliveries.openRequest=true;ImGui::CloseCurrentPopup();}
+        }else{
         if(ImGui::Button(tr(S::ExportImages)))startImageExport();
+        ImGui::SameLine();
+        if(ImGui::Button(tr(S::DeliveryAddQueue))){addDelivery(DeliveryKind::Images);ImGui::CloseCurrentPopup();}
+        ImGui::SetItemTooltip("%s",tr(S::DeliveryAddQueueHint));
         ImGui::SameLine();if(ImGui::Button(tr(S::Close)))ImGui::CloseCurrentPopup();
+        }
     }
     ImGui::EndPopup();
 }

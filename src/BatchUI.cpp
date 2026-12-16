@@ -124,7 +124,7 @@ void App::cancelBatch()
 // Called every frame: drives the batch one sequence at a time.
 void App::processBatch()
 {
-    if (!m_batchRunning || m_exporter) return;
+    if (!m_batchRunning || m_queueRunning || m_exporter) return;   // a delivery queue sets m_batchRunning too (DeliveryUI.cpp)
 
     if (m_batchAwaitingResult) {
         BatchItem& it = m_batch[m_batchCurrent];

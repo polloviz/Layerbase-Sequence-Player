@@ -16,6 +16,7 @@
 #include "Thumbnails.h"
 #include "EditHistory.h"
 #include "ImageSequenceExport.h"
+#include "DeliveryQueue.h"
 #include <future>
 #include <limits>
 
@@ -30,6 +31,7 @@ typedef struct HGLRC__* HGLRC;
 struct ImFont;
 struct ImDrawList;
 struct ImGuiContext;
+namespace YAML { class Node; }
 
 struct StartupOptions {
     ImageSequenceOptions imageExport;
@@ -50,6 +52,8 @@ struct StartupOptions {
     bool aspectBars = false;
     std::string burnIn, burnText;         // --burn-in name,frame,timecode,date  --burn-text "..."
     std::string denoise;                  // --denoise oidn|oidn-cpu|oidn-gpu|optix|optix-temporal
+    bool runDeliveries = false, stopOnError = false;   // --run-deliveries <project> [--stop-on-error] [--deliveries-report <file>]
+    std::wstring deliveriesReport;
 };
 
 enum class LoopMode : int { Loop = 0, Once = 1, PingPong = 2 };
@@ -119,6 +123,10 @@ private:
     };
     EditState captureEditState() const;
     bool restoreEditState(const EditState& state);
+    // The look as the edit / filters / stack / shots sections of a project (ProjectUI.cpp); also the snapshots of the deliveries.
+    YAML::Node editToYaml(const EditState& s,const std::function<std::string(const std::wstring&)>& rel) const;
+    EditState editFromYaml(const YAML::Node& d,const std::function<std::wstring(const std::string&)>& resolvePath,
+                           const std::shared_ptr<Sequence>& main,const ExrInfo& info) const;
     void trackEdits(bool dragging);
     void undoEdit(bool redo=false);
     EditHistory<EditState> m_editHistory;
@@ -440,6 +448,42 @@ private:
     void startBatch();
     void endBatchDenoise();                        // the view's denoise as it was before the batch
     void cancelBatch();
+
+    // Delivery queue (DeliveryUI.cpp): jobs with their own options and a snapshot of the look, run one after another
+    // through the movie and image exports. m_queueRunning also sets m_batchRunning: the viewer is locked like in a batch.
+    void openDeliveries();
+    void drawDeliveries();
+    void drawDeliveryDetail(DeliveryJob& j);
+    void drawDeliveryRunStatus();                          // inside the export progress windows while the queue runs
+    void processDeliveries();
+    bool addDelivery(DeliveryKind kind);                   // from the options shown in the movie / image export window
+    void editDelivery(int index);                          // opens the matching export window on the job's options
+    bool saveDeliveryEdit(DeliveryKind kind);
+    void updateDeliveryLook(DeliveryJob& j);
+    void startDeliveries(const std::vector<int>& ids);     // job ids, in order
+    bool deliveryPrepare(DeliveryJob& j, std::string& why);
+    bool deliveryStart(DeliveryJob& j, std::string& why);
+    void deliveryFinish(DeliveryJob& j, deliveries::JobState state, const std::string& message);
+    void endDeliveries();
+    void skipDeliveries(size_t from, const char* message);   // the jobs of the run from that position on will not run
+    void cancelDeliveryJob(bool all);
+    void adoptDeliveries(DeliveryQueue&& loaded, const std::string& key);
+    void deliveryTestHooks();
+    std::string lookText(const EditState& s) const;
+    std::string currentLookText();
+    deliveries::NameContext deliveryNames(const DeliveryJob& j) const;
+    // Destination of a job: movie file, or image folder and file prefix. False with the reason when a template is wrong.
+    bool deliveryDestination(const DeliveryJob& j, std::wstring& path, std::wstring& prefix, std::string& error) const;
+    std::vector<std::wstring> deliveryFiles(const DeliveryJob& j, const std::wstring& path, const std::wstring& prefix) const;
+    // Collisions of the jobs `ids` with each other, with existing files and with the source frames; one list per id.
+    std::vector<std::vector<deliveries::Collision>> deliveryCollisions(const std::vector<int>& ids) const;
+    std::string describeCollision(const deliveries::Collision& c) const;
+    DeliveryJob* deliveryJob(int id);
+    DeliveryQueue m_deliveries;
+    EditState m_deliveryUser, m_deliveryLookState;
+    bool m_queueRunning = false;
+    std::string m_deliveryEditDest, m_deliveryEditPrefix;  // the destination fields while a job is being edited
+    int m_deliveryEditFirst = 0, m_deliveryEditLast = 0;
 
     // Update check (UpdateUI.cpp)
     void startUpdateCheck(bool manual);

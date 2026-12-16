@@ -122,7 +122,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     m_ready = true;
     if(initialProject && !openProject(initialPath,true)) {
         m_exitCode=1;
-        if(!opts.exportPath.empty() || !opts.imageExport.directory.empty() || _wgetenv(L"SP_TEST_PROJECT_SAVE")) PostMessageW(m_hwnd,WM_CLOSE,0,0);
+        if(!opts.exportPath.empty() || !opts.imageExport.directory.empty() || opts.runDeliveries || _wgetenv(L"SP_TEST_PROJECT_SAVE")) PostMessageW(m_hwnd,WM_CLOSE,0,0);
     }
     if(initialProject && m_seq) {
         applyStartupLayers(opts);
@@ -139,6 +139,11 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         m_batchMode = true;
     }
     if(!opts.imageExport.directory.empty()){m_cliImages=opts;m_batchMode=true;}
+    if(opts.runDeliveries){   // --run-deliveries <project>: the enabled jobs of its queue, then quit
+        if(!initialProject||!m_seq){Log("--run-deliveries needs a project");m_exitCode=1;PostMessageW(m_hwnd,WM_CLOSE,0,0);}
+        else{m_batchMode=true;m_deliveries.cliRun=m_deliveries.quitWhenDone=true;m_deliveries.stopOnError=opts.stopOnError;m_deliveries.reportPath=opts.deliveriesReport;}
+    }
+    m_deliveries.hooksPending=_wgetenv(L"SP_TEST_QUEUE_ADD")||_wgetenv(L"SP_TEST_QUEUE_UPDATE")||_wgetenv(L"SP_TEST_QUEUE_SAVE");
     // --denoise oidn|oidn-cpu|oidn-gpu|optix|optix-temporal: the export or batch output is denoised
     // Export runs never save the settings they change.
     bool cliFailed = false;
@@ -356,7 +361,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
     while (!quit) {
         const bool animating = m_playDir != 0 || m_scrubbing || m_renderFrames > 0 || exporting() || m_batchRunning;
         if (!animating) {
-            const bool poll = m_toastUntil > Now() || m_commonMaskRefresh > 0.0 || m_refreshFirst > 0.0 || m_opening;
+            const bool poll = m_toastUntil > Now() || m_commonMaskRefresh > 0.0 || m_refreshFirst > 0.0 || m_opening || m_deliveries.cliRun || m_deliveries.hooksPending;
             const DWORD timeout = poll || _wtoi(_wgetenv(L"SP_DUMP") ? _wgetenv(L"SP_DUMP") : L"0") > 1 ? 100 : INFINITE;
             MsgWaitForMultipleObjectsEx(0, nullptr, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             m_renderFrames = 1;
@@ -1443,6 +1448,7 @@ void App::frame()
     processBatch();
     processExport();
     processImageExport();
+    processDeliveries();
     const double viewerStart = Now();
     if (stackActive() && m_shown) m_viewer.setComposite(compLayers(m_shownSet), m_shown->width, m_shown->height, m_shown->fullWidth(), m_shown->fullHeight());
     else m_viewer.setImage(m_shown);

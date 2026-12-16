@@ -32,6 +32,12 @@ add_executable(SequencePlayer WIN32
     src/App.h
     src/AboutUI.cpp
     src/BatchUI.cpp
+    src/Deliveries.cpp
+    src/Deliveries.h
+    src/DeliveryIO.cpp
+    src/DeliveryIO.h
+    src/DeliveryQueue.h
+    src/DeliveryUI.cpp
     src/Bloom.cpp
     src/Bloom.h
     src/BloomPreview.cpp
@@ -202,6 +208,10 @@ if(SP_BUILD_GPU_TESTS)
     target_compile_options(ThumbnailTests PRIVATE /utf-8)
     target_link_libraries(ThumbnailTests PRIVATE Imath::Imath)
     add_test(NAME thumbnails COMMAND ThumbnailTests)
+    add_executable(DeliveryTests tools/test_deliveries.cpp src/Deliveries.cpp)
+    target_include_directories(DeliveryTests PRIVATE src)
+    target_compile_options(DeliveryTests PRIVATE /utf-8)
+    add_test(NAME deliveries COMMAND DeliveryTests)
     add_executable(SceneCutTests tools/test_scene_cuts.cpp src/SceneCuts.cpp src/SceneCutsIO.cpp)
     target_include_directories(SceneCutTests PRIVATE src)
     target_compile_options(SceneCutTests PRIVATE /utf-8)

@@ -140,6 +140,7 @@ void App::drawUI()
     drawAbout();
     drawExportDialog();
     drawBatchDialog();
+    drawDeliveries();
     drawExportProgress();
     drawReplaceConfirm();
     drawFrameReport();
@@ -474,6 +475,7 @@ void App::drawMainMenu()
     if (ImGui::MenuItem(tr(S::ExportMovie), "Ctrl+E", false, frameReady)) openExportDialog();
     if (ImGui::MenuItem(tr(S::ExportImages), "Ctrl+Shift+E", false,frameReady&&!exporting()&&!m_batchRunning)) openImageExportDialog();
     if (ImGui::MenuItem(tr(S::BatchMenu), "Ctrl+B")) openBatchDialog();
+    if (ImGui::MenuItem(tr(S::DeliveriesMenu), nullptr, false, !exporting() && !m_batchRunning)) openDeliveries();
     if (ImGui::MenuItem(tr(S::LoadMatte), nullptr, false, m_seq != nullptr && !stackActive())) defer([this] { loadMatteDialog(); });
     ImGui::Separator();
     if (ImGui::MenuItem(tr(S::CompareWith), nullptr, false, m_seq != nullptr && !stackActive()))

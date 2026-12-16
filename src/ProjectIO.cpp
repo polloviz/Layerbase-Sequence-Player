@@ -35,6 +35,7 @@ void Save(const std::filesystem::path& path,const YAML::Node& doc) {
     Require(GetFileExtension(path.wstring())==L".lbsp","Projects must use the .lbsp extension");
     YAML::Emitter emitter; emitter.SetFloatPrecision(9);emitter.SetDoublePrecision(17);emitter<<doc;
     Require(emitter.good(),"Cannot serialize project");
+    Require(emitter.size()<=4*1024*1024,"Project exceeds 4 MiB");
     auto tmp=path;tmp+=L"."+std::to_wstring(GetCurrentProcessId())+L".tmp";
     try {
         std::ofstream f(tmp,std::ios::binary|std::ios::trunc);
@@ -53,5 +54,23 @@ std::wstring Resolve(const std::string& path,const std::filesystem::path& projec
     auto p=std::filesystem::path(FromUtf8(path));
     if(p.is_relative())p=std::filesystem::absolute(project).parent_path()/p;
     return p.lexically_normal().wstring();
+}
+void RewriteSnapshotPaths(YAML::Node& doc,const std::function<std::string(const std::string&)>& fn) {
+    auto apply=[&](YAML::Node n,const std::string& key,bool configFile=false) {
+        if(!n||!n.IsMap()||!n[key]||!n[key].IsScalar())return;
+        const std::string v=n[key].as<std::string>();
+        if(configFile&&(v.empty()||v=="$OCIO"||v.rfind("ocio://",0)==0))return;
+        n[key]=v.empty()?v:fn(v);
+    };
+    YAML::Node filters=doc["filters"],edit=doc["edit"],stack=doc["stack"];
+    for(int i=0;i<FilterMaskCount;++i)apply(filters,"mask"+std::to_string(i)+".path");
+    apply(edit,"config",true);apply(edit,"lut");apply(edit,"matteSequence");apply(edit,"motionSequence");apply(edit,"maskSequence");
+    if(stack&&stack.IsSequence())for(size_t i=0;i<stack.size();++i){YAML::Node layer=stack[i];apply(layer,"source");}
+}
+std::string NormalizeAbsolute(const std::string& path) {
+    if(path.empty())return {};
+    std::error_code ec;
+    auto full=std::filesystem::absolute(std::filesystem::path(FromUtf8(path)),ec);
+    return ToUtf8((ec?std::filesystem::path(FromUtf8(path)):full).lexically_normal().generic_wstring());
 }
 }
