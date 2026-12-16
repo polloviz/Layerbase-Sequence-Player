@@ -143,6 +143,7 @@ void App::drawUI()
     drawReplaceConfirm();
     drawFrameReport();
     drawShotsDialog();
+    drawDeflickerWarning();
     drawScopes();
     drawDenoiseDownload();
 

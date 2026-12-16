@@ -100,6 +100,7 @@ void App::startBatch()
     m_batchDenoiseSaved = m_denoise;
     m_denoise = m_settings.batchDenoise;
     Log("batch started: %d sequences%s", (int)m_batch.size(), m_denoise ? ", denoised" : "");
+    if (m_settings.deflicker.active()) Log("deflicker: not applied to batch conversion (measurements belong to the open sequence)");
 }
 
 void App::endBatchDenoise()

@@ -97,6 +97,7 @@ void App::startExport()
         showToast(tr(S::LicExportBlocked), true);
         return;
     }
+    if (!deflickerExportCheck(m_exportInOut ? m_in : 0, m_exportInOut ? m_out : frameCount() - 1, [this] { startExport(); })) return;   // asks first when frames get no correction
     if(m_shown){const auto size=m_settings.reframe.size(m_shown->fullWidth(),m_shown->fullHeight());m_exportOpt.width=size.first;m_exportOpt.height=size.second;}
     m_exportFinishSettings = m_settings.finishing;
     m_exportDither = m_settings.dither;
@@ -222,6 +223,7 @@ void App::processExport()
         setViewerMasks(set);
         bool rendered;
         m_viewer.setFinishing(m_exportFinishSettings, m_seq->frames[m_exportNext].number);
+        deflickerApply(m_seq->frames[m_exportNext].number);
         // FFmpeg turns the RGB frames into limited-range YUV (219 of 255 levels per unit), so the noise is scaled up to be
         // one LSB of the codec's luma. Its own rounding still follows: raise the intensity if bands remain.
         DitherSettings yuvDither = m_exportDither;

@@ -57,6 +57,7 @@ bool App::startImageExport()
             require(outputs.insert(key).second,"Duplicate output names");m_imageTargets.push_back(path);m_imageSkip.push_back(present);
             if(present)++m_imageSkipped;
         }
+        if(!deflickerExportCheck(m_exportFirst,m_exportLast,[this]{startImageExport();}))return false;   // asks first when frames get no correction
         rebuildColorIfNeeded();require(m_colorError.empty(),m_colorError);
         std::string error;
         if(o.linear){
@@ -79,6 +80,8 @@ bool App::startImageExport()
             {"numbering",o.sourceNumbers?"source":"start-minus-first-index "+std::to_string(o.startNumber-m_exportFirst)},
             {"source",ToUtf8(m_seq->directory+L"\\"+SequenceBaseName(*m_seq))},{"filters",std::to_string(hash)},{"exposure",std::to_string(m_exposure)},
             {"gamma",std::to_string(m_gamma)},{"layer",currentLayerLabel()},{"stack",stack.str()},{"matte",std::to_string(int(m_matte))}};
+        // The measurements are not in the filter hash; a resume with different gains must be refused
+        if(m_settings.deflicker.active()&&m_flickGains)description.push_back({"deflicker",std::to_string(m_flickGains->hash())});
         const auto sidecar=ImageExportSidecarPath(o.directory,o.prefix);
         std::filesystem::create_directories(o.directory);
         bool writeSidecar=true;
@@ -144,7 +147,7 @@ void App::processImageExport()
         m_viewer.setComposite(layers,img->width,img->height,img->fullWidth(),img->fullHeight());
     }else{m_viewer.setImage(img);m_viewer.setMatteMode(m_matte);m_viewer.setAlphaMode(alphaModeFor(img));}
     setViewerMasks(set);
-    m_viewer.setPremultipliedOutput(false);m_viewer.setFinishing(m_exportFinishSettings,m_seq->frames[m_exportNext].number);
+    m_viewer.setPremultipliedOutput(false);m_viewer.setFinishing(m_exportFinishSettings,m_seq->frames[m_exportNext].number);deflickerApply(m_seq->frames[m_exportNext].number);
     m_viewer.setDither(m_exportDither);
     // Dithered at 16 bit, with the color already folded with alpha when the file needs it, so the rounding is the last step.
     const bool dither=imageDithered(),fold=dither&&(!m_imageExportOpt.alpha||(m_imageExportOpt.format!=ImageExportFormat::Png16&&m_imageExportOpt.premultiplied));
