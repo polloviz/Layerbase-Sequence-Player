@@ -45,8 +45,10 @@ struct FrameSet {
 };
 using FrameSetPtr = std::shared_ptr<const FrameSet>;
 
-// Decodes the layers of frame `index` that are still null (on the calling thread).
-void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vector<ImagePtr>& images);
+// Decodes the layers of frame `index` that are still null (on the calling thread). With `diskStore`
+// the disk cache is read first, and the decoded results worth keeping are added for storing.
+using DiskStores = std::vector<std::pair<std::string, ImagePtr>>;
+void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vector<ImagePtr>& images, DiskStores* diskStore = nullptr);
 
 // The mask image of a bloom on `layer` for frame `index` (null = none for this frame): the alpha
 // of `own` (the Cryptomatte coverage), an EXR layer of `path`, another layer of `plan` as in

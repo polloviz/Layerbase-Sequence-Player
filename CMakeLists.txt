@@ -21,6 +21,7 @@ find_package(TIFF REQUIRED)
 find_package(GLEW REQUIRED)
 find_package(yaml-cpp CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
+find_package(zstd CONFIG REQUIRED)   # already linked through TIFF; used directly by the disk cache
 find_path(STB_INCLUDE_DIRS "stb_image.h" REQUIRED)
 
 configure_file(src/Version.h.in ${CMAKE_BINARY_DIR}/generated/Version.h @ONLY)
@@ -54,6 +55,11 @@ add_executable(SequencePlayer WIN32
     src/Defirefly.cpp
     src/Defirefly.h
     src/Denoise.h
+    src/DiskCache.cpp
+    src/DiskCache.h
+    src/DiskCacheUI.cpp
+    src/FrameDiskCache.cpp
+    src/FrameDiskCache.h
     src/DenoiseOptix.cpp
     src/ColorManager.cpp
     src/ColorManager.h
@@ -128,6 +134,7 @@ endif()
 target_link_libraries(SequencePlayer PRIVATE
     yaml-cpp::yaml-cpp
     ZLIB::ZLIB
+    zstd::libzstd_static
     OpenEXR::OpenEXR
     OpenColorIO::OpenColorIO
     imgui::imgui

@@ -135,6 +135,8 @@ void App::showFrame(const FrameSetPtr& set)
     m_shownSet = set;
     if (m_seq && m_index >= 0 && m_index < frameCount()) m_shownFrameNumber = m_seq->frames[m_index].number;
     m_shown = baseImage(set);
+    static bool shownOnce = false;   // startup timing: first decoded image on screen (disk cache measurements)
+    if (!shownOnce && m_shown) { shownOnce = true; Log("first image shown"); }
     m_viewer.setMatteMode(stackActive() ? MatteMode::Off : m_matte);
     m_viewer.setAlphaMode(alphaModeFor(m_shown));
 }

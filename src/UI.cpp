@@ -1,4 +1,5 @@
 #include "App.h"
+#include "DiskCache.h"
 #include "I18n.h"
 #include "ImageIO.h"
 #include "Platform.h"
@@ -1100,6 +1101,7 @@ void App::drawSettings()
         }
         ImGui::SetCursorPosX(labelW);
         ImGui::TextDisabled("%.2f GB %s", m_cache.usedBytes() / 1073741824.0, tr(S::Cached));
+        drawDiskCacheSettings(labelW);
 
         // Confirmations
         row(tr(S::Confirmations));

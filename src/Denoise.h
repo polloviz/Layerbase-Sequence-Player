@@ -82,6 +82,9 @@ struct DenoiseStatus {
     bool busy = false;    // a frame is being denoised now
 };
 DenoiseStatus GetDenoiseStatus();
+// What the disk cache keys a denoised frame by besides the pixels: engine, version and driver.
+// "" for the temporal mode, whose frames depend on the chain of previous frames.
+std::string DenoiseCacheIdentity(const DenoiseSpec& spec);
 // Frees the devices and their GPU memory (in the background) when the filter is switched off.
 void ReleaseDenoisers();
 

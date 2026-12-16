@@ -57,6 +57,9 @@ void Settings::load()
         else if (k == "controlMonitor") controlMonitor=v;
         else if (k == "filterPanelWidth") filterPanelWidth=toFloat(420,280,1200);
         else if (k == "liveRefresh") liveRefresh = toInt(1) != 0;
+        else if (k == "diskCache") diskCache = toInt(1) != 0;
+        else if (k == "diskCacheGB") diskCacheGB = std::clamp(toInt(10), 0, 4096);
+        else if (k == "diskCacheDir") diskCacheDir = v;
         else if (k == "guideAspect") guideAspect = std::clamp(toInt(0), 0, 8);
         else if (k == "guideSafe") guideSafe = toInt(0) != 0;
         else if (k == "guideCenter") guideCenter = toInt(0) != 0;
@@ -196,7 +199,8 @@ void Settings::save() const
       << "\nbatchUseLayer=" << (batchUseLayer ? 1 : 0) << "\n"
       << "lutPosition=" << lutPosition << "\nconfirmReplace=" << (confirmReplace ? 1 : 0) << "\n"
       << "frameSaveDir=" << frameSaveDir << "\nframeSaveExt=" << frameSaveExt << "\n"
-      << "liveRefresh=" << (liveRefresh ? 1 : 0) << "\nguideAspect=" << guideAspect << "\nguideSafe=" << (guideSafe ? 1 : 0)
+      << "liveRefresh=" << (liveRefresh ? 1 : 0) << "\ndiskCache=" << (diskCache ? 1 : 0) << "\ndiskCacheGB=" << diskCacheGB
+      << "\ndiskCacheDir=" << diskCacheDir << "\nguideAspect=" << guideAspect << "\nguideSafe=" << (guideSafe ? 1 : 0)
       << "\nguideCenter=" << (guideCenter ? 1 : 0) << "\nguideThirds=" << (guideThirds ? 1 : 0) << "\n"
       << "denoiseEngine=" << denoiseEngine << "\noidnDevice=" << oidnDevice << "\noidnQuality=" << oidnQuality << "\n"
       << "optixTemporal=" << (optixTemporal ? 1 : 0) << "\nflowInvert=" << (flowInvert ? 1 : 0) << "\nflowFlipY=" << (flowFlipY ? 1 : 0)

@@ -1,4 +1,6 @@
 #include "FrameCache.h"
+#include "DiskCache.h"
+#include "FrameDiskCache.h"
 #include "ImageIO.h"
 #include "Platform.h"
 
@@ -47,8 +49,19 @@ ImagePtr MissingFrame()
 
 // Layers read from the same EXR file are decoded together, so the file is opened and
 // decompressed once.
-void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vector<ImagePtr>& images)
+void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vector<ImagePtr>& images, DiskStores* diskStore)
 {
+    // Disk cache first: a hit takes the place of the decode and its filters, like a reused layer.
+    std::vector<std::string> diskKeys(diskStore && DiskCache::Active() ? images.size() : 0);
+    for (size_t k = 0; k < diskKeys.size(); ++k) {
+        if (images[k]) continue;
+        bool recent = false;
+        std::string key = LayerDiskKey(seq, index, plan, k, &recent);
+        if (key.empty()) continue;
+        if ((images[k] = DiskCache::LoadImageEntry(key))) { Log("disk cache: hit frame %d layer %zu", index, k); continue; }
+        Log("disk cache: miss frame %d layer %zu", index, k);
+        if (!recent) diskKeys[k] = std::move(key);
+    }
     // A newly decoded full-resolution Defirefly target must use full-resolution coverage,
     // even if a proxy mask was reused from the previous plan.
     if(plan.proxy>1)for(size_t k=0;k<plan.layers.size();++k)if(!images[k]&&plan.layers[k].defirefly)
@@ -188,7 +201,10 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
                 in.flowScale = 1.0f / float(std::max(1, plan.proxy));
                 in.stream = streams[k];
                 in.frame = streams[k].empty() ? -1 : index;
-                images[k] = masked(MaskTarget::Denoise,images[k],DenoiseImage(in, *plan.layers[k].denoise));
+                const ImagePtr denoised = DenoiseImage(in, *plan.layers[k].denoise);
+                // Failed or dropped (a mask would hide that): not a result to keep.
+                if ((denoised == images[k] || !denoised || !denoised->valid()) && k < diskKeys.size()) diskKeys[k].clear();
+                images[k] = masked(MaskTarget::Denoise,images[k],denoised);
             }
     // Reused cached layers contain their filters. Recover a raw stack mask only when
     // a newly decoded Bloom target needs it, so cache history cannot change the matte.
@@ -213,8 +229,15 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
             const ImagePtr mask = b->mask.source == BloomMaskSource::None
                                       ? nullptr
                                       : LoadBloomMask(b->mask, index, path, plan.layers[k], unfiltered[k], plan, unfiltered);
-            images[k] = masked(MaskTarget::Bloom,images[k],BloomImage(images[k], *b, mask));
+            const ImagePtr bloomed = BloomImage(images[k], *b, mask);
+            if (bloomed == images[k] && k < diskKeys.size()) diskKeys[k].clear();   // the plugin failed: not a result to keep
+            images[k] = masked(MaskTarget::Bloom,images[k],bloomed);
         }
+    // Complete, valid results only; a bloom frame only if the plugin is still licensed now.
+    for (size_t k = 0; k < diskKeys.size(); ++k)
+        if (!diskKeys[k].empty() && images[k] && images[k]->valid() &&
+            (!plan.layers[k].bloom || LayerDiskKey(seq, index, plan, k, nullptr) == diskKeys[k]))
+            diskStore->push_back({ std::move(diskKeys[k]), images[k] });
 }
 
 ImagePtr LoadBloomMask(const BloomMask& m, int index, const std::wstring& path, const LayerLoad& layer, const ImagePtr& own,
@@ -481,10 +504,13 @@ void FrameCache::workerLoop()
         if (auto it = m_frames.find(index); it != m_frames.end()) images = it->second->images;   // decode only what is missing
         lock.unlock();
 
-        DecodeLayers(*seq, index, *plan, images);
+        DiskStores toDisk;
+        DecodeLayers(*seq, index, *plan, images, &toDisk);
+        // Disk cache writes are queued after the frame is delivered (or dropped with it).
+        auto store = [&] { for (auto& [key, img] : toDisk) DiskCache::StoreImageEntry(key, std::move(img)); };
 
         lock.lock();
-        if (gen != m_generation) continue;   // sequence or plan changed meanwhile
+        if (gen != m_generation) { lock.unlock(); store(); lock.lock(); continue; }   // sequence or plan changed meanwhile
         m_inflight.erase(index);
         auto set = std::make_shared<FrameSet>();
         set->plan = plan;
@@ -498,6 +524,7 @@ void FrameCache::workerLoop()
         auto cb = m_onFrameReady;
         lock.unlock();
         if (cb) cb();
+        store();
         lock.lock();
     }
 }

@@ -706,6 +706,18 @@ enum class Lang { English = 0, Italian = 1 };
     X(BloomOutput,      "Output", "Uscita") \
     X(BloomOutputImage, "Image + bloom", "Immagine + bloom") \
     X(BloomOutputOnly,  "Bloom only", "Solo bloom") \
+    X(DiskCache,          "Disk cache", "Cache su disco") \
+    X(DiskCacheHint,      "Keeps proxies, PNG / TIFF frames and the results of denoise, Bloom&Glare and defirefly on disk, so sequences and projects already viewed open faster. The grade is never stored.", "Conserva su disco i proxy, i frame PNG / TIFF e i risultati di denoise, Bloom&Glare e defirefly, così sequenze e progetti già visti si riaprono più in fretta. Il grade non viene mai salvato.") \
+    X(DiskCacheLimit,     "up to %d GB", "fino a %d GB") \
+    X(DiskCacheLimitHint, "Space the cache may use. When it is full the entries used least recently are deleted. 0 = off.", "Spazio che la cache può occupare. Quando è piena vengono eliminate le voci usate meno di recente. 0 = spenta.") \
+    X(DiskCacheChoose,    "Choose folder...", "Scegli cartella...") \
+    X(DiskCacheDefault,   "Default folder", "Cartella predefinita") \
+    X(DiskCacheMeasure,   "Show size", "Mostra dimensione") \
+    X(DiskCacheClear,     "Clear cache", "Svuota cache") \
+    X(DiskCacheMeasuring, "Measuring...", "Misurazione in corso...") \
+    X(DiskCacheUsage,     "%.2f GB in %llu files", "%.2f GB in %llu file") \
+    X(DiskCacheStats,     "This session: %llu images read from the cache, %llu not in it, %.0f MB read, %.0f MB written", "In questa sessione: %llu immagini lette dalla cache, %llu assenti, %.0f MB letti, %.0f MB scritti") \
+    X(DiskCacheUnwritable, "The cache folder cannot be written: the cache stays off until the folder or the settings change.", "Impossibile scrivere nella cartella della cache: la cache resta spenta finché non cambi la cartella o le impostazioni.") \
     X(BloomReset,       "Reset", "Ripristina")
 
 enum class S {
