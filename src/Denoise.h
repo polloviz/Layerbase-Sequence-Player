@@ -1,6 +1,7 @@
 #pragma once
 #include "ExrLayers.h"
 #include "Image.h"
+#include "SceneCuts.h"
 
 #include <atomic>
 #include <cstdint>
@@ -39,6 +40,9 @@ struct DenoiseSpec {
     // the result is kept within the colors of this frame denoised on its own: no trails.
     bool antiGhost = true;
     float strength = 1.0f;     // 0 = the original frame, 1 = fully denoised
+    // Temporal: confirmed shot boundaries (null = none). A frame right after one starts a new chain
+    // instead of following the previous frame. Its key is part of `key`.
+    cuts::SnapshotPtr boundaries;
     std::string key;   // identity of these settings, appended to LayerLoad::key
 };
 using DenoiseSpecPtr = std::shared_ptr<const DenoiseSpec>;
@@ -55,6 +59,7 @@ struct DenoiseInput {
     float flowScale = 1.0f;   // motion vectors are in file pixels: 1 / proxy factor
     std::string stream;       // temporal chain: sequence, layer and resolution the frame belongs to
     int frame = -1;           // index in the sequence
+    bool restart = false;     // a confirmed shot boundary lies between the previous frame and this one: new chain
 };
 
 // Denoises the RGB of the color image (alpha is kept as it is). Blocking, one frame at a time:
@@ -121,6 +126,7 @@ struct OptixFrame {
     bool estimateFlow = false, antiGhost = false;
     const std::string* stream = nullptr;
     int frame = -1;
+    bool restart = false;     // starts a new chain even when the previous frame was just denoised
     float* out = nullptr;
     // Results (temporal): the motion used, and why it could not be estimated.
     DenoiseMotion motion = DenoiseMotion::None;

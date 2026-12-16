@@ -3,6 +3,7 @@
 #include "Platform.h"
 #include "ImageIO.h"
 #include "I18n.h"
+#include "SceneCutsIO.h"
 #include <algorithm>
 #include <set>
 
@@ -69,6 +70,7 @@ bool App::saveProject(const std::wstring& path)
         v["guideCenter"]=m_settings.guideCenter;v["guideThirds"]=m_settings.guideThirds;
         auto cmp=d["compare"];cmp["source"]=seq(m_cmpSeq);cmp["input"]=m_cmpInput;
         cmp["mode"]=(int)m_cmpMode;cmp["wipe"]=m_wipe;cmp["swap"]=m_cmpSwap;cmp["gain"]=m_diffGain;
+        if(!m_cuts.empty())d["shots"]=cuts::ToYaml(m_cuts);
         Save(path,d);m_projectPath=path;showToast(tr(S::ProjectSaved));return true;
     } catch(const std::exception& e) {showToast(e.what(),true);Log("project save: %s",e.what());return false;}
 }
@@ -90,7 +92,8 @@ bool App::openProject(const std::wstring& path,bool wait)
         auto matched=[&](const auto& seq)->std::shared_ptr<const std::vector<std::wstring>>{
             return seq?std::make_shared<const std::vector<std::wstring>>(MatchFrames(*main,*seq)):nullptr;
         };
-        EditState s;s.filters=Filters(d["filters"]);
+        cuts::Set shots;if(d["shots"])shots=cuts::FromYaml(d["shots"]);
+        EditState s;s.filters=Filters(d["filters"]);s.shots=shots.list;
         for(auto& m:s.filters.masks)m.path=ToUtf8(Resolve(m.path,path));
 #define READ(field) s.field=Read(e,#field,s.field)
         READ(denoise);READ(bloom);READ(managed);READ(inputChosen);READ(input);READ(display);READ(view);READ(look);
@@ -160,6 +163,8 @@ bool App::openProject(const std::wstring& path,bool wait)
         // Everything above is validated before replacing the open sequence.
         openPath(main->frames[0].path,true,[=,this]{
             if(!restoreEditState(s))return;
+            m_cuts.params=shots.params;m_cuts.source=shots.source;m_cuts.list=shots.list;shotsChanged();
+            if(shotsStale())Log("shots: the sequence differs from the one analysed (boundaries kept by frame number)");
             m_fps=fps;m_proxy=proxy;m_loop=(LoopMode)loop;m_channel=(ChannelMode)channel;
             m_in=m_seq->indexOfNumber(in);m_out=m_seq->indexOfNumber(out);m_index=m_seq->indexOfNumber(frame);
             m_fit=fit;m_zoom=zoom;m_panX=panX;m_panY=panY;m_settings.background=background;

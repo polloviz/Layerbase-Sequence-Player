@@ -128,6 +128,13 @@ void App::drawCommandPalette()
         [this] { setCheck(CheckMode::Zebra); });
     add(S::FrameReport, "", "report frames frame missing mancanti damaged danneggiati qc", hasSeq,
         [this] { m_reportOpen = true; });
+    add(S::ShotsMenu, "", "shots shot scene cut cuts detection stacchi tagli scene rilevamento boundaries", hasSeq,
+        [this] { m_shotsOpen = true; m_uiVisible = true; });
+    add(S::ShotsPrev, "PageUp", "shot scene cut previous stacco precedente boundary", hasSeq, [this] { shotsGo(-1); });
+    add(S::ShotsNext, "PageDown", "shot scene cut next stacco successivo boundary", hasSeq, [this] { shotsGo(1); });
+    add(S::ShotsSetInOut, "", "shot scene cut in out range intervallo stacco", hasSeq, [this] { shotsSetInOut(); });
+    add(S::ShotsAddHere, "", "shot scene cut add aggiungi stacco boundary", hasSeq, [this] { shotsAddHere(); });
+    add(S::ShotsRemoveHere, "", "shot scene cut remove rimuovi stacco boundary", hasSeq, [this] { shotsRemoveHere(); });
     add(S::CompareWith, "", "compare confronto ab a/b versions versioni", hasSeq && !stackActive(),
         [this] {
             const auto path = ShowOpenFileDialog(m_hwnd, false, FromUtf8(tr(S::CompareWith)).c_str());

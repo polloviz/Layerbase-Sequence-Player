@@ -122,6 +122,11 @@ DenoiseSpecPtr App::makeDenoiseSpec(const std::vector<ExrLayer>& layers) const
             d->estimateFlow = true;
             d->key += "|est";
         }
+        // Confirmed shot boundaries: the chain restarts there. Part of the key, so frames cached with other boundaries are decoded again.
+        if (const cuts::SnapshotPtr snap = m_cutSnap.get(); snap && !snap->empty()) {
+            d->boundaries = snap;
+            d->key += "|" + snap->key();
+        }
     }
     return d;
 }

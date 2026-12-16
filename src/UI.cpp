@@ -142,6 +142,7 @@ void App::drawUI()
     drawExportProgress();
     drawReplaceConfirm();
     drawFrameReport();
+    drawShotsDialog();
     drawScopes();
     drawDenoiseDownload();
 
@@ -486,6 +487,7 @@ void App::drawMainMenu()
     drawBackgroundMenu();
     drawThumbMenu();
     if (ImGui::MenuItem(tr(S::FrameReport), nullptr, false, m_seq != nullptr)) m_reportOpen = true;
+    if (ImGui::MenuItem(tr(S::ShotsMenu), "PageUp / PageDown", m_shotsOpen, m_seq != nullptr)) m_shotsOpen = !m_shotsOpen;
     ImGui::Separator();
     if (ImGui::MenuItem(tr(S::LoadCustomConfig))) defer([this] { loadCustomConfigDialog(); });
     if (ImGui::MenuItem(tr(S::LoadLut))) defer([this] { loadLutDialog(); });
@@ -614,6 +616,8 @@ void App::drawTimeline(float width, float height)
     for (int i = 1; i < n; ++i)
         if (m_seq->frames[i].number - m_seq->frames[i - 1].number > 1)
             dl->AddRectFilled(ImVec2(xOf(i) - 1.0f * s, p.y + 3 * s), ImVec2(xOf(i) + 1.0f * s, trackY0 - 1 * s), IM_COL32(255, 160, 60, 230));
+
+    drawShotMarkers(dl, tm, p0.y, p.y + height);
 
     // Scrubbing
     if (ImGui::IsItemActivated()) {

@@ -100,6 +100,13 @@ add_executable(SequencePlayer WIN32
     src/StackUI.cpp
     src/TextureUploader.cpp
     src/TextureUploader.h
+    src/SceneCuts.cpp
+    src/SceneCuts.h
+    src/SceneCutsIO.cpp
+    src/SceneCutsIO.h
+    src/SceneCutsRun.cpp
+    src/SceneCutsRun.h
+    src/ShotsUI.cpp
     src/ThumbCore.h
     src/TimelineThumbsUI.cpp
     src/Thumbnails.cpp
@@ -174,4 +181,9 @@ if(SP_BUILD_GPU_TESTS)
     target_compile_options(ThumbnailTests PRIVATE /utf-8)
     target_link_libraries(ThumbnailTests PRIVATE Imath::Imath)
     add_test(NAME thumbnails COMMAND ThumbnailTests)
+    add_executable(SceneCutTests tools/test_scene_cuts.cpp src/SceneCuts.cpp src/SceneCutsIO.cpp)
+    target_include_directories(SceneCutTests PRIVATE src)
+    target_compile_options(SceneCutTests PRIVATE /utf-8)
+    target_link_libraries(SceneCutTests PRIVATE Imath::Imath yaml-cpp::yaml-cpp)
+    add_test(NAME scene_cuts COMMAND SceneCutTests)
 endif()
