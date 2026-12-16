@@ -130,6 +130,10 @@ private:
     bool m_imageExportRunning=false,m_imageExportCancel=false,m_openImageExport=false,m_imageExportQuit=false;
     int m_imageFirstNumber=0,m_imageLastNumber=0,m_imageWritten=0;
     std::vector<std::wstring> m_imageTargets;
+    std::vector<char> m_imageSkip;     // per target: already finished by an earlier run (resume)
+    int m_imageSkipped=0;
+    // The 16-bit PNG/TIFF output is dithered (display outputs only: never EXR, never scene-linear).
+    bool imageDithered() const {return m_exportDither.active()&&!m_imageExportOpt.linear&&m_imageExportOpt.format<=ImageExportFormat::Tiff16;}
     std::future<std::string> m_imageWrite;
     std::string m_imageExportStatus,m_imageColorDescription;
     bool m_imageExportFailed=false;
@@ -462,6 +466,8 @@ private:
     int m_shownFrameNumber = 0;
     ImagePtr m_backgroundReference;
     FinishingSettings m_exportFinishSettings; // immutable for the active export
+    DitherSettings m_exportDither;            // same, for the output dithering
+    int m_ditherSimulate = 0;                 // viewer only: output depth simulated on screen (0 = off), session
     std::vector<uint8_t> m_cacheMask;
     double m_lastMaskUpdate = 0.0;
     double m_viewerMsMax = 0.0;       // slowest viewer update + draw since the last playback log

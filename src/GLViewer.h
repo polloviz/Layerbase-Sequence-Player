@@ -3,6 +3,7 @@
 #include "Image.h"
 #include "TextureUploader.h"
 #include "Finishing.h"
+#include "Dither.h"
 #include "GradeMath.h"
 #include "FilterMask.h"
 #include "Reframe.h"
@@ -68,6 +69,10 @@ public:
     void setPremultipliedOutput(bool on) { m_premultOut = on; }
     void setCheck(CheckMode m) { m_check = m; }
     void setFinishing(const FinishingSettings& settings, int sourceFrame);
+    // Output dithering (see Dither.h): applied by the render-to-memory paths that get a depth, and by the viewer
+    // while simulateBits > 0. The pattern depends on the pixel, the seed and the frame given to setFinishing().
+    void setDither(const DitherSettings& settings);
+    void setDitherSimulation(int bits);   // viewer only: quantize the picture to this depth (0 = off)
     void setBackground(const ViewerBackground& settings, const ImagePtr& reference);
     const std::string& finishingError() const { return m_finishingError; }
 
@@ -88,13 +93,16 @@ public:
     // Renders the image 1:1 through the current color pipeline into an offscreen
     // buffer and reads it back as packed RGB (8 or 16 bit per channel), top row first.
     // withAlpha: RGBA readback (alpha = image alpha / Cryptomatte mask).
-    bool renderToMemory(const ImagePtr& img, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out);
+    // ditherBits > 0 and an active setDither(): noise at that depth (<= the buffer depth) before the rounding.
+    bool renderToMemory(const ImagePtr& img, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out, int ditherBits = 0);
     // Same for the composite set with setComposite().
-    bool renderCompositeToMemory(ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out);
+    bool renderCompositeToMemory(ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out, int ditherBits = 0);
     bool setLinearExportProcessor(const OCIO::ConstGPUProcessorRcPtr& input,std::string& error);
     void releaseLinearExport();
     // Current single image/composite, full float RGBA. Linear excludes display LUT/view/gamma/finishing.
-    bool renderFloatToMemory(bool linear,std::vector<float>& out);
+    // ditherBits > 0 (never with linear): the values are rounded to that depth, with noise, as k/(2^bits-1);
+    // premultiply also multiplies the color by the clamped alpha first (so the rounding is the last operation).
+    bool renderFloatToMemory(bool linear,std::vector<float>& out,int ditherBits=0,bool premultiply=false);
 
 private:
     struct LutTex { unsigned id = 0; unsigned target = 0; std::string sampler; };
@@ -137,7 +145,11 @@ private:
                      unsigned texA, int texW, int fullW, int fullH);
     void compose();                      // renders the composite when it is out of date
     bool renderSource(bool composite, ChannelMode channel, bool sixteenBit, bool withAlpha, std::vector<uint8_t>& out,
-                      std::vector<float>* floating=nullptr,bool linear=false);
+                      std::vector<float>* floating=nullptr,bool linear=false,int ditherBits=0,bool premultiply=false);
+    // GLDither.cpp. Rounds the float texture src (w x h) into the bound framebuffer; noise only when useNoise.
+    bool ditherPass(unsigned src,int w,int h,int bits,bool useNoise,bool premultiply,const float* maskRect,bool useMask);
+    bool ditherTarget(unsigned& fbo,unsigned& tex,int& tw,int& th,int w,int h);
+    void releaseDither();
     static unsigned createTexture();
     unsigned texture(const ImagePtr& img);   // ready to sample, uploading it now if needed
     Tex& slotFor(const ImagePtr& img);       // a texture no current or next image uses
@@ -152,6 +164,11 @@ private:
     unsigned m_finishFbo = 0, m_finishTex[2] = {};
     int m_finishW = 0, m_finishH = 0;
     FinishingSettings m_finishing;
+    DitherSettings m_dither;
+    int m_ditherSim = 0;
+    Program m_ditherProgram;
+    unsigned m_ditherFbo = 0, m_ditherTex = 0, m_simFbo = 0, m_simTex = 0;
+    int m_ditherW = 0, m_ditherH = 0, m_simW = 0, m_simH = 0;
     std::array<ImagePtr,FilterMaskCount> m_filterMasks;
     std::array<bool,FilterMaskCount> m_maskActive{};
     int m_maskPreview=-1;

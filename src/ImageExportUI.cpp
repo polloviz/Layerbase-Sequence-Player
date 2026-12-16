@@ -1,6 +1,8 @@
 #include "App.h"
 #include "I18n.h"
 #include "Platform.h"
+#include "FilterFields.h"
+#include "ImageExportResume.h"
 #include <imgui.h>
 #include <windows.h>
 #include <algorithm>
@@ -8,6 +10,7 @@
 #include <cstring>
 #include <filesystem>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 
 void App::openImageExportDialog()
@@ -44,12 +47,15 @@ bool App::startImageExport()
         auto remember=[&](const auto& seq){if(seq)for(const auto& f:seq->frames)sources.insert(normalized(f.path));};
         remember(m_seq);remember(m_matteSeq);remember(m_mvSeq);remember(m_bloomMaskSeq);remember(m_cmpSeq);
         for(const auto& l:m_stack)remember(l.seq);
-        m_imageTargets.clear();std::set<std::wstring> outputs;
+        m_imageTargets.clear();m_imageSkip.clear();m_imageSkipped=0;std::set<std::wstring> outputs;
         for(int i=m_exportFirst;i<=m_exportLast;++i){
             auto path=ImageExportName(o,frames[i].number,i-m_exportFirst);auto key=normalized(path);
             require(!sources.count(key),"Output would replace a source image: "+ToUtf8(path));
-            require(!std::filesystem::exists(path),"Output already exists: "+ToUtf8(path));
-            require(outputs.insert(key).second,"Duplicate output names");m_imageTargets.push_back(path);
+            const bool present=std::filesystem::exists(path);
+            require(!present||o.resume,"Output already exists: "+ToUtf8(path));
+            require(!present||IsFinishedImageFile(path),std::string(tr(S::ImageResumeEmpty))+ToUtf8(path));
+            require(outputs.insert(key).second,"Duplicate output names");m_imageTargets.push_back(path);m_imageSkip.push_back(present);
+            if(present)++m_imageSkipped;
         }
         rebuildColorIfNeeded();require(m_colorError.empty(),m_colorError);
         std::string error;
@@ -59,8 +65,33 @@ bool App::startImageExport()
         }
         m_imageColorDescription=o.linear?"scene-linear: "+m_color.workingSpace()+"; grade + exposure; no LUT/view/gamma/finishing":
             m_colorManaged?"display: "+m_color.display+" / "+m_color.view+"; OCIO "+m_color.source():"display: unmanaged file values";
+        m_exportFinishSettings=m_settings.finishing;m_exportDither=m_settings.dither;
+        if(imageDithered())m_imageColorDescription+="; output dither: "+std::string(m_exportDither.method==int(DitherMethod::Ordered)?"ordered 8x8":"triangular noise")+
+            ", "+std::to_string(m_exportDither.intensity).substr(0,4)+" LSB of 16 bit, "+(m_exportDither.animated?"changes per frame":"static")+", seed "+std::to_string(m_exportDither.seed);
+        // What a resume has to match: anything that changes the pixels or the names of the frames.
+        const auto size=m_settings.reframe.size(m_shown->fullWidth(),m_shown->fullHeight());
+        std::ostringstream filters;VisitFilterFields(static_cast<const FilterSettings&>(m_settings),[&](const char* name,const auto& value,double,double){filters<<name<<'='<<value<<';';});
+        uint64_t hash=1469598103934665603ull;for(unsigned char c:filters.str()){hash^=c;hash*=1099511628211ull;}
+        std::ostringstream stack;for(const auto& l:m_stack)stack<<(l.seq?ToUtf8(l.seq->frames[0].path):std::string())<<'|';
+        ExportDescription description={{"format",std::to_string(int(o.format))},{"alpha",o.alpha?"1":"0"},{"premultiplied",o.premultiplied?"1":"0"},
+            {"linear",o.linear?"1":"0"},{"color",m_imageColorDescription},{"size",std::to_string(size.first)+"x"+std::to_string(size.second)},
+            {"prefix",o.prefix},{"padding",std::to_string(o.padding)},
+            {"numbering",o.sourceNumbers?"source":"start-minus-first-index "+std::to_string(o.startNumber-m_exportFirst)},
+            {"source",ToUtf8(m_seq->directory+L"\\"+SequenceBaseName(*m_seq))},{"filters",std::to_string(hash)},{"exposure",std::to_string(m_exposure)},
+            {"gamma",std::to_string(m_gamma)},{"layer",currentLayerLabel()},{"stack",stack.str()},{"matte",std::to_string(int(m_matte))}};
+        const auto sidecar=ImageExportSidecarPath(o.directory,o.prefix);
         std::filesystem::create_directories(o.directory);
-        m_exportFinishSettings=m_settings.finishing;
+        bool writeSidecar=true;
+        if(o.resume){
+            const int removed=RemoveStaleImageTemporaries(o.directory);if(removed)Log("image export: removed %d stale temporary files",removed);
+            std::string differences;const auto match=CompareImageExportSidecar(sidecar,description,differences);
+            if(m_imageSkipped>0){
+                require(match!=SidecarMatch::Missing&&match!=SidecarMatch::Unreadable,tr(S::ImageResumeNoDescription));
+                require(match==SidecarMatch::Same,std::string(tr(S::ImageResumeMismatch))+differences);
+            }else if(match==SidecarMatch::Different)throw std::runtime_error(std::string(tr(S::ImageResumeMismatch))+differences);
+            writeSidecar=match!=SidecarMatch::Same;
+        }
+        if(writeSidecar){std::string sidecarError;require(WriteImageExportSidecar(sidecar,description,sidecarError),sidecarError);}
         m_imageExportRunning=true;m_imageExportCancel=false;m_imageExportFailed=false;m_imageWritten=0;
         m_exportNext=m_exportFirst;m_index=m_exportFirst;m_playDir=0;m_imageExportStatus.clear();
         applyLoadPlan();return true;
@@ -70,7 +101,8 @@ bool App::startImageExport()
 void App::finishImageExport(bool ok,const std::string& message)
 {
     m_imageExportRunning=false;m_imageExportFailed=!ok&&!m_imageExportCancel;
-    m_imageExportStatus=message+" ("+std::to_string(m_imageWritten)+" "+tr(S::ImageFilesKept)+")";
+    m_imageExportStatus=m_imageExportOpt.resume?message+" ("+std::to_string(m_imageWritten)+" "+tr(S::ImageWrittenWord)+", "+std::to_string(m_imageSkipped)+" "+tr(S::ImageSkippedWord)+")":
+        message+" ("+std::to_string(m_imageWritten)+" "+tr(S::ImageFilesKept)+")";
     m_viewer.releaseLinearExport();applyLoadPlan();m_renderFrames=3;
     showToast(m_imageExportStatus,m_imageExportFailed);Log("image export: %s",m_imageExportStatus.c_str());
     if(m_imageExportQuit){m_exitCode=ok?0:m_imageExportCancel?2:1;PostMessageW(m_hwnd,WM_CLOSE,0,0);m_imageExportQuit=false;}
@@ -100,6 +132,7 @@ void App::processImageExport()
         if(const auto* limit=_wgetenv(L"SP_TEST_IMAGE_CANCEL_AFTER"))if(m_imageWritten>=_wtoi(limit))m_imageExportCancel=true;
     }
     if(m_imageExportCancel){finishImageExport(false,tr(S::ImageCancelled));return;}
+    while(m_exportNext<=m_exportLast&&m_imageSkip[m_exportNext-m_exportFirst])++m_exportNext;   // finished by an earlier run (counted at the start)
     if(m_exportNext>m_exportLast){finishImageExport(true,tr(S::Exported));return;}
     const auto set=m_cache.get(m_exportNext);if(!set)return;
     const auto img=baseImage(set);
@@ -112,13 +145,16 @@ void App::processImageExport()
     }else{m_viewer.setImage(img);m_viewer.setMatteMode(m_matte);m_viewer.setAlphaMode(alphaModeFor(img));}
     setViewerMasks(set);
     m_viewer.setPremultipliedOutput(false);m_viewer.setFinishing(m_exportFinishSettings,m_seq->frames[m_exportNext].number);
+    m_viewer.setDither(m_exportDither);
+    // Dithered at 16 bit, with the color already folded with alpha when the file needs it, so the rounding is the last step.
+    const bool dither=imageDithered(),fold=dither&&(!m_imageExportOpt.alpha||(m_imageExportOpt.format!=ImageExportFormat::Png16&&m_imageExportOpt.premultiplied));
     std::vector<float> pixels;
-    if(!m_viewer.renderFloatToMemory(m_imageExportOpt.linear,pixels)){finishImageExport(false,"GPU render failed");return;}
+    if(!m_viewer.renderFloatToMemory(m_imageExportOpt.linear,pixels,dither?16:0,fold)){finishImageExport(false,"GPU render failed");return;}
     m_index=m_exportNext;
     auto path=m_imageTargets[m_exportNext-m_exportFirst];const auto options=m_imageExportOpt;const auto color=m_imageColorDescription;
     const auto size=m_settings.reframe.size(img->width,img->height);
-    m_imageWrite=std::async(std::launch::async,[path,options,color,width=size.first,height=size.second,pixels=std::move(pixels)]{
-        std::string error;WriteSequenceImage(path,pixels,width,height,options,color,error);return error;
+    m_imageWrite=std::async(std::launch::async,[path,options,color,fold,width=size.first,height=size.second,pixels=std::move(pixels)]{
+        std::string error;WriteSequenceImage(path,pixels,width,height,options,color,error,fold);return error;
     });
     }catch(const std::exception& e){finishImageExport(false,e.what());}
 }
@@ -129,8 +165,9 @@ void App::drawImageExportDialog()
     ImGui::SetNextWindowSize(ImVec2(580*m_dpiScale,0),ImGuiCond_Appearing);
     if(!ImGui::BeginPopupModal(tr(S::ExportImages),nullptr,ImGuiWindowFlags_AlwaysAutoResize))return;
     if(m_imageExportRunning){
-        const float total=float(m_exportLast-m_exportFirst+1);ImGui::ProgressBar(m_imageWritten/total,ImVec2(-1,0));
-        ImGui::Text("%d / %d",m_imageWritten,(int)total);
+        const float total=float(m_exportLast-m_exportFirst+1);ImGui::ProgressBar((m_imageWritten+m_imageSkipped)/total,ImVec2(-1,0));
+        if(m_imageExportOpt.resume)ImGui::Text("%d / %d  (%d %s, %d %s)",m_imageWritten+m_imageSkipped,(int)total,m_imageWritten,tr(S::ImageWrittenWord),m_imageSkipped,tr(S::ImageSkippedWord));
+        else ImGui::Text("%d / %d",m_imageWritten,(int)total);
         ImGui::TextWrapped("%s",tr(S::ImagePartialHint));
         ImGui::BeginDisabled(m_imageExportCancel);
         if(ImGui::Button(tr(S::Cancel)))m_imageExportCancel=true;
@@ -152,7 +189,8 @@ void App::drawImageExportDialog()
         if(!o.sourceNumbers)ImGui::InputInt(tr(S::ImageStartNumber),&o.startNumber);
         ImGui::SliderInt(tr(S::ImagePadding),&o.padding,1,12);
         ImGui::TextWrapped("%s",ToUtf8(ImageExportName(o,m_imageFirstNumber,0)).c_str());
-        ImGui::TextWrapped("%s",tr(S::ImageOverwriteHint));
+        ImGui::Checkbox(tr(S::ImageResume),&o.resume);
+        ImGui::TextWrapped("%s",tr(o.resume?S::ImageResumeHint:S::ImageOverwriteHint));
         if(!m_imageExportStatus.empty())ImGui::TextWrapped("%s",m_imageExportStatus.c_str());
         if(ImGui::Button(tr(S::ExportImages)))startImageExport();
         ImGui::SameLine();if(ImGui::Button(tr(S::Close)))ImGui::CloseCurrentPopup();

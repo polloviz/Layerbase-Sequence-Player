@@ -81,7 +81,58 @@ def main():
     assert results["grade"]!=original,"Grade must affect the encoded movie"
     assert results["grade"]==results["grade-proxy"],"Grade must be independent of playback proxy"
     assert results["grade"][6::8]==original[6::8] and results["grade"][7::8]==original[7::8],"Grade must preserve alpha"
-    print("PASS: full-resolution export, animated grain, deterministic repeat, proxy, background exclusion, alpha")
+    # Output dithering of a 10-bit codec: ProRes 4444 fed with 16-bit frames, a very shallow 16-bit ramp.
+    rw, rh = 320, 32
+    def ramp_png(alpha_ramp):
+        ramp = bytearray()
+        for y in range(rh):
+            ramp.append(0)
+            for x in range(rw):
+                ramp.extend(struct.pack(">HHHH", 20000 + x * 2, 20000 + x * 2, 20000 + x * 2, 65535 - (x * 100 if alpha_ramp else 0)))
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", rw, rh, 16, 6, 0, 0, 0)) +
+                chunk(b"IDAT", zlib.compress(bytes(ramp))) + chunk(b"IEND", b""))
+    for frame in (1001, 1002):
+        (root / f"ramp.{frame}.png").write_bytes(ramp_png(False))
+        (root / f"alpharamp.{frame}.png").write_bytes(ramp_png(True))
+    def clean_env(**extra):
+        env = os.environ.copy()
+        for key in list(env):
+            if key.startswith("SP_TEST_") or key in ("SP_LOG", "SP_DUMP"):
+                del env[key]
+        env.update(extra)
+        return env
+    truth_dir = root / "ramp-truth"
+    shutil.rmtree(truth_dir, ignore_errors=True)
+    subprocess.run([str(app), str(root / "ramp.1001.png"), "--export-images", str(truth_dir), "--image-format", "exr-float"],
+                   env=clean_env(), startupinfo=startup, check=True, timeout=60)
+    truth = subprocess.run([str(ffmpeg), "-v", "error", "-i", str(truth_dir / "frame.1001.exr"), "-f", "rawvideo", "-pix_fmt", "gbrpf32le", "-"],
+                           capture_output=True, check=True, timeout=30).stdout
+    green = struct.unpack("<" + "f" * (rw * rh), truth[:rw * rh * 4])
+    def ramp_movie(label, codec, source="ramp", **env):
+        movie = root / (label + (".mov" if codec.startswith("prores") else ".mp4"))
+        movie.unlink(missing_ok=True)
+        args = [str(app), str(root / (source + ".1001.png")), "--export", str(movie), "--codec", codec] + (["--alpha"] if codec == "prores-4444" else [])
+        subprocess.run(args, env=clean_env(**env), startupinfo=startup, check=True, timeout=60)
+        return subprocess.run([str(ffmpeg), "-v", "error", "-i", str(movie), "-f", "rawvideo", "-pix_fmt", "yuva444p10le" if codec == "prores-4444" else "yuv420p", "-"],
+                              capture_output=True, check=True, timeout=30).stdout
+    def band_error(data):
+        luma = struct.unpack("<" + "H" * (rw * rh), data[:rw * rh * 2])
+        diffs = [sum(luma[y * rw + x] - (64 + 876 * green[y * rw + x]) for y in range(rh) for x in range(b * 16, b * 16 + 16)) / (16 * rh) for b in range(rw // 16)]
+        mean = sum(diffs) / len(diffs)   # a constant offset is the codec's matrix, not banding
+        return sum(abs(d - mean) for d in diffs) / len(diffs)
+    plain = ramp_movie("ramp-off", "prores-4444")
+    dithered = ramp_movie("ramp-tpdf", "prores-4444", SP_TEST_DITHER="tpdf")
+    assert band_error(dithered) < band_error(plain) * 0.7, "dither must bring 10-bit block averages closer to the float ramp"
+    assert ramp_movie("ramp-tpdf-again", "prores-4444", SP_TEST_DITHER="tpdf") == dithered, "a dithered export must be reproducible"
+    def alpha_planes(data):   # yuva444p10le: Y, U, V, A planes of 16-bit samples, per frame
+        size = rw * rh * 2
+        return [data[k * size * 4 + size * 3:(k + 1) * size * 4] for k in range(len(data) // (size * 4))]
+    soft_plain, soft_dithered = ramp_movie("alpharamp-off", "prores-4444", "alpharamp"), ramp_movie("alpharamp-tpdf", "prores-4444", "alpharamp", SP_TEST_DITHER="tpdf")
+    assert len(set(alpha_planes(soft_plain)[0])) > 8, "the alpha ramp fixture must really vary"
+    assert alpha_planes(soft_dithered) == alpha_planes(soft_plain), "dither must leave the encoded alpha untouched"
+    assert dithered[:rw * rh * 2] != plain[:rw * rh * 2], "dither must change the encoded luma"
+    assert ramp_movie("ramp-h264", "h264", SP_TEST_DITHER="tpdf") != ramp_movie("ramp-h264-off", "h264"), "8-bit H.264 export must be dithered"
+    print("PASS: full-resolution export, output dither (ProRes 10 bit, H.264), animated grain, deterministic repeat, proxy, background exclusion, alpha")
 
 
 if __name__ == "__main__":

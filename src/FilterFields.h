@@ -14,6 +14,11 @@ template<class T,class F> void VisitFilterFields(T& s,F f) {
     f("finishing.grain",s.finishing.grain,0,1);
     f("finishing.bypass",s.finishing.bypass,0,1);
     f("finishing.grainAnimated",s.finishing.grainAnimated,0,1);
+    f("dither.enabled",s.dither.enabled,0,1);
+    f("dither.animated",s.dither.animated,0,1);
+    f("dither.method",s.dither.method,0,1);
+    f("dither.intensity",s.dither.intensity,0.000,2.000);
+    f("dither.seed",s.dither.seed,0,1000000);
     f("defirefly.enabled",s.defirefly.enabled,0,1);
     f("defirefly.preview",s.defirefly.preview,0,1);
     f("optixTemporal",s.optixTemporal,0,1);

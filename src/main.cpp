@@ -45,6 +45,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
             else {LocalFree(argv);return 1;}
         }
         else if (a == L"--linear") opts.imageExport.linear=true;
+        else if (a == L"--image-resume") opts.imageExport.resume=true;
         else if (a == L"--image-prefix" && i + 1 < argc) opts.imageExport.prefix=ToUtf8(argv[++i]);
         else if (a == L"--start-number" && i + 1 < argc) {opts.imageExport.sourceNumbers=false;opts.imageExport.startNumber=_wtoi(argv[++i]);}
         else if (a == L"--padding" && i + 1 < argc) opts.imageExport.padding=_wtoi(argv[++i]);

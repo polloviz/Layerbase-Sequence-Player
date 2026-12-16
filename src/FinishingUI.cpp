@@ -90,7 +90,8 @@ void App::drawFinishingSection() {
     const float s = m_dpiScale;
     auto& f = m_settings.finishing;
     const FinishingSettings defaults;
-    const bool any=f.sharpen||f.deband||f.vignette||f.grain;
+    auto& dither=m_settings.dither;
+    const bool any=f.sharpen||f.deband||f.vignette||f.grain||dither.enabled;
     if(m_filterOnlyActive&&!any)return;
     const bool locked=exporting() || m_batchRunning;
     ImGui::Spacing();
@@ -165,6 +166,29 @@ void App::drawFinishingSection() {
         f.grainRoughness = defaults.grainRoughness; f.grainChroma = defaults.grainChroma;
         f.grainShadows = defaults.grainShadows; f.grainHighlights = defaults.grainHighlights;
         f.grainSeed = defaults.grainSeed; f.grainAnimated = defaults.grainAnimated;
+    });
+    // Last step of an integer display output (see Dither.h); its depth is that of each output.
+    section("dither",S::DitherTitle, dither.enabled, MaskTarget::Dither, [&]{
+        FilterInfo(tr(S::DitherHint));
+        const char* methods[] = {tr(S::DitherTriangular), tr(S::DitherOrdered)};
+        FilterLabel(tr(S::DitherMethod));
+        ImGui::Combo("##dithermethod", &dither.method, methods, 2);
+        Slider(S::DitherIntensity, dither.intensity, 0, 2, "%.2f");
+        ImGui::Checkbox(tr(S::DitherAnimated), &dither.animated);
+        FilterLabel(tr(S::FinishSeed));
+        ImGui::InputInt("##ditherseed", &dither.seed);
+        dither.seed = std::clamp(dither.seed, 0, 1000000);
+        const int depths[] = {0, 8, 10, 6};
+        const char* simulate[] = {tr(S::DitherSimOff), tr(S::DitherSim8), tr(S::DitherSim10), tr(S::DitherSim6)};
+        int sim = 0;
+        for (int i = 0; i < 4; ++i) if (depths[i] == m_ditherSimulate) sim = i;
+        FilterLabel(tr(S::DitherSimulate));
+        if (ImGui::Combo("##dithersim", &sim, simulate, 4)) m_ditherSimulate = depths[sim];
+        FilterInfo(tr(S::DitherSimHint));
+    }, [&]{
+        const DitherSettings defaultDither;
+        dither.method = defaultDither.method; dither.intensity = defaultDither.intensity;
+        dither.animated = defaultDither.animated; dither.seed = defaultDither.seed;
     });
     if (!m_viewer.finishingError().empty()) ImGui::TextWrapped("%s", m_viewer.finishingError().c_str());
 }

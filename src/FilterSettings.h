@@ -1,5 +1,6 @@
 #pragma once
 #include "Finishing.h"
+#include "Dither.h"
 #include "Defirefly.h"
 #include "Grade.h"
 #include "FilterMask.h"
@@ -11,6 +12,7 @@ struct FilterSettings {
     GradeSettings grade;
     std::array<FilterMask,FilterMaskCount> masks;
     FinishingSettings finishing;
+    DitherSettings dither;
     DefireflySettings defirefly;
     // Denoise filter (the on/off state is not saved)
     int denoiseEngine = 0;                   // DenoiseEngine: 0 Open Image Denoise, 1 OptiX

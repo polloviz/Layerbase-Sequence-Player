@@ -37,6 +37,7 @@ struct ExportOptions {
     bool premultiplied = false;   // with alpha: color premultiplied by it (default straight)
     int width = 0, height = 0;    // source frame size
     int scalePercent = 100;       // 100 / 50 / 25
+    bool dither = false;          // the frames come dithered to the codec depth (outputBits()): no second dither in FFmpeg
     int aspect = 0;               // AspectRatio index; 0 = full frame
     bool aspectBars = false;      // keep the frame size and paint black bars instead of cropping
     BurnInOptions burnIn;
@@ -75,6 +76,7 @@ public:
     int framesWritten() const { return m_written; }
     const std::wstring& logPath() const { return m_logPath; }
     bool is16Bit() const { return m_16bit; }
+    int outputBits() const { return m_outBits; }   // depth of the encoded picture: 8 or 10
     bool hasAlpha() const { return m_alpha; }
 
 private:
@@ -88,6 +90,7 @@ private:
     std::condition_variable m_cv;
     std::deque<std::vector<uint8_t>> m_queue;
     bool m_finishing = false, m_cancelled = false, m_16bit = false, m_alpha = false;
+    int m_outBits = 8;
     std::atomic<bool> m_running{ false }, m_succeeded{ false };
     std::atomic<int> m_written{ 0 };
     std::string m_error;

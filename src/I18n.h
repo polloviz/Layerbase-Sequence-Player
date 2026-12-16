@@ -712,7 +712,28 @@ enum class Lang { English = 0, Italian = 1 };
     X(ThumbHint,        "Thumbnails show the source image through the current input and display/view transform, without grade, filters, masks or the AOV stack (the default view of the opened sequence). They are made in the background for the visible frames only, never during export, and during playback only from cached frames.", "Le miniature mostrano l'immagine sorgente con l'input e la vista correnti, senza grade, filtri, maschere né stack AOV (la vista predefinita della sequenza aperta). Si creano in background solo per i fotogrammi visibili, mai durante l'export, e durante la riproduzione solo dai fotogrammi in cache.") \
     X(ThumbMissingFrame, "Missing frame", "Fotogramma mancante") \
     X(ThumbUnreadable,  "Unreadable frame", "Fotogramma illeggibile") \
-    X(BloomReset,       "Reset", "Ripristina")
+    X(BloomReset,       "Reset", "Ripristina") \
+    X(DitherTitle, "Output dither", "Dither di uscita") \
+    X(DitherHint, "Noise added just before the picture is rounded to the whole numbers of the output (8, 10 or 16 bit), so smooth gradients do not show bands. It is not the film grain, and it is never added to EXR files or to alpha.", "Rumore aggiunto subito prima che l'immagine venga arrotondata ai numeri interi dell'uscita (8, 10 o 16 bit), così i gradienti morbidi non mostrano scalini. Non è la grana e non viene mai aggiunto ai file EXR né all'alpha.") \
+    X(DitherMethod, "Method", "Metodo") \
+    X(DitherTriangular, "Triangular noise", "Rumore triangolare") \
+    X(DitherOrdered, "Ordered (Bayer 8x8)", "Ordinato (Bayer 8x8)") \
+    X(DitherIntensity, "Intensity (LSB)", "Intensità (LSB)") \
+    X(DitherAnimated, "Changes every frame", "Cambia a ogni frame") \
+    X(DitherSimulate, "Simulate output depth", "Simula profondità di uscita") \
+    X(DitherSimOff, "Off", "Spento") \
+    X(DitherSim8, "8 bit", "8 bit") \
+    X(DitherSim10, "10 bit", "10 bit") \
+    X(DitherSim6, "6 bit (exaggerated)", "6 bit (esagerato)") \
+    X(DitherSimHint, "Shows the viewer rounded to that depth, with the dither if it is on. A screen is usually 8 bit, so 10 bit looks like the original; 6 bit makes the effect easy to see. Pixel pattern and mask follow the screen, so use 100% zoom; the mask is ignored while comparing.", "Mostra il visore arrotondato a quella profondità, con il dither se è attivo. Uno schermo di solito è a 8 bit, quindi 10 bit sembra identico all'originale; 6 bit rende l'effetto ben visibile. Il disegno dei pixel e la maschera seguono lo schermo, quindi usa lo zoom 100%; la maschera è ignorata durante il confronto.") \
+    X(DitherScaleWarn, "Dither is applied before FFmpeg scales the picture, so scaling below 100% averages it out. Use 100% for the full effect.", "Il dither viene applicato prima che FFmpeg riduca l'immagine, quindi una scala sotto il 100% lo attenua. Usa il 100% per l'effetto pieno.") \
+    X(ImageResume, "Resume an interrupted export", "Riprendi un export interrotto") \
+    X(ImageResumeHint, "Files already in the folder are kept and skipped; only the missing frames are rendered. The settings must be the same as in the previous export. Nothing is overwritten.", "I file già presenti nella cartella restano dove sono e vengono saltati; si creano solo i frame mancanti. Le impostazioni devono essere uguali a quelle dell'export precedente. Nulla viene sovrascritto.") \
+    X(ImageWrittenWord, "written", "scritti") \
+    X(ImageSkippedWord, "skipped", "saltati") \
+    X(ImageResumeEmpty, "An existing output file is empty, so it cannot be kept. Delete it to export that frame: ", "Un file di uscita esistente è vuoto, quindi non può essere tenuto. Eliminalo per esportare quel frame: ") \
+    X(ImageResumeNoDescription, "Cannot resume: this folder has no description of the previous export (it was made before resume existed, or the file was removed). Export the missing range by hand.", "Impossibile riprendere: questa cartella non contiene la descrizione dell'export precedente (è stato fatto prima che la ripresa esistesse, oppure il file è stato rimosso). Esporta a mano l'intervallo mancante.") \
+    X(ImageResumeMismatch, "Cannot resume: the settings differ from the previous export in this folder. Different: ", "Impossibile riprendere: le impostazioni sono diverse dall'export precedente in questa cartella. Diverso: ")
 
 enum class S {
 #define X(id, en, it) id,

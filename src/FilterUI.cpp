@@ -319,7 +319,7 @@ void App::drawFilterPanel(float x, float y, float w, float h)
         drawFinishingSection();
         const auto& f=m_settings.finishing;
         if(m_filterOnlyActive&&!m_settings.defirefly.enabled&&!denoiseInUse()&&!bloomInUse()&&!m_settings.grade.enabled&&
-           !f.sharpen&&!f.deband&&!f.vignette&&!f.grain)
+           !f.sharpen&&!f.deband&&!f.vignette&&!f.grain&&!m_settings.dither.enabled)
             ImGui::TextDisabled("%s",tr(S::FilterNoneActive));
     }
     ImGui::EndChild();

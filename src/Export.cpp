@@ -216,6 +216,11 @@ bool MovieExporter::start(const FFmpegInfo& ff, const ExportOptions& opt, std::s
     }
     }
 
+    m_outBits = pixOut.find(L"10") != std::wstring::npos || pixOut == L"p010le" ? 10 : 8;
+    // FFmpeg's scaler applies its own ordered dither whenever 16-bit input goes to an 8-bit output. A frame that
+    // is already dithered to 8 bits is therefore sent as 8-bit RGB, where the scaler only rounds.
+    if (opt.dither && m_outBits == 8) m_16bit = false;
+
     const std::wstring swsMatrix = opt.matrix == "bt2020nc" ? L"bt2020" : L"bt709";
     std::wstring args = L"-hide_banner -loglevel warning -y -f rawvideo -pix_fmt ";
     args += m_alpha ? L"rgba64le" : m_16bit ? L"rgb48le" : L"rgb24";
