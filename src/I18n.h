@@ -35,6 +35,10 @@ enum class Lang { English = 0, Italian = 1 };
     X(GradePanelHint, "Drag the left edge to resize. Ctrl+click a value to type.", "Trascina il bordo sinistro per ridimensionare. Ctrl+clic su un valore per scriverlo.") \
     X(DualPanelHint, "Drag the divider to resize. Ctrl+click a value to type.", "Trascina il divisore per ridimensionare. Ctrl+clic su un valore per scriverlo.") \
     X(CommonMasks, "Filter masks", "Maschere filtri") \
+    X(FilterOnlyActive, "Only active", "Solo attivi") \
+    X(FilterNoneActive, "No filter is on.", "Nessun filtro attivo.") \
+    X(FilterMaskOutput, "Output mask", "Maschera risultato") \
+    X(FilterMaskSources, "Light source mask", "Maschera sorgenti luminose") \
     X(CommonMasksHint, "One mask per filter, shared by its AOV instances. Grade masks point corrections; texture and clarity have their own masks. Luma uses raw Rec.709 RGB weights. External frames match source frame numbers exactly; gaps give zero coverage. Preview is viewer-only.", "Una maschera per filtro, condivisa tra le sue istanze AOV. Grade limita le correzioni puntuali; texture e clarity hanno maschere proprie. Luma usa pesi Rec.709 sui dati RGB grezzi. Frame esterni abbinati per numero; frame mancanti: copertura zero. Anteprima solo nel viewer.") \
     X(MaskGlobal, "Global (no mask)", "Globale (senza maschera)") \
     X(MaskOwnAlpha, "Source alpha / AOV", "Alpha sorgente / AOV") \

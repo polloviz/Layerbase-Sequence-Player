@@ -10,25 +10,40 @@
 namespace {
 void Slider(S label, float& value, float lo, float hi, const char* format = "%.3f")
 {
-    ImGui::TextUnformatted(tr(label));
-    ImGui::SetNextItemWidth(-1);
+    FilterLabel(tr(label));
     const std::string id = std::string("##") + tr(label);
     ImGui::SliderFloat(id.c_str(), &value, lo, hi, format, ImGuiSliderFlags_AlwaysClamp);
+}
+
+// " · Mask" after the state of a row whose filter is masked.
+std::string WithMask(std::string summary, const FilterMask& mask)
+{
+    if (!mask.source) return summary;
+    if (!summary.empty()) summary += " \xC2\xB7 ";
+    return summary + tr(S::BloomMask);
 }
 }
 
 void App::drawGradeSection()
 {
-    ImGui::SeparatorText(tr(S::GradeTitle));
-    const bool gradeAvailable=m_colorManaged && !m_color.workingSpace().empty();
-    ImGui::TextWrapped("%s",tr(S::GradeDomain));
-    if(gradeAvailable)ImGui::TextDisabled("%s",m_color.workingSpace().c_str());
-    else ImGui::TextWrapped("%s",tr(S::GradeUnavailable));
-    ImGui::BeginDisabled(exporting() || m_batchRunning || !gradeAvailable);
+    const float s = m_dpiScale;
     auto& g=m_settings.grade;
-    FilterCheckbox(tr(S::GradeEnable),&g.enabled);
+    if(m_filterOnlyActive&&!g.enabled)return;
+    const bool gradeAvailable=m_colorManaged && !m_color.workingSpace().empty();
+    const bool locked=exporting() || m_batchRunning;
+    std::string info=tr(S::GradeDomain);
+    if(gradeAvailable)info+="\n\n"+m_color.workingSpace();
+    const std::string summary=WithMask(g.enabled&&g.bypass?tr(S::GradeBypass):"",m_settings.masks[int(MaskTarget::Grade)]);
+    if(_wgetenv(L"SP_TEST_GRADE_UI")||_wgetenv(L"SP_TEST_MASK_UI"))ImGui::SetNextItemOpen(true,ImGuiCond_Once);
+    bool toggled=false,reset=false;
+    const bool open=FilterRow("grade",tr(S::GradeTitle),&g.enabled,gradeAvailable&&!locked,summary.c_str(),info.c_str(),tr(S::FinishReset),toggled,&reset);
+    if(reset&&gradeAvailable&&!locked){bool enabled=g.enabled;g=GradeSettings{};g.enabled=enabled;}
+    if(!open)return;
+    ImGui::PushID("grade");ImGui::Indent(6*s);
+    if(!gradeAvailable)ImGui::TextWrapped("%s",tr(S::GradeUnavailable));
+    ImGui::BeginDisabled(locked || !gradeAvailable);
+    FilterCheckbox(tr(S::GradeBypass),&g.bypass);
     if(ImGui::TreeNode("##grade","%s",tr(S::GradeControls))) {
-        FilterCheckbox(tr(S::GradeBypass),&g.bypass);
         Slider(S::GradeContrast,g.contrast,.25f,4);
         Slider(S::GradePivot,g.pivot,.01f,1);
         Slider(S::GradeShadows,g.shadows,-2,2,"%+.2f EV");
@@ -37,86 +52,104 @@ void App::drawGradeSection()
         Slider(S::GradeWhites,g.whites,-2,2,"%+.2f EV");
         Slider(S::GradeSaturation,g.saturation,0,2);
         Slider(S::GradeVibrance,g.vibrance,-1,1);
-        if(ImGui::Button(tr(S::FinishReset))){bool enabled=g.enabled;g=GradeSettings{};g.enabled=enabled;}
+        if(ImGui::Button(tr(S::FinishReset))){const GradeSettings d;g.contrast=d.contrast;g.pivot=d.pivot;g.shadows=d.shadows;g.highlights=d.highlights;g.blacks=d.blacks;g.whites=d.whites;g.saturation=d.saturation;g.vibrance=d.vibrance;}
         ImGui::TreePop();
     }
     drawAdvancedGrade();
     ImGui::EndDisabled();
+    drawFilterMask(int(MaskTarget::Grade));
+    ImGui::Unindent(6*s);ImGui::PopID();
+}
+
+void App::drawDefireflySection()
+{
+    const float s = m_dpiScale;
+    auto& fire=m_settings.defirefly;
+    if(m_filterOnlyActive&&!fire.enabled)return;
+    const bool locked=exporting() || m_batchRunning;
+    const DefireflySettings before=fire;
+    const std::string summary=WithMask("",m_settings.masks[int(MaskTarget::Defirefly)]);
+    bool toggled=false,reset=false;
+    const bool open=FilterRow("defirefly","Defirefly",&fire.enabled,!locked,summary.c_str(),tr(S::DefireflyHint),tr(S::FinishReset),toggled,&reset);
+    if(reset&&!locked){bool enabled=fire.enabled;fire=DefireflySettings{};fire.enabled=enabled;}
+    if(open) {
+        ImGui::PushID("defirefly");ImGui::Indent(6*s);
+        ImGui::BeginDisabled(locked);
+        Slider(S::FinishThreshold,fire.threshold,1.1f,100,"%.1fx");
+        Slider(S::FinishAmount,fire.strength,0,1);
+        FilterLabel(tr(S::FinishRadius));ImGui::SliderInt("##radius",&fire.radius,1,4);
+        ImGui::Checkbox(tr(S::DefireflyPreview),&fire.preview);
+        ImGui::EndDisabled();
+        drawFilterMask(int(MaskTarget::Defirefly));
+        ImGui::Unindent(6*s);ImGui::PopID();
+    }
+    if(!(before==fire)) applyLoadPlan();
 }
 
 void App::drawFinishingSection() {
+    const float s = m_dpiScale;
     auto& f = m_settings.finishing;
     const FinishingSettings defaults;
+    const bool any=f.sharpen||f.deband||f.vignette||f.grain;
+    if(m_filterOnlyActive&&!any)return;
+    const bool locked=exporting() || m_batchRunning;
+    ImGui::Spacing();
     ImGui::SeparatorText(tr(S::FinishTitle));
-    ImGui::TextWrapped("%s", tr(S::FinishDomain));
-    ImGui::BeginDisabled(exporting() || m_batchRunning);
-    auto& fire=m_settings.defirefly;
-    bool fireChanged=FilterCheckbox("Defirefly", &fire.enabled);
-    if (ImGui::TreeNode("##defirefly", "%s", tr(S::DefireflyControls))) {
-        const DefireflySettings before=fire;
-        ImGui::TextWrapped("%s", tr(S::DefireflyHint));
-        Slider(S::FinishThreshold,fire.threshold,1.1f,100,"%.1fx");
-        Slider(S::FinishAmount,fire.strength,0,1);
-        ImGui::SliderInt(tr(S::FinishRadius),&fire.radius,1,4);
-        ImGui::Checkbox(tr(S::DefireflyPreview),&fire.preview);
-        if(ImGui::Button(tr(S::FinishReset))) { bool enabled=fire.enabled; fire=DefireflySettings{}; fire.enabled=enabled; }
-        fireChanged |= !(before==fire);
-        ImGui::TreePop();
-    }
-    if(fireChanged) applyLoadPlan();
+    FilterInfo(tr(S::FinishDomain));
+    ImGui::BeginDisabled(locked);
     FilterCheckbox(tr(S::FinishBypass), &f.bypass);
     const char* previews[] = {tr(S::FinishNormal), tr(S::FinishDetail), tr(S::FinishDifference)};
-    ImGui::TextUnformatted(tr(S::FinishPreview));
-    ImGui::SetNextItemWidth(-1);
+    FilterLabel(tr(S::FinishPreview));
     ImGui::Combo("##finishpreview", &f.preview, previews, 3);
-    auto section = [&](S title, bool& on) {
-        ImGui::PushID((int)title);
-        const float x = ImGui::GetCursorPosX();
-        ImGui::SetNextItemAllowOverlap();
-        const bool open = ImGui::CollapsingHeader("##fold", ImGuiTreeNodeFlags_AllowOverlap);
-        ImGui::SameLine(x + ImGui::GetTreeNodeToLabelSpacing());
-        FilterCheckbox(tr(title), &on);
-        return open;
+    ImGui::EndDisabled();
+    // One finishing filter: its row, then its parameters and its mask.
+    auto section = [&](const char* id, S title, bool& on, MaskTarget mask, auto body, auto resetAll) {
+        if(m_filterOnlyActive&&!on)return;
+        const std::string summary=WithMask("",m_settings.masks[int(mask)]);
+        bool toggled=false,reset=false;
+        const bool open=FilterRow(id,tr(title),&on,!locked,summary.c_str(),nullptr,tr(S::FinishReset),toggled,&reset);
+        if(reset&&!locked)resetAll();
+        if(!open)return;
+        ImGui::PushID(id);ImGui::Indent(6*s);
+        ImGui::BeginDisabled(locked);
+        body();
+        ImGui::EndDisabled();
+        drawFilterMask(int(mask));
+        ImGui::Unindent(6*s);ImGui::PopID();
     };
-    if (section(S::FinishSharpen, f.sharpen)) {
+    section("sharpen",S::FinishSharpen, f.sharpen, MaskTarget::Sharpen, [&]{
         Slider(S::FinishAmount, f.sharpenAmount, 0, 3);
         Slider(S::FinishRadius, f.sharpenRadius, 0.5f, 10, "%.2f");
         Slider(S::FinishThreshold, f.sharpenThreshold, 0, 0.2f);
         Slider(S::FinishProtect, f.sharpenProtect, 0, 1);
-        if (ImGui::Button(tr(S::FinishReset))) {
-            f.sharpenAmount = defaults.sharpenAmount; f.sharpenRadius = defaults.sharpenRadius;
-            f.sharpenThreshold = defaults.sharpenThreshold; f.sharpenProtect = defaults.sharpenProtect;
-        }
-    }
-    ImGui::PopID();
-    if (section(S::FinishDeband, f.deband)) {
+    }, [&]{
+        f.sharpenAmount = defaults.sharpenAmount; f.sharpenRadius = defaults.sharpenRadius;
+        f.sharpenThreshold = defaults.sharpenThreshold; f.sharpenProtect = defaults.sharpenProtect;
+    });
+    section("deband",S::FinishDeband, f.deband, MaskTarget::Deband, [&]{
         Slider(S::FinishAmount, f.debandAmount, 0, 1);
         Slider(S::FinishRadius, f.debandRadius, 1, 64, "%.1f");
         Slider(S::FinishThreshold, f.debandThreshold, 0.001f, 0.2f);
         Slider(S::FinishProtect, f.debandProtect, 0, 1);
-        if (ImGui::Button(tr(S::FinishReset))) {
-            f.debandAmount = defaults.debandAmount; f.debandRadius = defaults.debandRadius;
-            f.debandThreshold = defaults.debandThreshold; f.debandProtect = defaults.debandProtect;
-        }
-    }
-    ImGui::PopID();
-    if (section(S::FinishVignette, f.vignette)) {
+    }, [&]{
+        f.debandAmount = defaults.debandAmount; f.debandRadius = defaults.debandRadius;
+        f.debandThreshold = defaults.debandThreshold; f.debandProtect = defaults.debandProtect;
+    });
+    section("vignette",S::FinishVignette, f.vignette, MaskTarget::Vignette, [&]{
         ImGui::TextWrapped("%s", tr(S::FinishAnchor));
         Slider(S::FinishExposure, f.vignetteAmount, -4, 4, "%.2f");
         Slider(S::FinishVRadius, f.vignetteRadius, 0, 2);
         Slider(S::FinishSoft, f.vignetteSoftness, 0.01f, 2);
         Slider(S::FinishRound, f.vignetteRoundness, 0, 1);
-        ImGui::TextWrapped("%s", tr(S::FinishRoundHint));
+        FilterInfo(tr(S::FinishRoundHint));
         Slider(S::FinishCenterX, f.vignetteX, 0, 1);
         Slider(S::FinishCenterY, f.vignetteY, 0, 1);
-        if (ImGui::Button(tr(S::FinishReset))) {
-            f.vignetteAmount = defaults.vignetteAmount; f.vignetteRadius = defaults.vignetteRadius;
-            f.vignetteSoftness = defaults.vignetteSoftness; f.vignetteRoundness = defaults.vignetteRoundness;
-            f.vignetteX = f.vignetteY = 0.5f;
-        }
-    }
-    ImGui::PopID();
-    if (section(S::FinishGrain, f.grain)) {
+    }, [&]{
+        f.vignetteAmount = defaults.vignetteAmount; f.vignetteRadius = defaults.vignetteRadius;
+        f.vignetteSoftness = defaults.vignetteSoftness; f.vignetteRoundness = defaults.vignetteRoundness;
+        f.vignetteX = f.vignetteY = 0.5f;
+    });
+    section("grain",S::FinishGrain, f.grain, MaskTarget::Grain, [&]{
         Slider(S::FinishAmount, f.grainAmount, 0, 0.2f);
         Slider(S::FinishSize, f.grainSize, 1, 16, "%.2f");
         Slider(S::FinishRough, f.grainRoughness, 0, 1);
@@ -124,18 +157,15 @@ void App::drawFinishingSection() {
         Slider(S::FinishShadows, f.grainShadows, 0, 2);
         Slider(S::FinishHighlights, f.grainHighlights, 0, 2);
         ImGui::Checkbox(tr(S::FinishAnimated), &f.grainAnimated);
-        ImGui::SetNextItemWidth(-90 * m_dpiScale);
-        ImGui::InputInt(tr(S::FinishSeed), &f.grainSeed);
+        FilterLabel(tr(S::FinishSeed));
+        ImGui::InputInt("##seed", &f.grainSeed);
         f.grainSeed = std::clamp(f.grainSeed, 0, 1000000);
-        if (ImGui::Button(tr(S::FinishReset))) {
-            f.grainAmount = defaults.grainAmount; f.grainSize = defaults.grainSize;
-            f.grainRoughness = defaults.grainRoughness; f.grainChroma = defaults.grainChroma;
-            f.grainShadows = defaults.grainShadows; f.grainHighlights = defaults.grainHighlights;
-            f.grainSeed = defaults.grainSeed; f.grainAnimated = defaults.grainAnimated;
-        }
-    }
-    ImGui::PopID();
-    ImGui::EndDisabled();
+    }, [&]{
+        f.grainAmount = defaults.grainAmount; f.grainSize = defaults.grainSize;
+        f.grainRoughness = defaults.grainRoughness; f.grainChroma = defaults.grainChroma;
+        f.grainShadows = defaults.grainShadows; f.grainHighlights = defaults.grainHighlights;
+        f.grainSeed = defaults.grainSeed; f.grainAnimated = defaults.grainAnimated;
+    });
     if (!m_viewer.finishingError().empty()) ImGui::TextWrapped("%s", m_viewer.finishingError().c_str());
 }
 

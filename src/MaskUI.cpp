@@ -98,27 +98,43 @@ void App::setViewerMasks(const FrameSetPtr& set) {
     for(int i=0;i<FilterMaskCount;++i)if(!m_commonMaskKeys[i].empty()){active[i]=true;if(set)images[i]=set->find(m_commonMaskKeys[i]);}
     m_viewer.setFilterMasks(images,active,exporting()||m_batchRunning?-1:m_commonMaskPreview);
 }
-void App::drawCommonMasks() {
-    if(_wgetenv(L"SP_TEST_MASK_UI"))ImGui::SetNextItemOpen(true,ImGuiCond_Once);
-    if(!ImGui::TreeNode("##commonMasks","%s",tr(S::CommonMasks)))return;
-    ImGui::BeginDisabled(exporting()||m_batchRunning||m_opening);
-    ImGui::TextWrapped("%s",tr(S::CommonMasksHint));
-    static int target=0;const char* names[]={"Grade","Texture","Clarity","Sharpen","Debanding",tr(S::FinishVignette),tr(S::FinishGrain),"Defirefly","Denoise","Bloom"};
-    ImGui::SetNextItemWidth(-1);ImGui::Combo("##maskTarget",&target,names,FilterMaskCount);
-    auto& m=m_settings.masks[target];const auto before=m;const int oldPreview=m_commonMaskPreview;
+// The mask of one filter, folded inside its row. The state of the fold line says which source
+// is in use, so a mask is seen without opening it.
+void App::drawFilterMask(int target) {
+    const float s=m_dpiScale;
+    auto& m=m_settings.masks[target];
     const char* sources[]={tr(S::MaskGlobal),tr(S::MaskOwnAlpha),tr(S::MaskOwnLuma),tr(S::MaskExternalAlpha),tr(S::MaskExternalLuma),"Cryptomatte"};
-    ImGui::SetNextItemWidth(-1);if(ImGui::Combo("##maskSource",&m.source,sources,6)){m.layer.clear();m.cryptoIds.clear();m_commonMaskPreview=-1;}
+    const bool bloom=target==int(MaskTarget::Bloom);
+    std::string title=tr(bloom?S::FilterMaskOutput:S::BloomMask);
+    if(m.source)title+=std::string(" \xC2\xB7 ")+sources[std::clamp(m.source,0,5)];
+    std::string hint=tr(S::CommonMasksHint);
+    if(bloom)hint=std::string(tr(S::MaskBloomOutput))+"\n\n"+hint;
+    ImGui::PushID(target);
+    if(_wgetenv(L"SP_TEST_MASK_UI")) {
+        const auto* wanted=_wgetenv(L"SP_TEST_MASK_TARGET");
+        if((wanted?_wtoi(wanted):0)==target)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
+    }
+    bool unused=false;
+    if(!FilterSub("mask",title.c_str(),nullptr,hint.c_str(),unused,false)){ImGui::PopID();return;}
+    ImGui::Indent(6*s);
+    ImGui::BeginDisabled(exporting()||m_batchRunning||m_opening);
+    const auto before=m;const int oldPreview=m_commonMaskPreview;
+    FilterLabel(tr(S::BloomMaskSource));
+    if(ImGui::Combo("##maskSource",&m.source,sources,6)){m.layer.clear();m.cryptoIds.clear();m_commonMaskPreview=-1;}
     if(m.source) {
-        if(target==int(MaskTarget::Bloom))ImGui::TextWrapped("%s",tr(S::MaskBloomOutput));
         if(m.source>=3) {
             ImGui::TextWrapped("%s",m.path.empty()?tr(S::MaskSameFile):m.path.c_str());
-            if(ImGui::Button(tr(S::MaskChoose)))defer([this,target=target]{auto p=ShowOpenFileDialog(m_hwnd,false,L"Filter mask sequence");if(!p.empty()){m_settings.masks[target].path=ToUtf8(p);m_settings.masks[target].layer.clear();m_settings.masks[target].cryptoIds.clear();applyLoadPlan();}});
+            if(ImGui::Button(tr(S::MaskChoose)))defer([this,target]{auto p=ShowOpenFileDialog(m_hwnd,false,L"Filter mask sequence");if(!p.empty()){m_settings.masks[target].path=ToUtf8(p);m_settings.masks[target].layer.clear();m_settings.masks[target].cryptoIds.clear();applyLoadPlan();}});
             if(m.source==5){ImGui::SameLine();if(ImGui::Button(tr(S::MaskSameFile)))m.path.clear();}
         }
         const auto file=(m.source==3||m.source==4||(m.source==5&&!m.path.empty()))?FromUtf8(m.path):m_seq?m_seq->frames[0].path:std::wstring();
-        static std::wstring infoFile;static ExrInfo info;static uint64_t revision=~uint64_t(0);
-        if(infoFile!=file||revision!=m_commonMaskRevision){infoFile=file;revision=m_commonMaskRevision;info=GetFileExtension(file)==L".exr"?ReadExrInfo(file):ExrInfo{};}
-        ImGui::TextUnformatted(tr(S::MaskLayer));ImGui::SetNextItemWidth(-1);
+        // Several masks can be open at once, each on its own file: the headers are read once per file.
+        static std::map<std::wstring,ExrInfo> infos;static uint64_t revision=~uint64_t(0);
+        if(revision!=m_commonMaskRevision||infos.size()>32){infos.clear();revision=m_commonMaskRevision;}
+        auto found=infos.find(file);
+        if(found==infos.end())found=infos.emplace(file,GetFileExtension(file)==L".exr"?ReadExrInfo(file):ExrInfo{}).first;
+        const ExrInfo& info=found->second;
+        FilterLabel(tr(S::MaskLayer));
         if(ImGui::BeginCombo("##maskLayer",m.layer.empty()?tr(S::MaskDefault):m.layer.c_str())) {
             if(m.source!=5&&ImGui::Selectable(tr(S::MaskDefault),m.layer.empty()))m.layer.clear();
             if(m.source==5){for(const auto& c:info.cryptos)if(ImGui::Selectable(c.name.c_str(),m.layer==c.name)){m.layer=c.name;m.cryptoIds.clear();}}
@@ -136,24 +152,27 @@ void App::drawCommonMasks() {
         }
         if(m.source==5) {
             char ids[4096];snprintf(ids,sizeof(ids),"%s",m.cryptoIds.c_str());
-            if(ImGui::InputText("IDs (hex)",ids,sizeof(ids)))m.cryptoIds=ids;
+            FilterLabel("IDs (hex)");
+            if(ImGui::InputText("##maskIdsText",ids,sizeof(ids)))m.cryptoIds=ids;
         }
         auto field=[&](S label,float& value,float lo,float hi,const char* format,bool drag=false){
-            ImGui::TextUnformatted(tr(label));ImGui::SetNextItemWidth(-1);ImGui::PushID(int(label));
+            FilterLabel(tr(label));ImGui::PushID(int(label));
             if(drag)ImGui::DragFloat("##value",&value,.01f,lo,hi,format,ImGuiSliderFlags_AlwaysClamp);
             else ImGui::SliderFloat("##value",&value,lo,hi,format);ImGui::PopID();
         };
         field(S::MaskBlack,m.black,-100000,m.white-.01f,"%.3f",true);
         field(S::MaskWhite,m.white,m.black+.01f,100000,"%.3f",true);
-        ImGui::TextUnformatted("Gamma");ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("##maskGamma",&m.gamma,.1f,8,"%.2f");
+        FilterLabel("Gamma");ImGui::SliderFloat("##maskGamma",&m.gamma,.1f,8,"%.2f");
         field(S::FinishAmount,m.strength,0,1,"%.3f");field(S::MaskFeather,m.feather,0,32,"%.1f px");field(S::MaskExpand,m.expand,-32,32,"%+.1f px");
         FilterCheckbox(tr(S::MaskInvert),&m.invert);
         bool preview=m_commonMaskPreview==target;if(FilterCheckbox(tr(S::GradeSelectPreview),&preview))m_commonMaskPreview=preview?target:-1;
         const auto image=m_shownSet?m_shownSet->find(m_commonMaskKeys[target]):nullptr;
         if(filterMaskNeeded(target)&&(!image||image->description.find("Missing filter mask")!=std::string::npos))ImGui::TextWrapped("%s",tr(S::MaskMissing));
     }
-    if(ImGui::Button(tr(S::FinishReset))){m=FilterMask{};m_commonMaskPreview=-1;}
+    if(ImGui::Button(tr(S::FinishReset))){m=FilterMask{};if(m_commonMaskPreview==target)m_commonMaskPreview=-1;}
     ImGui::SameLine();if(ImGui::Button(tr(S::MaskReload))){++m_commonMaskRevision;applyLoadPlan();}
     if(m!=before||oldPreview!=m_commonMaskPreview){if(m_bloomPreview)m_bloomPreview->clear();applyLoadPlan();}
-    ImGui::EndDisabled();ImGui::TreePop();
+    ImGui::EndDisabled();
+    ImGui::Unindent(6*s);
+    ImGui::PopID();
 }

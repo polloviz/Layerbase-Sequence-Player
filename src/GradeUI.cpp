@@ -9,9 +9,9 @@
 
 namespace {
 void GradeSlider(S label,float& value,float lo,float hi,const char* format="%.3f") {
-    ImGui::PushID(int(label));ImGui::TextUnformatted(tr(label));
-    const float number=90*ImGui::GetIO().FontGlobalScale;
-    ImGui::SetNextItemWidth(std::max(60.f,ImGui::GetContentRegionAvail().x-number-ImGui::GetStyle().ItemSpacing.x));
+    ImGui::PushID(int(label));const float field=FilterLabel(tr(label));
+    const float number=std::min(field*.4f,ImGui::GetFontSize()*5.5f);
+    ImGui::SetNextItemWidth(std::max(ImGui::GetFontSize()*2,field-number-ImGui::GetStyle().ItemSpacing.x));
     ImGui::SliderFloat("##slider",&value,lo,hi,"",ImGuiSliderFlags_AlwaysClamp);
     ImGui::SameLine();ImGui::SetNextItemWidth(number);
     ImGui::DragFloat("##number",&value,.001f,lo,hi,format,ImGuiSliderFlags_AlwaysClamp);ImGui::PopID();
@@ -119,9 +119,11 @@ void App::drawAdvancedGrade() {
         ImGui::PushID("texture");FilterCheckbox("Texture",&g.textureEnabled);
         GradeSlider(S::FinishAmount,g.textureAmount,-1,2);GradeSlider(S::FinishRadius,g.textureRadius,1,8);GradeSlider(S::FinishProtect,g.textureProtect,0,1);
         if(ImGui::Button(tr(S::FinishReset))){g.textureAmount=.5f;g.textureRadius=2;g.textureProtect=.8f;}ImGui::PopID();
+        drawFilterMask(int(MaskTarget::Texture));
         ImGui::PushID("clarity");FilterCheckbox("Clarity",&g.clarityEnabled);
         GradeSlider(S::FinishAmount,g.clarityAmount,-1,2);GradeSlider(S::FinishRadius,g.clarityRadius,8,128);GradeSlider(S::FinishProtect,g.clarityProtect,0,1);
         if(ImGui::Button(tr(S::FinishReset))){g.clarityAmount=.3f;g.clarityRadius=32;g.clarityProtect=.8f;}ImGui::PopID();
+        drawFilterMask(int(MaskTarget::Clarity));
         ImGui::TreePop();
     }
     if(test&&wcscmp(test,L"whitebalance")==0)ImGui::SetNextItemOpen(true,ImGuiCond_Once);
@@ -132,7 +134,7 @@ void App::drawAdvancedGrade() {
         GradeSlider(S::GradeTint,g.tint,-2,2);
         const char* names[]={"R","G","B"};
         for(int i=0;i<3;++i)ImGui::DragFloat(names[i],&g.neutralGain[i],.001f,.01f,100,"%.4f",ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SliderInt(tr(S::GradePickRadius),&g.pickRadius,0,16);
+        FilterLabel(tr(S::GradePickRadius));ImGui::SliderInt("##pickRadius",&g.pickRadius,0,16);
         if(ImGui::Button(tr(S::GradePickNeutral))){m_gradePick=1;m_playDir=0;}
         if(m_gradePick){ImGui::TextWrapped("%s",tr(S::GradePickHint));if(ImGui::Button(tr(S::Cancel)))m_gradePick=0;}
         if(ImGui::Button(tr(S::FinishReset))){g.temperature=g.tint=0;g.neutralGain={1,1,1};}

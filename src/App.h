@@ -313,10 +313,12 @@ private:
     float m_reframeMouseX=0,m_reframeMouseY=0;
     void drawGradeSection();
     void drawFinishingSection();
+    void drawDefireflySection();
     void drawAdvancedGrade();
     void pickGradeColor();
     int m_gradePick=0; // 1 neutral, 2 selective
-    void drawCommonMasks();
+    void drawFilterMask(int target);              // the mask of one filter, folded inside its row
+    bool m_filterOnlyActive=false;                // the panel lists only the filters that are on
     void appendFilterMasks(LoadPlan& plan);
     void setViewerMasks(const FrameSetPtr& set);
     bool filterMaskNeeded(int target) const;
