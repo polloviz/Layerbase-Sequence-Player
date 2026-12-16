@@ -21,6 +21,7 @@ find_package(TIFF REQUIRED)
 find_package(GLEW REQUIRED)
 find_package(yaml-cpp CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
+find_package(zstd CONFIG REQUIRED)   # already linked through TIFF; used directly by the disk cache
 find_path(STB_INCLUDE_DIRS "stb_image.h" REQUIRED)
 
 configure_file(src/Version.h.in ${CMAKE_BINARY_DIR}/generated/Version.h @ONLY)
@@ -54,6 +55,11 @@ add_executable(SequencePlayer WIN32
     src/Defirefly.cpp
     src/Defirefly.h
     src/Denoise.h
+    src/DiskCache.cpp
+    src/DiskCache.h
+    src/DiskCacheUI.cpp
+    src/FrameDiskCache.cpp
+    src/FrameDiskCache.h
     src/DenoiseOptix.cpp
     src/ColorManager.cpp
     src/ColorManager.h
@@ -143,6 +149,7 @@ endif()
 target_link_libraries(SequencePlayer PRIVATE
     yaml-cpp::yaml-cpp
     ZLIB::ZLIB
+    zstd::libzstd_static
     OpenEXR::OpenEXR
     OpenColorIO::OpenColorIO
     imgui::imgui
@@ -190,4 +197,15 @@ if(SP_BUILD_GPU_TESTS)
     target_compile_options(SceneCutTests PRIVATE /utf-8)
     target_link_libraries(SceneCutTests PRIVATE Imath::Imath yaml-cpp::yaml-cpp)
     add_test(NAME scene_cuts COMMAND SceneCutTests)
+    set(SP_CACHE_TEST_SOURCES src/DiskCache.cpp src/Platform.cpp src/ImageIO.cpp src/ExrLayers.cpp)
+    foreach(target DiskCacheTests DiskCacheBench)
+        add_executable(${target} ${SP_CACHE_TEST_SOURCES})
+        target_include_directories(${target} PRIVATE src ${CMAKE_BINARY_DIR}/generated ${STB_INCLUDE_DIRS})
+        target_compile_definitions(${target} PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+        target_compile_options(${target} PRIVATE /utf-8)
+        target_link_libraries(${target} PRIVATE zstd::libzstd_static OpenEXR::OpenEXR TIFF::TIFF ZLIB::ZLIB shlwapi shell32 ole32 uuid comctl32)
+    endforeach()
+    target_sources(DiskCacheTests PRIVATE tools/test_disk_cache.cpp)
+    target_sources(DiskCacheBench PRIVATE tools/bench_disk_cache.cpp)
+    add_test(NAME disk_cache COMMAND DiskCacheTests)
 endif()

@@ -49,6 +49,9 @@ bool LoadBloomPlugin(std::string& err);
 ImagePtr BloomImage(const ImagePtr& img, const BloomSpec& spec, const ImagePtr& mask = nullptr);
 
 void BloomSetBackend(int backend);     // LBG_BACKEND_*
+// What the disk cache keys a bloomed frame by besides the pixels: plugin build and backend.
+// "" while the plugin is not loaded or not licensed: demo frames are never stored or read back.
+std::string BloomCacheIdentity();
 // Prepares the GPU and the kernel in the background, so the first frame is not slower.
 void BloomWarmup(const BloomSpec& spec);
 // Frees the GPU memory when the filter is switched off.

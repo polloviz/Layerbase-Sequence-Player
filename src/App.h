@@ -400,6 +400,7 @@ private:
     void openCommandPalette();
     void drawCommandPalette();
     void drawSettings();
+    void drawDiskCacheSettings(float labelW);                // DiskCacheUI.cpp
     void drawAbout();
     void drawConfigCombo(float width);
     // Returns true when the user picks a space (`picked`, "" = automatic).

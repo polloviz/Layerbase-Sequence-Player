@@ -26,6 +26,9 @@ struct Settings : FilterSettings {
     float filterPanelWidth = 420;           // logical pixels, user-resizable
     bool liveRefresh = true;                 // follow the folder of the open sequence while it renders
     bool thumbHover = true, thumbStrip = false;   // timeline: preview under the cursor / filmstrip row
+    bool diskCache = true;                   // persistent cache of proxies and filtered frames
+    int diskCacheGB = 10;                    // size limit; 0 = off
+    std::string diskCacheDir;                // "" = %LOCALAPPDATA%\SequencePlayer\cache (portable: data\cache)
     // Viewer guides
     int guideAspect = 0;                     // AspectRatio index; 0 = none
     bool guideSafe = false, guideCenter = false, guideThirds = false;

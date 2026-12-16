@@ -1,6 +1,7 @@
 // Layerbase Bloom&Glare filter: loads the plugin on first use and runs it on decoded frames.
 #include "Bloom.h"
 #include "Denoise.h"
+#include "DiskCache.h"
 #include "Platform.h"
 
 #include <windows.h>
@@ -180,9 +181,20 @@ ImagePtr BloomImage(const ImagePtr& img, const BloomSpec& spec, const ImagePtr& 
     return ImageFromLinearRgb(*img, out, "Bloom&Glare");
 }
 
+static std::atomic<int> g_backend{ -1 };
+
 void BloomSetBackend(int backend)
 {
+    g_backend = backend;
     if (const Plugin* p = Loaded()) p->setBackend(backend);
+}
+
+std::string BloomCacheIdentity()
+{
+    const Plugin* p = Loaded();
+    if (!p || !BloomLicensed()) return std::string();
+    static const std::string dll = DiskCache::FileIdentity(BloomPluginPath());
+    return "lbg" + std::to_string(p->apiVersion()) + "|" + dll + "|b" + std::to_string(g_backend.load());
 }
 
 void BloomWarmup(const BloomSpec& spec)

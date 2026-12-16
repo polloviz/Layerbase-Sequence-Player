@@ -1,5 +1,6 @@
 #include <GL/glew.h>
 #include "App.h"
+#include "DiskCache.h"
 #include "I18n.h"
 #include "ImageIO.h"
 #include "Platform.h"
@@ -525,6 +526,7 @@ void App::shutdown()
     m_cache.setOnFrameReady(nullptr);
     Log("thumbnails: thread %d, textures %d, made %d", m_thumbs.threadRunning() ? 1 : 0, (int)m_thumbs.textureCount(), m_thumbs.produced());
     m_thumbs.shutdown();
+    DiskCache::Shutdown();   // pending writes are dropped
     m_maskWatchers.clear();
     m_watcher.stop();
     m_frameCheck.reset();
@@ -651,6 +653,8 @@ void App::applyCacheBudget()
     if (m_settings.cacheMB > 0) bytes = uint64_t(m_settings.cacheMB) << 20;
     else bytes = std::min<uint64_t>(GetPhysicalMemoryBytes() * 4 / 10, uint64_t(16) << 30);
     m_cache.setBudget((size_t)bytes);
+    // The disk cache too: no file is touched until a frame looks for an entry.
+    DiskCache::Configure({ m_settings.diskCache, FromUtf8(m_settings.diskCacheDir), uint64_t(m_settings.diskCacheGB) << 30 });
 }
 
 // The disk work of an open. Reading the header of an online-only file (OneDrive, Dropbox,
@@ -1404,6 +1408,7 @@ void App::frame()
     m_viewer.setGrade(m_gradePipeline?m_settings.grade:GradeSettings{});
     m_viewer.setExposure(m_exposure);
     m_viewer.setGamma(m_gamma);
+    DiskCache::SetExporting(exporting() || m_batchRunning);
     if(!exporting()&&!m_batchRunning&&!m_opening&&m_seq) {
         unsigned bits=0;for(int i=0;i<FilterMaskCount;++i)if(filterMaskNeeded(i))bits|=1u<<i;
         const bool refresh=m_commonMaskRefresh>0&&Now()>=m_commonMaskRefresh;

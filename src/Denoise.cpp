@@ -1,6 +1,7 @@
 // Denoise filter: pixel conversion, the Open Image Denoise backend (loaded at run time from
 // the downloaded libraries) and its installer. OptiX lives in DenoiseOptix.cpp.
 #include "Denoise.h"
+#include "DiskCache.h"
 #include "Platform.h"
 
 #include <windows.h>
@@ -624,6 +625,19 @@ bool NvidiaDriverPresent()
 {
     static const bool present = FileExists(SystemDir() + L"\\nvcuda.dll");
     return present;
+}
+
+std::string DenoiseCacheIdentity(const DenoiseSpec& spec)
+{
+    if (spec.temporal) return std::string();
+    // GPU results may change with the driver: its file identity (no file is read or loaded).
+    static const std::string driver = [] {
+        const std::string id = DiskCache::FileIdentity(SystemDir() + L"\\nvcuda.dll");
+        return id.empty() ? std::string("none") : id;
+    }();
+    std::string id = spec.engine == DenoiseEngine::Optix ? std::string("optix") : std::string("oidn") + kOidnVersion;
+    if (spec.engine == DenoiseEngine::Optix || spec.device != OidnDevice::Cpu) id += "|" + driver;
+    return id + "|" + spec.key;
 }
 
 std::vector<float> ImageToLinearRgb(const Image& img) { return ToRgb(img, Plane::Color); }
