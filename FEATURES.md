@@ -157,7 +157,7 @@ the result, without opening compositing software.
 - GPU convolution (Direct3D 11, any vendor): intensity, threshold, halo, glare rays, rotation, length and sharpness, with a separate threshold for the glare so only the brightest points make rays.
 - **Masks**: an AOV or EXR layer, a separate sequence, or Cryptomatte IDs, to limit the bloom, the glare or both (for example only to the materials that must sparkle).
 - Ships with the player and can be tried at once: without a license the viewer shows a watermark and export is blocked. A **perpetual license** for up to 3 computers is sold on [Gumroad](https://paologiuliani.gumroad.com/l/bloomglare).
-- The plugin is **not open source** (see `LICENSE_BLOOM.txt`); it is loaded only when the Bloom tab is used, so it costs nothing at startup.
+- The plugin is **not open source** (see `LICENSE_BLOOM.txt`); it is loaded only when Bloom&Glare is opened in the Filters panel, so it costs nothing at startup.
 
 **Why it helps:** the glow and sparkle a client expects, straight from the render, with no compositing pass.
 
