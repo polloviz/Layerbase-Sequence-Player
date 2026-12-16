@@ -3,7 +3,7 @@
 #include <array>
 #include <string>
 
-enum class MaskTarget { Grade,Texture,Clarity,Sharpen,Deband,Vignette,Grain,Defirefly,Denoise,Bloom,Dither,Count };
+enum class MaskTarget { Grade,Texture,Clarity,Sharpen,Deband,Vignette,Grain,Defirefly,Denoise,Bloom,Dither,Deflicker,Count };
 constexpr int FilterMaskCount=int(MaskTarget::Count);
 struct FilterMask {
     int source=0; // 0 global, 1 source alpha, 2 source/layer luma, 3 external alpha, 4 external luma, 5 Cryptomatte

@@ -47,6 +47,9 @@ bool App::grabFrame(std::vector<uint8_t>& out, int& width, int& height, bool six
     const auto size=m_settings.reframe.size(img->width,img->height);width=size.first;height=size.second;
     m_viewer.setReframe(m_settings.reframe,reframePreview(),reframeEditor());
     m_viewer.setFinishing(m_settings.finishing, m_seq->frames[m_index].number);
+    bool noGain = false;
+    deflickerApply(m_seq->frames[m_index].number, &noGain);
+    if (noGain) showToast(tr(S::DeflickerFrameNone));
     m_viewer.setDither(m_settings.dither);
     const int ditherBits = sixteenBit ? 16 : 8;   // the file is written at the depth of the readback
     // The viewer shows the playback frame again on the next redraw.

@@ -2,6 +2,7 @@
 #include "Finishing.h"
 #include "Dither.h"
 #include "Defirefly.h"
+#include "DeflickerSettings.h"
 #include "Grade.h"
 #include "FilterMask.h"
 #include "Reframe.h"
@@ -14,6 +15,7 @@ struct FilterSettings {
     FinishingSettings finishing;
     DitherSettings dither;
     DefireflySettings defirefly;
+    DeflickerSettings deflicker;
     // Denoise filter (the on/off state is not saved)
     int denoiseEngine = 0;                   // DenoiseEngine: 0 Open Image Denoise, 1 OptiX
     int oidnDevice = 0;                      // OidnDevice: 0 auto, 1 CPU, 2 GPU

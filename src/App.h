@@ -1,6 +1,8 @@
 #pragma once
 #include "BloomPreview.h"
 #include "BurnIn.h"
+#include "Deflicker.h"
+#include "DeflickerRun.h"
 #include "ColorManager.h"
 #include "DirWatcher.h"
 #include "Export.h"
@@ -260,6 +262,28 @@ private:
     int shotIndexOf(int frameNumber) const;                  // first existing frame at or after the number; -1 = none
     bool shotsStale() const;
     void shotsTest();                                        // SP_TEST_SHOTS=<sensitivity>
+
+    // Deflicker (DeflickerUI.cpp): measurements on request, the gains derived from them, the row of the Filters panel.
+    // The gains are a table by source frame number: seek, reverse playback and every export read the same value.
+    struct DeflickerCoverage { int frames = 0, corrected = 0, notAnalysed = 0, changed = 0, unreliable = 0, alone = 0; };
+    void drawDeflickerSection();
+    void drawDeflickerPlot(float width, float height);
+    void drawDeflickerWarning();                             // modal: an export would run with frames that have no correction
+    void deflickerStart();                                   // background measurement of the chosen range; only on command
+    void deflickerCancel();
+    void deflickerPoll();                                    // takes the result of a finished measurement
+    void deflickerReset();                                   // another sequence was opened
+    void deflickerSequenceChanged();                         // live refresh: frames are matched again by number and stamp
+    void deflickerUpdate();                                  // gains from the measurements, when something they depend on changed
+    bool deflickerWantsPipeline() const;                     // the display pipeline must run in the working space
+    bool deflickerAvailable() const;                         // OCIO color management with a scene-linear working space
+    void deflickerApply(int sourceFrame, bool* missing = nullptr);   // the gain of this frame goes to the viewer (display and exports)
+    DeflickerCoverage deflickerCoverage(int firstIndex, int lastIndex) const;
+    // Before an export: true to go on at once. With frames that get no correction a dialog asks first
+    // (`proceed` runs on Export anyway); on the command line it is logged and the export goes on.
+    bool deflickerExportCheck(int firstIndex, int lastIndex, std::function<void()> proceed);
+    std::string deflickerStatus() const;
+    void deflickerTest();                                    // SP_TEST_FLICKER=analyse[,save=<project>]
 
     // A/B compare (CompareUI.cpp): B frames matched by number, decoded with A
     bool compareActive() const { return m_cmpSeq != nullptr; }
@@ -629,6 +653,20 @@ private:
     int m_shotsRange = 0;                                    // 0 whole sequence, 1 In to Out
     std::string m_shotsStatus;
     int m_shotsTestPhase = 0;
+
+    // Deflicker. Declared after the cache and the decoders: the measurement stops first.
+    flicker::Measurements m_flick;                           // what was measured (kept by frame number, with the stamp of each file)
+    flicker::GainTablePtr m_flickGains;                      // derived from m_flick, the settings and the confirmed boundaries
+    uint64_t m_flickKey = 0;                                 // what m_flickGains was made from
+    int m_flickRev = 0, m_flickSeqRev = 0;                   // m_flick / m_seq changed
+    int m_flickChanged = 0, m_flickOutside = 0;              // measured files that changed since / measured frames no longer in the sequence
+    DeflickerCoverage m_flickCover;                          // the whole sequence, with m_flickGains
+    std::unique_ptr<flicker::Analysis> m_flickJob;
+    std::string m_flickStatus;
+    int m_flickTestPhase = 0;
+    std::function<void()> m_flickWarnProceed;                // the export waiting for the answer of the dialog
+    bool m_flickWarnOpen = false, m_flickAck = false;
+    DeflickerCoverage m_flickWarnCover;
 
     // Frame report
     bool m_reportOpen = false;
