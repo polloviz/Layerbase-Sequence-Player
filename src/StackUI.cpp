@@ -84,6 +84,10 @@ void App::applyLoadPlan()
             view.key += "|" + d->key;
             view.denoise = std::move(d);
         }
+        if (motionBlurActive() && m_matte != MatteMode::Ids && m_matte != MatteMode::Matte) {
+            view.motionBlur = makeMotionBlurSpec(m_exrInfo.layers);
+            view.key += "|" + view.motionBlur->key;
+        }
         if (BloomSpecPtr b = bloomSpec()) {
             view.key += "|" + b->key;
             view.bloom = std::move(b);
@@ -99,6 +103,10 @@ void App::applyLoadPlan()
             if (s.denoise) {   // guides come from the layer's own file
                 load.denoise = makeDenoiseSpec(s.exrLayers ? *s.exrLayers : kNoLayers);
                 load.key += "|" + load.denoise->key;
+            }
+            if (s.motionBlur) {   // vectors from the layer's own file or the motion sequence
+                load.motionBlur = makeMotionBlurSpec(s.exrLayers ? *s.exrLayers : kNoLayers);
+                load.key += "|" + load.motionBlur->key;
             }
             loads.push_back(std::move(load));
         }
@@ -193,6 +201,7 @@ void App::stackBegin()
     base.isFloat = IsFloatFormat(m_seqExt);
     base.denoise = m_denoise;   // the view's denoise carries over to its layer
     base.bloom = m_bloom;       // and so does its bloom
+    base.motionBlur = m_motionBlur;
     base.input = m_color.input;
     base.inputAuto = !m_inputUserChosen;
     base.blend = BlendMode::Normal;
@@ -494,7 +503,7 @@ void App::drawStackPanel(float x, float y, float w, float h)
             ImGui::EndDragDropTarget();
         }
 
-        const std::string blendText = std::string(l.denoise ? "DN \xC2\xB7 " : "") + (l.bloom ? "BL \xC2\xB7 " : "") + BlendName(l.blend);
+        const std::string blendText = std::string(l.denoise ? "DN \xC2\xB7 " : "") + (l.motionBlur ? "MB \xC2\xB7 " : "") + (l.bloom ? "BL \xC2\xB7 " : "") + BlendName(l.blend);
         const char* blend = blendText.c_str();
         const ImVec2 bs = ImGui::CalcTextSize(blend);
         const float textY = (r0.y + r1.y - bs.y) * 0.5f;
@@ -581,6 +590,15 @@ void App::drawStackPanel(float x, float y, float w, float h)
         m_stackPanel = false;
     }
     ImGui::SetItemTooltip("%s", tr(S::DenoiseLayerHint));
+
+    row(tr(S::MotionBlur));
+    bool mb = l.motionBlur;
+    if (FilterCheckbox("##layermotionblur", &mb)) stackSetMotionBlur(sel, mb);
+    ImGui::SameLine();
+    if (ImGui::SmallButton((std::string(tr(S::Filters)) + "##mbfilters").c_str())) {
+        m_filterPanel = true;
+        m_stackPanel = false;
+    }
 
     row(tr(S::BloomShort));
     bool bl = l.bloom;

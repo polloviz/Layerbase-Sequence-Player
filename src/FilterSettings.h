@@ -35,6 +35,16 @@ struct FilterSettings {
     float bloomPadding = 0.1f;               // empty margin around the image in the grid
     int bloomBackend = 0;                    // LBG_BACKEND_*: 0 auto, 1 CPU, 2 GPU
     int bloomOutput = 0;                     // 0 image + bloom, 1 bloom only
+    // Motion blur (the on/off state is not saved, like the denoise). Its motion source and vector
+    // conventions are the denoise's (guide "flow", flowInvert, flowFlipY).
+    float motionBlurShutter = 180.0f;        // degrees of the source frame interval
+    int motionBlurPhase = 0;                 // 0 centered on the frame, 1 opens at the frame, 2 closes at it
+    float motionBlurIntensity = 1.0f;        // 0 = the original frame
+    int motionBlurSamples = 1;               // 0 draft, 1 normal, 2 high
+    float motionBlurMaxRadius = 64.0f;       // full-resolution pixels
+    int motionFlowQuality = 1;               // estimation: 0 fast, 1 balanced, 2 high
+    float motionVectorScale = 1.0f;          // AOV: multiplier of the stored vectors
+    float motionVectorShutter = 360.0f;      // AOV: degrees the stored vectors span (360 = one frame)
 
     bool operator==(const FilterSettings&) const = default;
 };

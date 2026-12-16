@@ -42,7 +42,7 @@ bool App::saveProject(const std::wstring& path)
         for(int i=0;i<FilterMaskCount;++i)d["filters"]["mask"+std::to_string(i)+".path"]=rel(FromUtf8(s.filters.masks[i].path));
         auto e=d["edit"];
 #define SAVE(field) e[#field]=s.field
-        SAVE(denoise);SAVE(bloom);SAVE(managed);SAVE(inputChosen);SAVE(input);SAVE(display);SAVE(view);SAVE(look);
+        SAVE(denoise);SAVE(bloom);SAVE(motionBlur);SAVE(managed);SAVE(inputChosen);SAVE(input);SAVE(display);SAVE(view);SAVE(look);
         SAVE(exposure);SAVE(gamma);SAVE(alpha);SAVE(crypto);SAVE(selection);
         SAVE(albedo);SAVE(normal);SAVE(flow);SAVE(maskLayer);SAVE(maskStack);SAVE(maskChannel);SAVE(maskTarget);SAVE(maskInvert);
 #undef SAVE
@@ -54,7 +54,7 @@ bool App::saveProject(const std::wstring& path)
         for(const auto& l:s.stack) {
             YAML::Node n;n["source"]=seq(l.seq);n["layer"]=l.exrLayers?LayerLabel(*l.exrLayers,l.exrLayer):"";
 #define SAVE(field) n[#field]=l.field
-            SAVE(id);SAVE(name);SAVE(input);SAVE(inputAuto);SAVE(opacity);SAVE(exposure);SAVE(visible);SAVE(denoise);SAVE(bloom);
+            SAVE(id);SAVE(name);SAVE(input);SAVE(inputAuto);SAVE(opacity);SAVE(exposure);SAVE(visible);SAVE(denoise);SAVE(bloom);SAVE(motionBlur);
 #undef SAVE
             n["blend"]=(int)l.blend;d["stack"].push_back(n);
         }
@@ -96,7 +96,7 @@ bool App::openProject(const std::wstring& path,bool wait)
         EditState s;s.filters=Filters(d["filters"]);s.shots=shots.list;
         for(auto& m:s.filters.masks)m.path=ToUtf8(Resolve(m.path,path));
 #define READ(field) s.field=Read(e,#field,s.field)
-        READ(denoise);READ(bloom);READ(managed);READ(inputChosen);READ(input);READ(display);READ(view);READ(look);
+        READ(denoise);READ(bloom);READ(motionBlur);READ(managed);READ(inputChosen);READ(input);READ(display);READ(view);READ(look);
         READ(albedo);READ(normal);READ(flow);READ(maskLayer);READ(maskInvert);
 #undef READ
         s.config=e["config"].as<std::string>();if(ConfigFile(s.config))s.config=ToUtf8(resolve(s.config));
@@ -125,7 +125,7 @@ bool App::openProject(const std::wstring& path,bool wait)
             if(!layers.empty())l.exrLayers=std::make_shared<const std::vector<ExrLayer>>(layers);
             l.id=Number(n,"id",0,0,1000000);Require(ids.insert(l.id).second,"Duplicate stack ID");
 #define READ(field) l.field=Read(n,#field,l.field)
-            READ(name);READ(input);READ(inputAuto);READ(visible);READ(denoise);READ(bloom);
+            READ(name);READ(input);READ(inputAuto);READ(visible);READ(denoise);READ(bloom);READ(motionBlur);
 #undef READ
             l.opacity=Number(n,"opacity",1.f,0,1);l.exposure=Number(n,"exposure",0.f,-32,32);
             l.blend=(BlendMode)Number(n,"blend",0,0,(int)BlendMode::Count-1);

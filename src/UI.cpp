@@ -796,7 +796,7 @@ void App::drawTransport()
         ImGui::SetItemTooltip("%s  (Ctrl+I)", tr(S::Metadata));
         ImGui::SameLine();
 
-        const bool filtersOn = m_videoHwnd || m_filterPanel || denoiseInUse() || bloomInUse();
+        const bool filtersOn = m_videoHwnd || m_filterPanel || denoiseInUse() || motionBlurInUse() || bloomInUse();
         if (filtersOn) ImGui::PushStyleColor(ImGuiCol_Button, onColor);
         if (ImGui::Button(tr(S::Filters))) {
             if(m_videoHwnd)ImGui::SetWindowFocus("##filters");
@@ -1049,6 +1049,12 @@ void App::drawOverlays(float vx, float vy, float vw, float vh)
                          : m_settings.optixTemporal ? "DENOISE OPTIX TEMPORAL" : "DENOISE OPTIX";
         if (!shownDenoised) text += " \xE2\x80\xA6";
         x += badge(ImVec2(x, y), text.c_str(), shownDenoised ? kAccent : kTextDim) + 6 * s;
+    }
+    if (m_seq && motionBlurInUse()) {
+        const bool shownBlur = m_shownSet && m_shownSet->plan && m_shownSet == m_cache.get(m_index) &&
+                               std::any_of(m_shownSet->plan->layers.begin(), m_shownSet->plan->layers.end(),
+                                           [](const LayerLoad& l) { return l.motionBlur != nullptr; });
+        x += badge(ImVec2(x, y), shownBlur ? "MOTION BLUR" : "MOTION BLUR \xE2\x80\xA6", shownBlur ? kAccent : kTextDim) + 6 * s;
     }
     if (m_seq && bloomInUse()) {
         const bool shownBloom = m_shownSet && m_shownSet->plan && m_shownSet == m_cache.get(m_index) &&

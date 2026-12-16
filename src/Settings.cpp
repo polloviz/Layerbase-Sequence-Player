@@ -34,6 +34,18 @@ void Settings::load()
             const float f = v.empty() ? def : (float)std::atof(v.c_str());
             return std::isfinite(f) ? std::clamp(f, lo, hi) : def;
         };
+        // Motion blur: a chain of its own (the compiler limits the nesting of one if / else chain).
+        if (k.rfind("motion", 0) == 0) {
+            if (k == "motionBlurShutter") motionBlurShutter = toFloat(180, 0, 720);
+            else if (k == "motionBlurPhase") motionBlurPhase = std::clamp(toInt(0), 0, 2);
+            else if (k == "motionBlurIntensity") motionBlurIntensity = toFloat(1, 0, 1);
+            else if (k == "motionBlurSamples") motionBlurSamples = std::clamp(toInt(1), 0, 2);
+            else if (k == "motionBlurMaxRadius") motionBlurMaxRadius = toFloat(64, 1, 1000);
+            else if (k == "motionFlowQuality") motionFlowQuality = std::clamp(toInt(1), 0, 2);
+            else if (k == "motionVectorScale") motionVectorScale = toFloat(1, -1000, 1000);
+            else if (k == "motionVectorShutter") motionVectorShutter = toFloat(360, 1, 720);
+            continue;
+        }
         if (k == "language") language = v;
         else if (k == "defaultFps") defaultFps = std::clamp(std::atof(v.c_str()), 1.0, 240.0);
         else if (k == "cacheMB") cacheMB = std::max(0, toInt(0));
@@ -208,6 +220,9 @@ void Settings::save() const
       << "optixTemporal=" << (optixTemporal ? 1 : 0) << "\nflowInvert=" << (flowInvert ? 1 : 0) << "\nflowFlipY=" << (flowFlipY ? 1 : 0)
       << "\ndenoiseAntiGhost=" << (denoiseAntiGhost ? 1 : 0) << "\ndenoiseStrength=" << denoiseStrength
       << "\nbatchDenoise=" << (batchDenoise ? 1 : 0) << "\n"
+      << "motionBlurShutter=" << motionBlurShutter << "\nmotionBlurPhase=" << motionBlurPhase << "\nmotionBlurIntensity=" << motionBlurIntensity
+      << "\nmotionBlurSamples=" << motionBlurSamples << "\nmotionBlurMaxRadius=" << motionBlurMaxRadius << "\nmotionFlowQuality=" << motionFlowQuality
+      << "\nmotionVectorScale=" << motionVectorScale << "\nmotionVectorShutter=" << motionVectorShutter << "\n"
       << "bloomIntensity=" << bloomIntensity << "\nbloomThreshold=" << bloomThreshold << "\nbloomSoftKnee=" << bloomSoftKnee
       << "\nbloomSize=" << bloomSize << "\nbloomCore=" << bloomCore << "\nbloomHalo=" << bloomHalo
       << "\nbloomGlare=" << (bloomGlare ? 1 : 0) << "\nbloomRays=" << bloomRays << "\nbloomGlareStrength=" << bloomGlareStrength

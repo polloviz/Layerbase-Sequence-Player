@@ -232,7 +232,8 @@ void App::drawGuideCombo(const char* id, GuideKind kind, float width)
         ImGui::EndCombo();
         if (pick != choice) {
             choice = pick;
-            denoiseSettingsChanged();
+            if (motion) motionSourceChanged();   // shared with the motion blur
+            else denoiseSettingsChanged();
         }
     }
 }
@@ -261,7 +262,7 @@ bool App::loadMotionSequence(const std::wstring& path)
     m_mvLayers = std::move(info.layers);
     m_guideFlow.clear();   // automatic: its vector layer, else its color
     rematchMotionSequence();
-    denoiseSettingsChanged();
+    motionSourceChanged();
     showToast(std::string(tr(S::MotionAovLoaded)) + ": " + ToUtf8(m_mvSeq->displayName()), m_mvMissing > 0);
     return true;
 }
@@ -274,7 +275,7 @@ void App::clearMotionSequence()
     m_mvLayers.clear();
     m_mvMissing = 0;
     m_guideFlow.clear();
-    denoiseSettingsChanged();
+    motionSourceChanged();
 }
 
 void App::rematchMotionSequence()
@@ -319,11 +320,12 @@ void App::drawFilterPanel(float x, float y, float w, float h)
     if(ImGui::BeginChild("##filterList",ImVec2(0,0))) {
         drawDefireflySection();
         drawDenoiseSection();
+        drawMotionBlurSection();
         drawBloomSection();
         drawGradeSection();
         drawFinishingSection();
         const auto& f=m_settings.finishing;
-        if(m_filterOnlyActive&&!m_settings.defirefly.enabled&&!denoiseInUse()&&!bloomInUse()&&!m_settings.grade.enabled&&
+        if(m_filterOnlyActive&&!m_settings.defirefly.enabled&&!denoiseInUse()&&!motionBlurInUse()&&!bloomInUse()&&!m_settings.grade.enabled&&
            !f.sharpen&&!f.deband&&!f.vignette&&!f.grain&&!m_settings.dither.enabled)
             ImGui::TextDisabled("%s",tr(S::FilterNoneActive));
     }
@@ -449,9 +451,9 @@ void App::drawDenoiseSection()
         }
         if (ImGui::Button(tr(S::LoadMotionAov), ImVec2(ImGui::GetContentRegionAvail().x - InfoSpace(), 0))) defer([this] { loadMotionDialog(); });
         if (denoiseGuide(GuideKind::Flow, m_exrInfo.layers) >= 0) {
-            if (ImGui::Checkbox(tr(S::FlowInvert), &m_settings.flowInvert)) denoiseSettingsChanged();
+            if (ImGui::Checkbox(tr(S::FlowInvert), &m_settings.flowInvert)) motionSourceChanged();
             ImGui::SameLine();
-            if (ImGui::Checkbox(tr(S::FlowFlipY), &m_settings.flowFlipY)) denoiseSettingsChanged();
+            if (ImGui::Checkbox(tr(S::FlowFlipY), &m_settings.flowFlipY)) motionSourceChanged();
         }
         if (ImGui::Checkbox(tr(S::AntiGhost), &m_settings.denoiseAntiGhost)) denoiseSettingsChanged();
         Info(tr(S::AntiGhostHint));

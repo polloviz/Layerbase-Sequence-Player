@@ -75,6 +75,11 @@ add_executable(SequencePlayer WIN32
     src/ExrLayers.cpp
     src/ExrLayers.h
     src/FilterUI.cpp
+    src/Motion.cpp
+    src/Motion.h
+    src/MotionBlurUI.cpp
+    src/MotionFlow.cpp
+    src/MotionFlow.h
     src/FrameCache.cpp
     src/FrameCache.h
     src/FrameUI.cpp
@@ -197,6 +202,12 @@ if(SP_BUILD_GPU_TESTS)
     target_compile_options(SceneCutTests PRIVATE /utf-8)
     target_link_libraries(SceneCutTests PRIVATE Imath::Imath yaml-cpp::yaml-cpp)
     add_test(NAME scene_cuts COMMAND SceneCutTests)
+    add_executable(MotionTests tools/test_motion.cpp src/MotionFlow.cpp src/FilterMask.cpp)
+    target_include_directories(MotionTests PRIVATE src)
+    target_compile_definitions(MotionTests PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_compile_options(MotionTests PRIVATE /utf-8 $<$<CONFIG:Release>:/O2>)
+    target_link_libraries(MotionTests PRIVATE Imath::Imath psapi)
+    add_test(NAME motion COMMAND MotionTests)
     set(SP_CACHE_TEST_SOURCES src/DiskCache.cpp src/Platform.cpp src/ImageIO.cpp src/ExrLayers.cpp)
     foreach(target DiskCacheTests DiskCacheBench)
         add_executable(${target} ${SP_CACHE_TEST_SOURCES})

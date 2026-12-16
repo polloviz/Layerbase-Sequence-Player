@@ -162,7 +162,7 @@ void App::shotsStart()
         if (!fs || !fs->plan || fs->plan->proxy != 1) return nullptr;
         for (size_t k = 0; k < fs->plan->layers.size() && k < fs->images.size(); ++k) {
             const LayerLoad& l = fs->plan->layers[k];
-            if (!l.files && (!l.opts || l.opts->isDefault()) && !l.denoise && !l.bloom && !l.defirefly && !l.mask) return fs->images[k];
+            if (!l.files && (!l.opts || l.opts->isDefault()) && !l.denoise && !l.bloom && !l.motionBlur && !l.defirefly && !l.mask) return fs->images[k];
         }
         return nullptr;
     };
