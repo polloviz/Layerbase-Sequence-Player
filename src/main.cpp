@@ -14,6 +14,8 @@
 //   Export and batch: [--aspect 2.39:1|2:1|1.85:1|16:9|4:3|1:1|4:5|9:16 [--bars]] [--burn-in name,frame,timecode,date] [--burn-text "..."]
 //                     [--denoise oidn|oidn-cpu|oidn-gpu|optix|optix-temporal]   (Open Image Denoise must have been downloaded once)
 //   SequencePlayer.exe <project.lbsp> --run-deliveries [--stop-on-error] [--deliveries-report <file>]   (runs the enabled jobs of the queue; exit 1 if one failed)
+//   SequencePlayer.exe <path> --export-images <folder> [--image-format png16|tiff16|exr-half|exr-float] [--linear (EXR only)] [--image-prefix <name>] [--start-number <n>] [--padding <digits>]
+//                     [--range-in <frame>] [--range-out <frame>] [--no-image-alpha] [--image-premultiplied] [--image-resume]   (--image-resume: keep the finished frames of an interrupted run)
 //   Export: [--motion-blur]   (motion blur with the settings of the Filters panel)
 //   EXR: [--layer <name>] [--crypto-layer CryptoObject] [--matte ids|overlay|masked|matte] [--select name1,name2]
 //        [--crypto-seq <frame of a Cryptomatte sequence>]   (external matte, matched by frame number)
