@@ -174,6 +174,17 @@ check(code == 0 and 'deflicker seek: PASS' in text, 'the same frame rendered aga
 code, _, again = export(app, saved, 'fixed-again', args=('--linear',))
 check(code == 0 and all((again / n).read_bytes() == (fixed_dir / n).read_bytes() for n in names), 'exporting twice gives identical files')
 
+# queue: a delivery job under a look with the filter on gets the same gains as a direct export of that look
+qout = work / 'queue-out'
+qproj = work / 'queue.lbsp'
+job = 'kind=images;format=exr-float;linear=1;name=Flicker;dest=%s;prefix=frame' % qout
+code, _ = run(app, saved, extra={'SP_TEST_QUEUE_ADD': job, 'SP_TEST_QUEUE_SAVE': str(qproj)})
+qreport = work / 'queue-report.txt'
+code2, text = run(app, qproj, args=('--run-deliveries', '--deliveries-report', str(qreport)))
+check(code == 0 and code2 == 0 and qout.is_dir() and len(list(qout.glob('*.exr'))) == N, 'the delivery queue runs the job (exit codes %d, %d)' % (code, code2))
+check(all(exr(qout / n) == exr(fixed_dir / n) for n in names), 'a queue job with the filter on is pixel identical to the direct export (EXR)')
+check('\tdone\t' in qreport.read_text(encoding='utf-8') and not re.search(r'deflicker: \d+ [a-z ]+ \d+', qreport.read_text(encoding='utf-8')) and 'get no correction' not in text, 'a fully analysed queue job reports no warning')
+
 # reopen: restored, nothing analysed
 resaved = work / 'resaved.lbsp'
 code, text = run(app, saved, extra={'SP_TEST_PROJECT_SAVE': str(resaved)})
@@ -191,6 +202,14 @@ check(code == 0 and re.search(r'deflicker: 1 of 30 frames of the export get no c
 check((stale_dir / 'frame.1010.exr').read_bytes() == (stale_raw / 'frame.1010.exr').read_bytes(), 'the rewritten frame is exported as it is')
 # the unusable sample leaves the smoothing of its neighbours (window 15, radius 7); frames further away are untouched
 check(all((stale_dir / n).read_bytes() == (fixed_dir / n).read_bytes() for i, n in enumerate(names) if abs(i - 9) > 8), 'frames beyond the smoothing window are corrected as before')
+
+# queue with a rewritten frame: no dialog; the job is done with a warning in its message and in the log
+shutil.rmtree(qout)
+code, text = run(app, qproj, args=('--run-deliveries', '--deliveries-report', str(qreport)))
+lines = qreport.read_text(encoding='utf-8').splitlines()
+check(code == 0 and any('\tdone\t' in l and re.search(r'deflicker: 1 [a-z ]+ 30', l.split('\t')[2]) for l in lines), 'a queue job with an unmeasured frame is done with a warning in its message: ' + ' | '.join(lines)[:200])
+check(re.search(r'deflicker: 1 of 30 frames of the export get no correction', text) is not None, 'the queue job logs the missing correction')
+check((qout / 'frame.1010.exr').read_bytes() == (stale_raw / 'frame.1010.exr').read_bytes() and all((qout / n).read_bytes() == (stale_dir / n).read_bytes() for n in names), 'the queue job output equals the direct export of the same stale project')
 
 # off: nothing logged, nothing saved
 plain = work / 'plain.lbsp'

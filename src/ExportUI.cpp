@@ -287,7 +287,10 @@ void App::processExport()
     if (!m_exporter->running()) {
         if (m_exporter->succeeded() && m_exportPass == 1) {   // palette analyzed: encode the same frames with it
             m_exporter.reset();
-            if (!startExportPass(2)) finishExport(false, "FFmpeg", false);
+            if (!startExportPass(2)) {
+                DeleteFileW((m_exportOpt.outputPath + L".palette.png").c_str());   // the work file of pass 1 (m_keepPalette)
+                finishExport(false, "FFmpeg", false);
+            }
             return;
         }
         if (m_exporter->succeeded()) {

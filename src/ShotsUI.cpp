@@ -83,7 +83,9 @@ void App::shotsChanged()
     m_cutSnap.set(snap->empty() ? nullptr : snap);
     if (snap->hash() == before) return;
     Log("shots: %d confirmed boundaries", (int)snap->frames().size());
+    // Consumers of the boundaries: the temporal denoise and the blur with estimated motion; both take them at plan-build time.
     if (denoiseInUse() && m_settings.denoiseEngine == (int)DenoiseEngine::Optix && m_settings.optixTemporal) denoiseSettingsChanged();
+    else if (motionBlurInUse() && m_guideFlow != "-") applyLoadPlan();
     m_renderFrames = std::max(m_renderFrames, 3);
 }
 
@@ -186,7 +188,7 @@ void App::shotsPoll()
 {
     if (!m_shotJob) return;
     m_shotJob->setPaused(exporting() || m_batchRunning);
-    if (!m_shotJob->finished()) return;
+    if (!m_shotJob->finished() || exporting() || m_batchRunning) return;   // a result that arrives mid-export is merged after it
     const std::vector<cuts::Boundary> found = m_shotJob->result();
     const int first = m_shotJob->firstNumber(), last = m_shotJob->lastNumber();
     m_cuts.params.first = first;

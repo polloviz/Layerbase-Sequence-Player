@@ -148,4 +148,20 @@ run('resume-empty',args=('--image-resume',),expected=1);assert (empty/'frame.100
 dithered_first=run('resume-dither',args=(),expected=2,SP_TEST_IMAGE_CANCEL_AFTER='1',SP_TEST_DITHER='tpdf')
 run('resume-dither',args=('--image-resume',),expected=1);assert [p.name for p in dithered_first.glob('*.png')]==['frame.1001.png'],'resume must refuse other dither settings'
 run('resume-dither',args=('--image-resume',),SP_TEST_DITHER='tpdf');assert len(list(dithered_first.glob('*.png')))==3
+# The look is part of the description: motion blur and the confirmed shot boundaries are refused on resume too.
+def project(name,extra=''):
+    path=root/name;env={k:v for k,v in os.environ.items() if not k.startswith('SP_TEST_')};env['SP_TEST_PROJECT_SAVE']=str(path)
+    subprocess.run([str(app),str(source/'hdr.1001.exr')],env=env,startupinfo=startup,timeout=60,check=True)
+    if extra:path.write_text(path.read_text(encoding='utf-8').rstrip('\n')+'\n'+extra,encoding='utf-8')
+    return path
+plain_project=project('look-plain.lbsp')
+shots_project=project('look-shots.lbsp','shots:\n  algorithm: 1\n  sensitivity: 0.5\n  boundaries:\n    - {frame: 1003, kind: cut, origin: manual, state: confirmed, confidence: 1}\n')
+look=run('resume-look',expected=2,source_file=plain_project,SP_TEST_IMAGE_CANCEL_AFTER='1',check_tmp=False)
+look_first=listing(look);assert list(look_first)==['frame.1001.png'],look_first.keys()
+run('resume-look',args=('--image-resume','--motion-blur'),expected=1,source_file=plain_project,check_tmp=False)
+assert listing(look)==look_first,'a resume with motion blur toggled changed the folder'
+run('resume-look',args=('--image-resume',),expected=1,source_file=shots_project,check_tmp=False)
+assert listing(look)==look_first,'a resume with a confirmed shot boundary added changed the folder'
+run('resume-look',args=('--image-resume',),source_file=plain_project,check_tmp=False)
+assert sorted(listing(look))==['frame.1001.png','frame.1003.png','frame.1004.png'],'the same look must still resume'
 print('PASS image exports: output dither, resume, PNG16/TIFF16/EXR half+float, full resolution, HDR/negative, alpha, grade, proxy, background/preview exclusion, range gaps/naming, cancellation, collisions, source protection')

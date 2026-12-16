@@ -287,6 +287,7 @@ private:
     void deflickerReset();                                   // another sequence was opened
     void deflickerSequenceChanged();                         // live refresh: frames are matched again by number and stamp
     void deflickerUpdate();                                  // gains from the measurements, when something they depend on changed
+    bool deflickerForeign() const { return m_batchRunning && !m_queueRunning; }   // the batch conversion: the measurements belong to another sequence
     bool deflickerWantsPipeline() const;                     // the display pipeline must run in the working space
     bool deflickerAvailable() const;                         // OCIO color management with a scene-linear working space
     void deflickerApply(int sourceFrame, bool* missing = nullptr);   // the gain of this frame goes to the viewer (display and exports)
@@ -731,6 +732,7 @@ private:
     int m_flickTestPhase = 0;
     std::function<void()> m_flickWarnProceed;                // the export waiting for the answer of the dialog
     bool m_flickWarnOpen = false, m_flickAck = false;
+    std::string m_flickQueueNote;                            // a delivery job whose frames got no correction
     DeflickerCoverage m_flickWarnCover;
 
     // Frame report

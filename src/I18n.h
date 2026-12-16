@@ -981,7 +981,8 @@ enum class Lang { English = 0, Italian = 1 };
     X(MbBlurring, "Applying motion blur…", "Applicazione del motion blur…") \
     X(MbExportWarning, "Motion blur is on but no motion is available, so the frames stay sharp: ", "Il motion blur è attivo ma il movimento non è disponibile, quindi i frame restano nitidi: ") \
     X(MbWarnSingle, "a single image has no neighbours to estimate from", "un'immagine singola non ha frame vicini da cui stimare") \
-    X(ImageResumeMismatch, "Cannot resume: the settings differ from the previous export in this folder. Different: ", "Impossibile riprendere: le impostazioni sono diverse dall'export precedente in questa cartella. Diverso: ")
+    X(ImageResumeMismatch, "Cannot resume: the settings differ from the previous export in this folder. Different: ", "Impossibile riprendere: le impostazioni sono diverse dall'export precedente in questa cartella. Diverso: ") \
+    X(DeflickerQueueNote, "deflicker: %d of %d frames get no correction", "deflicker: %d frame su %d senza correzione")
 
 enum class S {
 #define X(id, en, it) id,

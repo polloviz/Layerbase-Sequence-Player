@@ -35,7 +35,7 @@ bool App::deflickerAvailable() const
 
 bool App::deflickerWantsPipeline() const
 {
-    return m_settings.deflicker.enabled && !m_batchRunning && m_flickGains && !m_flickGains->empty() && deflickerAvailable();
+    return m_settings.deflicker.enabled && !deflickerForeign() && m_flickGains && !m_flickGains->empty() && deflickerAvailable();
 }
 
 void App::deflickerReset()
@@ -62,7 +62,7 @@ void App::deflickerSequenceChanged()
 void App::deflickerUpdate()
 {
     const DeflickerSettings& d = m_settings.deflicker;
-    if (!d.enabled || !m_seq || m_batchRunning) {
+    if (!d.enabled || !m_seq || deflickerForeign()) {
         if (m_flickGains) { m_flickGains.reset(); m_flickKey = 0; }
         return;
     }
@@ -116,7 +116,7 @@ void App::deflickerApply(int sourceFrame, bool* missing)
     static const float kNone[3] = { 1, 1, 1 };
     if (missing) *missing = false;
     const DeflickerSettings& d = m_settings.deflicker;
-    if (!d.active() || m_batchRunning || !m_seq) { m_viewer.setDeflicker(false, kNone); return; }
+    if (!d.active() || deflickerForeign() || !m_seq) { m_viewer.setDeflicker(false, kNone); return; }
     deflickerUpdate();
     const flicker::Entry* e = m_flickGains && m_gradePipeline ? m_flickGains->find(sourceFrame) : nullptr;
     if (!e || e->state != flicker::Entry::State::Corrected) {
@@ -177,7 +177,7 @@ void App::deflickerPoll()
 {
     if (!m_flickJob) return;
     m_flickJob->setPaused(exporting() || m_batchRunning);
-    if (!m_flickJob->finished()) return;
+    if (!m_flickJob->finished() || exporting() || m_batchRunning) return;   // a result that arrives mid-export is merged after it
     std::vector<flicker::Sample> found = m_flickJob->result();
     for (flicker::Sample& s : found) flicker::Quantize(s);
     const int first = m_flickJob->firstNumber(), last = m_flickJob->lastNumber();
@@ -196,13 +196,19 @@ void App::deflickerPoll()
 bool App::deflickerExportCheck(int firstIndex, int lastIndex, std::function<void()> proceed)
 {
     const DeflickerSettings& d = m_settings.deflicker;
-    if (m_flickAck || !d.active() || m_batchRunning || !m_seq) return true;   // m_flickAck: the dialog was just answered
+    if (m_flickAck || !d.active() || deflickerForeign() || !m_seq) return true;   // m_flickAck: the dialog was just answered
     deflickerUpdate();
     DeflickerCoverage c = deflickerCoverage(firstIndex, lastIndex);
     if (!deflickerAvailable() || !m_flickGains) { c = DeflickerCoverage(); c.frames = std::max(0, std::min(m_seq->count() - 1, lastIndex) - std::max(0, firstIndex) + 1); c.notAnalysed = c.frames; }
     if (c.corrected == c.frames) return true;
     Log("deflicker: %d of %d frames of the export get no correction (%d not analysed, %d changed since the analysis, %d not measurable, %d with too few neighbours)%s",
         c.frames - c.corrected, c.frames, c.notAnalysed, c.changed, c.unreliable, c.alone, deflickerAvailable() ? "" : "; OCIO color management is needed");
+    if (m_queueRunning) {   // a delivery job: no dialog; the job is reported as done with this note
+        char buf[240];
+        std::snprintf(buf, sizeof(buf), tr(S::DeflickerQueueNote), c.frames - c.corrected, c.frames);
+        m_flickQueueNote = buf;
+        return true;
+    }
     if (m_batchMode || !proceed) return true;   // command line: said in the log, the export goes on
     m_flickWarnProceed = std::move(proceed);
     m_flickWarnCover = c;

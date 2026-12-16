@@ -234,8 +234,10 @@ for i in range(8):
         break
 cold = frames_of(cold_dir)
 check(same and all(np.array_equal(cold[f], est[f]) for f in FRAMES), 'cold and warm disk cache runs give the same pixels as without the cache')
-check(len(estimated) > 1 and estimated[1] < estimated[0] and 'flow read from the disk cache' in runs[0],
-      'first warm run reuses stored flows (%d estimated cold, %d warm)' % (estimated[0], estimated[1]))
+# The writes of one export are bounded (a few wait, the rest are dropped), so how many flows the cold run stored depends
+# on timing: the first warm run may find none. What must hold is that stored flows are reused by the later runs.
+check(len(estimated) > 1 and min(estimated[1:]) < estimated[0] and any('flow read from the disk cache' in r for r in runs),
+      'warm runs reuse stored flows (flows estimated per run: %s)' % estimated)
 log_warm = runs[-1]
 check(' hits, 0 misses' in log_warm and 'disk cache: hit' in log_warm and 'flow estimated' not in log_warm,
       'after %d exports every blurred frame is read from the cache, nothing estimated (flows estimated per run: %s)' % (len(runs) + 1, estimated))
@@ -266,6 +268,45 @@ check(1005 in cutf and np.array_equal(cutf[1005], plain[1005]), 'frame 1005 betw
 check('frame 1005 left without blur: previous shot boundary, next shot boundary' in log, 'the frame left without blur is logged with the reason')
 check(not np.array_equal(cutf[1004], plain[1004]) and not np.array_equal(cutf[1006], plain[1006]), 'frames next to the boundaries keep a one-sided blur')
 check(not np.array_equal(cutf[1004], est[1004]), 'frame 1004 does not use the frame across the boundary')
+
+# queue: two movie jobs whose looks differ only in the confirmed boundaries; each is rendered with its own
+# (a movie job does not rebuild the decode plan when it starts, so the boundaries must have been published at the switch)
+ffmpeg = exe_src.parent / 'ffmpeg.exe'
+shutil.copy2(ffmpeg, app.parent / 'ffmpeg.exe')
+qout = work / 'queue-out'
+def app_run(src, args, env_extra, logs=None):
+    qe = {k: v for k, v in os.environ.items() if not k.startswith('SP_')}
+    qe.update(SP_LOG='1', SP_TEST_MOTION='estimate')
+    if logs:
+        qe.update(TEMP=str(logs), TMP=str(logs))
+    qe.update(env_extra)
+    return subprocess.run([str(app), str(src), *args], env=qe, startupinfo=startup, timeout=300).returncode
+def queue_add(src, name, job_spec):
+    p = work / name
+    app_run(src, [], dict(SP_TEST_QUEUE_ADD=job_spec, SP_TEST_QUEUE_SAVE=str(p)))
+    return p
+def decode_rgba(path):
+    return subprocess.run([str(ffmpeg), '-v', 'error', '-i', str(path), '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], capture_output=True, check=True).stdout
+job_fmt = 'kind=movie;codec=apng;name=%s;dest=' + str(qout) + '\\%s'
+blurred = work / 'blurred.lbsp'   # --motion-blur does not apply to a queue: the look of the project has the filter on
+assert '  motionBlur: false' in proj.read_text(encoding='utf-8')
+blurred.write_text(proj.read_text(encoding='utf-8').replace('  motionBlur: false', '  motionBlur: true', 1), encoding='utf-8')
+q1 = queue_add(blurred, 'q1.lbsp', job_fmt % ('Plain', 'plain'))
+q1cut = work / 'q1cut.lbsp'
+q1cut.write_text(q1.read_text(encoding='utf-8').rstrip('\n') + '\n' + text[text.index('shots:'):], encoding='utf-8')
+q2 = queue_add(q1cut, 'q2.lbsp', job_fmt % ('Cut', 'cut'))
+qlogs = work / 'log-queue'
+qlogs.mkdir()
+code = app_run(q2, ['--run-deliveries'], {}, qlogs)
+direct = work / 'queue-direct'
+direct.mkdir()
+app_run(blurred, ['--export', str(direct / 'plain.png'), '--codec', 'apng'], {})
+app_run(q1cut, ['--export', str(direct / 'cut.png'), '--codec', 'apng'], {})
+qplain, qcut = decode_rgba(qout / 'plain.png'), decode_rgba(qout / 'cut.png')
+dplain, dcut = decode_rgba(direct / 'plain.png'), decode_rgba(direct / 'cut.png')
+check(code == 0 and qplain and qcut and qplain != qcut and dplain != dcut, 'queue: both jobs ran (exit code %d) and the boundaries change the result' % code)
+check(qplain == dplain, 'queue: the job without boundaries equals a direct export without them')
+check(qcut == dcut, 'queue: the job with confirmed boundaries equals a direct export with them')
 
 # gap: 1006 has no neighbours in the numbering
 gap_dir, log, _ = run(app, gap_seq, 'gap', env=est_env)

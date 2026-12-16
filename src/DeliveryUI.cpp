@@ -629,7 +629,11 @@ void App::processDeliveries()
         if (!m_exportResultReady) return;
         m_exportResultReady = false;
         const bool cancelled = q.cancelJob || (j->kind == DeliveryKind::Images && m_imageExportCancel);
-        if (m_exportResultOk) deliveryFinish(*j, JobState::Done, m_exportResultMsg);
+        if (m_exportResultOk) {
+            std::string msg = m_exportResultMsg;
+            if (!m_flickQueueNote.empty()) msg += "; " + m_flickQueueNote;   // done with a warning, as the command line does
+            deliveryFinish(*j, JobState::Done, msg);
+        }
         else deliveryFinish(*j, cancelled ? JobState::Cancelled : JobState::Failed, m_exportResultMsg);
         const bool failed = j->state == JobState::Failed;
         q.cancelJob = false;
@@ -647,6 +651,7 @@ void App::processDeliveries()
         DeliveryJob* j = deliveryJob(q.order[q.pos]);
         if (!j) return;
         q.jobStarted = Clock();
+        m_flickQueueNote.clear();
         j->state = JobState::Running;
         j->message.clear();
         j->progress = 0;

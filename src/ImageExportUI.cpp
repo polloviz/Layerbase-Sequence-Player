@@ -81,6 +81,9 @@ bool App::startImageExport()
             {"numbering",o.sourceNumbers?"source":"start-minus-first-index "+std::to_string(o.startNumber-m_exportFirst)},
             {"source",ToUtf8(m_seq->directory+L"\\"+SequenceBaseName(*m_seq))},{"filters",std::to_string(hash)},{"exposure",std::to_string(m_exposure)},
             {"gamma",std::to_string(m_gamma)},{"layer",currentLayerLabel()},{"stack",stack.str()},{"matte",std::to_string(int(m_matte))}};
+        // The whole look (stack layer flags, denoise / bloom / motion blur, confirmed shot boundaries, ...) as the delivery queue stores it.
+        {uint64_t lookHash=1469598103934665603ull;for(unsigned char c:lookText(captureEditState())){lookHash^=c;lookHash*=1099511628211ull;}
+         description.push_back({"look",std::to_string(lookHash)});}
         // The measurements are not in the filter hash; a resume with different gains must be refused
         if(m_settings.deflicker.active()&&m_flickGains)description.push_back({"deflicker",std::to_string(m_flickGains->hash())});
         const auto sidecar=ImageExportSidecarPath(o.directory,o.prefix);
