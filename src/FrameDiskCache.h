@@ -10,6 +10,7 @@ constexpr int kDiskDecodeVersion = 1;      // file decoding and the proxy reduct
 constexpr int kDiskDefireflyVersion = 1;
 constexpr int kDiskDenoiseVersion = 1;
 constexpr int kDiskBloomVersion = 1;
+constexpr int kDiskMotionBlurVersion = 1;   // with motion::kEngineVersion in the key
 
 // Key of layer `k` of frame `index` in the disk cache; "" = not cached: cheap to decode again
 // (a full-resolution EXR reads as fast as the cache), or not reproducible from the files alone

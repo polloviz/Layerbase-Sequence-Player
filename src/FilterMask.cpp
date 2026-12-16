@@ -93,7 +93,7 @@ ImagePtr BuildFilterMask(const ImagePtr& source,const FilterMask& settings,int f
     return out;
 }
 
-ImagePtr BlendFilterMask(const ImagePtr& input,const ImagePtr& filtered,const ImagePtr& coverage) {
+ImagePtr BlendFilterMask(const ImagePtr& input,const ImagePtr& filtered,const ImagePtr& coverage,int channels) {
     if(input==filtered || !HasPixels(input)||!HasPixels(filtered)||!HasPixels(coverage) ||
        input->width!=filtered->width||input->height!=filtered->height||input->type!=filtered->type)return input;
     std::shared_ptr<Image> out;
@@ -108,7 +108,7 @@ ImagePtr BlendFilterMask(const ImagePtr& input,const ImagePtr& filtered,const Im
         if(weight<=0)continue; // Do not evaluate 0 * NaN from an unselected filtered sample.
         if(!out)out=std::make_shared<Image>(*input);
         const size_t i=size_t(y)*input->width+x;
-        for(int c=0;c<3;++c) {
+        for(int c=0;c<channels;++c) {
             if(weight>=1)Write(*out,i,c,Read(*filtered,i,c));
             else {
                 const double a=Read(*input,i,c),b=Read(*filtered,i,c);
