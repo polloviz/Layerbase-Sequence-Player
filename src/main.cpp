@@ -14,6 +14,7 @@
 //   Export and batch: [--aspect 2.39:1|2:1|1.85:1|16:9|4:3|1:1|4:5|9:16 [--bars]] [--burn-in name,frame,timecode,date] [--burn-text "..."]
 //                     [--denoise oidn|oidn-cpu|oidn-gpu|optix|optix-temporal]   (Open Image Denoise must have been downloaded once)
 //   SequencePlayer.exe <project.lbsp> --run-deliveries [--stop-on-error] [--deliveries-report <file>]   (runs the enabled jobs of the queue; exit 1 if one failed)
+//   Export: [--motion-blur]   (motion blur with the settings of the Filters panel)
 //   EXR: [--layer <name>] [--crypto-layer CryptoObject] [--matte ids|overlay|masked|matte] [--select name1,name2]
 //        [--crypto-seq <frame of a Cryptomatte sequence>]   (external matte, matched by frame number)
 //   SequencePlayer.exe --register | --unregister     (used by the installer)
@@ -76,6 +77,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
         else if (a == L"--run-deliveries") opts.runDeliveries = true;
         else if (a == L"--stop-on-error") opts.stopOnError = true;
         else if (a == L"--deliveries-report" && i + 1 < argc) opts.deliveriesReport = argv[++i];
+        else if (a == L"--motion-blur") opts.motionBlur = true;
         else if (path.empty()) path = a;
     }
     LocalFree(argv);

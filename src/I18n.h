@@ -786,7 +786,6 @@ enum class Lang { English = 0, Italian = 1 };
     X(ImageSkippedWord, "skipped", "saltati") \
     X(ImageResumeEmpty, "An existing output file is empty, so it cannot be kept. Delete it to export that frame: ", "Un file di uscita esistente è vuoto, quindi non può essere tenuto. Eliminalo per esportare quel frame: ") \
     X(ImageResumeNoDescription, "Cannot resume: this folder has no description of the previous export (it was made before resume existed, or the file was removed). Export the missing range by hand.", "Impossibile riprendere: questa cartella non contiene la descrizione dell'export precedente (è stato fatto prima che la ripresa esistesse, oppure il file è stato rimosso). Esporta a mano l'intervallo mancante.") \
-    X(ImageResumeMismatch, "Cannot resume: the settings differ from the previous export in this folder. Different: ", "Impossibile riprendere: le impostazioni sono diverse dall'export precedente in questa cartella. Diverso: ") \
     X(AnimLoop, "Loop", "Ripetizione") \
     X(AnimLoopForever, "Forever", "Senza fine") \
     X(AnimLoopOnce, "Play once", "Una volta") \
@@ -928,7 +927,61 @@ enum class Lang { English = 0, Italian = 1 };
     X(DeliveryLookHint, "The look is a copy of grade, filters, masks, reframe, dither and color setup taken when the delivery was added. Later edits do not change it until you update it.", "L'aspetto è una copia di grade, filtri, maschere, reframe, dither e colore presa quando la consegna è stata aggiunta. Le modifiche successive non lo cambiano finché non lo aggiorni.") \
     X(DeliveryFinishedSummary, "Deliveries: %d done, %d failed, %d cancelled, %d skipped", "Consegne: %d completate, %d fallite, %d annullate, %d saltate") \
     X(DeliveryCancelJob, "Cancel this delivery", "Annulla questa consegna") \
-    X(DeliveryCancelQueue, "Cancel the queue", "Annulla la coda")
+    X(DeliveryCancelQueue, "Cancel the queue", "Annulla la coda") \
+    X(MotionBlur, "Motion blur", "Motion blur") \
+    X(MotionBlurHint, "Smears each frame along its motion, like a camera shutter left open. The motion comes from the renderer's motion vector pass or is estimated from the previous and next frames. Applied to the source frames after the denoise and before the bloom.", "Allunga ogni frame lungo il suo movimento, come un otturatore rimasto aperto. Il movimento arriva dal pass dei motion vector del renderer oppure viene stimato dai frame precedente e successivo. Si applica ai frame sorgente dopo il denoise e prima del bloom.") \
+    X(MotionBlurStackHint, "In the AOV stack the motion blur is turned on per layer (Layers panel); the settings here are shared.", "Nello stack AOV il motion blur si attiva per singolo layer (pannello Layer); le impostazioni qui sono comuni.") \
+    X(MotionBlurReset, "Reset the motion blur settings", "Ripristina le impostazioni del motion blur") \
+    X(MbShutter, "Shutter angle", "Angolo otturatore") \
+    X(MbShutterHint, "Part of the frame interval the shutter stays open: 180° is half a frame, 360° a whole frame. Ctrl+click to type up to 720°.", "Parte dell'intervallo tra due frame in cui l'otturatore resta aperto: 180° è mezzo frame, 360° un frame intero. Ctrl+clic per scrivere fino a 720°.") \
+    X(MbPhase, "Shutter position", "Posizione otturatore") \
+    X(MbPhaseCentered, "Centered on the frame", "Centrato sul frame") \
+    X(MbPhaseStart, "Opens at the frame", "Si apre sul frame") \
+    X(MbPhaseEnd, "Closes at the frame", "Si chiude sul frame") \
+    X(MbIntensity, "Intensity", "Intensità") \
+    X(MbSamples, "Samples", "Campioni") \
+    X(MbSamplesHint, "Samples along each streak: draft takes one every two pixels, normal one per pixel, high two per pixel. More samples give smoother streaks and take longer.", "Campioni lungo ogni scia: bozza ne prende uno ogni due pixel, normale uno per pixel, alta due per pixel. Più campioni danno scie più morbide e richiedono più tempo.") \
+    X(MbDraft, "Draft", "Bozza") \
+    X(MbNormal, "Normal", "Normale") \
+    X(MbHigh, "High", "Alta") \
+    X(MbRadius, "Maximum radius", "Raggio massimo") \
+    X(MbRadiusHint, "Farthest a pixel is smeared from its place, in pixels of the full-resolution frame; proxies scale it, so they match the full-resolution result.", "Distanza massima a cui un pixel viene allungato, in pixel del frame a piena risoluzione; i proxy la riducono in proporzione, così il risultato corrisponde.") \
+    X(MbSource, "Motion source", "Sorgente del movimento") \
+    X(MbSourceHint, "Shared with the temporal denoise. Automatic uses the motion vector layer of the file or of the loaded sequence and otherwise estimates the motion from the frames. Off leaves the frames sharp. Vectors are read as data, without color transforms.", "In comune con il denoise temporale. Automatico usa il layer dei motion vector del file o della sequenza caricata, altrimenti stima il movimento dai frame. Spento lascia i frame nitidi. I vettori sono letti come dati, senza trasformazioni di colore.") \
+    X(MbVectorScale, "Vector scale", "Scala vettori") \
+    X(MbVectorShutter, "Vectors span", "I vettori coprono") \
+    X(MbVectorShutterHint, "Time the stored vectors cover, in degrees of a frame: 360° when they move a point to where it is in the next frame. For a renderer that writes the motion over its own shutter, enter that shutter angle.", "Tempo coperto dai vettori salvati, in gradi di un frame: 360° se portano un punto dove si trova nel frame successivo. Per un renderer che scrive il movimento sul proprio otturatore, inserisci quell'angolo.") \
+    X(MbFlowQuality, "Estimation quality", "Qualità della stima") \
+    X(MbFlowQualityHint, "Size of the analysis image: 640, 1024 or 1920 pixels on the long side. Higher follows finer motion and takes longer. Estimated motion is kept in the disk cache, so changing only the blur settings does not estimate again.", "Dimensione dell'immagine di analisi: 640, 1024 o 1920 pixel sul lato lungo. Più alta segue movimenti più fini e richiede più tempo. Il movimento stimato resta nella cache su disco, quindi cambiare solo le impostazioni del blur non ripete la stima.") \
+    X(MbFast, "Fast", "Veloce") \
+    X(MbBalanced, "Balanced", "Bilanciata") \
+    X(MbEngineCpu, "Engine: CPU, %d threads", "Motore: CPU, %d thread") \
+    X(MbLastFrame, "%.0f ms per frame, of which motion estimation %.0f ms", "%.0f ms per frame, di cui stima del movimento %.0f ms") \
+    X(MbFlowStats, "Motion fields: %d estimated, %d from memory, %d from disk", "Campi di movimento: %d stimati, %d dalla memoria, %d dal disco") \
+    X(MbShownFrame, "Shown frame", "Frame mostrato") \
+    X(MbUsedAov, "motion vectors (AOV)", "motion vector (AOV)") \
+    X(MbUsedBoth, "estimated from the previous and next frames", "stimato dai frame precedente e successivo") \
+    X(MbUsedPrevious, "estimated from the previous frame only", "stimato solo dal frame precedente") \
+    X(MbUsedNext, "estimated from the next frame only", "stimato solo dal frame successivo") \
+    X(MbUsedNone, "motion not available: the frame is not blurred", "movimento non disponibile: il frame resta nitido") \
+    X(MbUsedUnknown, "read from the cache", "letto dalla cache") \
+    X(MbPreviousIs, "previous frame", "frame precedente") \
+    X(MbNextIs, "next frame", "frame successivo") \
+    X(MbWhyFirst, "start of the sequence", "inizio della sequenza") \
+    X(MbWhyLast, "end of the sequence", "fine della sequenza") \
+    X(MbWhyGap, "gap in the numbering", "salto nella numerazione") \
+    X(MbWhyBoundary, "shot boundary", "stacco di shot") \
+    X(MbWhyNoFile, "no file", "file assente") \
+    X(MbWhyUnreadable, "unreadable or of another size", "illeggibile o di altra dimensione") \
+    X(MbWhySourceOff, "motion source off", "sorgente del movimento spenta") \
+    X(MbWhyNoVectorFile, "no motion vector file for this frame", "nessun file di motion vector per questo frame") \
+    X(MbWhyVectorLayer, "motion vector layer missing or unreadable", "layer dei motion vector assente o illeggibile") \
+    X(MbWhyIntegerVectors, "motion vectors in an 8/16-bit image cannot be used", "i motion vector in un'immagine a 8/16 bit non sono utilizzabili") \
+    X(MbEstimating, "Estimating motion…", "Stima del movimento…") \
+    X(MbBlurring, "Applying motion blur…", "Applicazione del motion blur…") \
+    X(MbExportWarning, "Motion blur is on but no motion is available, so the frames stay sharp: ", "Il motion blur è attivo ma il movimento non è disponibile, quindi i frame restano nitidi: ") \
+    X(MbWarnSingle, "a single image has no neighbours to estimate from", "un'immagine singola non ha frame vicini da cui stimare") \
+    X(ImageResumeMismatch, "Cannot resume: the settings differ from the previous export in this folder. Different: ", "Impossibile riprendere: le impostazioni sono diverse dall'export precedente in questa cartella. Diverso: ")
 
 enum class S {
 #define X(id, en, it) id,

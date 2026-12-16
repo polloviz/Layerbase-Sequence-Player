@@ -80,4 +80,12 @@ template<class T,class F> void VisitFilterFields(T& s,F f) {
     f("bloomGrid",s.bloomGrid,512,4096);
     f("bloomBackend",s.bloomBackend,0,2);
     f("bloomOutput",s.bloomOutput,0,1);
+    f("motionBlurShutter",s.motionBlurShutter,0,720);
+    f("motionBlurPhase",s.motionBlurPhase,0,2);
+    f("motionBlurIntensity",s.motionBlurIntensity,0,1);
+    f("motionBlurSamples",s.motionBlurSamples,0,2);
+    f("motionBlurMaxRadius",s.motionBlurMaxRadius,1,1000);
+    f("motionFlowQuality",s.motionFlowQuality,0,2);
+    f("motionVectorScale",s.motionVectorScale,-1000,1000);
+    f("motionVectorShutter",s.motionVectorShutter,1,720);
 }

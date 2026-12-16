@@ -38,6 +38,7 @@ bool App::filterMaskNeeded(int target) const {
     case MaskTarget::Bloom:return bloomInUse();
     case MaskTarget::Dither:return m_settings.dither.active();
     case MaskTarget::Deflicker:return m_settings.deflicker.active()&&deflickerAvailable()&&m_flickGains&&!m_flickGains->empty();
+    case MaskTarget::MotionBlur:return motionBlurInUse();
     default:return false;
     }
 }
@@ -84,6 +85,7 @@ void App::appendFilterMasks(LoadPlan& plan) {
         if(l.defirefly&&!plan.maskKeys[int(MaskTarget::Defirefly)].empty())l.key+='|'+plan.maskKeys[int(MaskTarget::Defirefly)];
         if(l.denoise&&!plan.maskKeys[int(MaskTarget::Denoise)].empty())l.key+='|'+plan.maskKeys[int(MaskTarget::Denoise)];
         if(l.bloom&&!plan.maskKeys[int(MaskTarget::Bloom)].empty())l.key+='|'+plan.maskKeys[int(MaskTarget::Bloom)];
+        if(l.motionBlur&&!plan.maskKeys[int(MaskTarget::MotionBlur)].empty())l.key+='|'+plan.maskKeys[int(MaskTarget::MotionBlur)];
         for(auto& s:m_stack)if(s.loadKey==old)s.loadKey=l.key;
         for(size_t j=0;j<originalLayers;++j)if(plan.layers[j].bloom&&plan.layers[j].bloom->mask.stackKey==old&&old!=l.key){
             auto b=std::make_shared<BloomSpec>(*plan.layers[j].bloom);b->mask.stackKey=l.key;plan.layers[j].bloom=b;

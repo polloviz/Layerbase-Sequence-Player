@@ -169,6 +169,9 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
             setDenoise(true);
         }
     }
+    // --motion-blur: the export is blurred with the saved settings (not with --batch: each sequence opens on its own).
+    if (opts.motionBlur && opts.exportPath.empty() && opts.imageExport.directory.empty()) Log("--motion-blur needs --export or --export-images: ignored");
+    else if (opts.motionBlur && !cliFailed) setMotionBlur(true);
     // Debug: SP_TEST_OPEN=about|batch|settings|crypto|stack|filters|replace|commands opens a dialog/panel at startup (with SP_DUMP for
     // screenshots); SP_TEST_LUT=<file> loads a LUT; SP_TEST_DENOISE=oidn|optix|optix-temporal turns the denoise on;
     // SP_TEST_MOTION=<file>|estimate|none loads a motion vector AOV sequence / picks the temporal motion.
@@ -245,7 +248,7 @@ int App::run(const std::wstring& initialPath, double fpsOverride, bool autoplay,
         const std::wstring m = mv;
         if (m == L"none" || m == L"estimate") {
             m_guideFlow = m == L"none" ? "-" : "~";
-            denoiseSettingsChanged();
+            motionSourceChanged();
         } else {
             loadMotionSequence(m);
         }

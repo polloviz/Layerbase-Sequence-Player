@@ -135,6 +135,7 @@ void App::startExport()
         return;
     }
     if (!deflickerExportCheck(m_exportInOut ? m_in : 0, m_exportInOut ? m_out : frameCount() - 1, [this] { startExport(); })) return;   // asks first when frames get no correction
+    if (const std::string w = motionBlurExportWarning(); !w.empty()) { showToast(w, true); Log("export: %s", w.c_str()); }
     if(m_shown){const auto size=m_settings.reframe.size(m_shown->fullWidth(),m_shown->fullHeight());m_exportOpt.width=size.first;m_exportOpt.height=size.second;}
     m_exportFinishSettings = m_settings.finishing;
     m_exportDither = m_settings.dither;

@@ -3,7 +3,7 @@
 #include <array>
 #include <string>
 
-enum class MaskTarget { Grade,Texture,Clarity,Sharpen,Deband,Vignette,Grain,Defirefly,Denoise,Bloom,Dither,Deflicker,Count };
+enum class MaskTarget { Grade,Texture,Clarity,Sharpen,Deband,Vignette,Grain,Defirefly,Denoise,Bloom,Dither,Deflicker,MotionBlur,Count };
 constexpr int FilterMaskCount=int(MaskTarget::Count);
 struct FilterMask {
     int source=0; // 0 global, 1 source alpha, 2 source/layer luma, 3 external alpha, 4 external luma, 5 Cryptomatte
@@ -22,4 +22,5 @@ template<class T,class F> void VisitMaskFields(T& m,F f) {
 ImagePtr BuildFilterMask(const ImagePtr& source,const FilterMask& settings,int fallbackWidth=1,int fallbackHeight=1);
 // Interpolate stored RGB with bilinear normalized-coordinate coverage, preserving input alpha/type.
 // A missing mask is coverage zero. Identical input/output is an allocation-free bypass.
-ImagePtr BlendFilterMask(const ImagePtr& input,const ImagePtr& filtered,const ImagePtr& coverage);
+// channels=4 blends the alpha too (filters that move it, like the motion blur).
+ImagePtr BlendFilterMask(const ImagePtr& input,const ImagePtr& filtered,const ImagePtr& coverage,int channels=3);

@@ -201,6 +201,7 @@ void App::openVersion(const SequenceVersion& v)
                 l.exposure = old.exposure;
                 l.visible = old.visible;
                 l.denoise = old.denoise;
+                l.motionBlur = old.motionBlur;
                 if (!old.inputAuto && m_color.hasColorSpace(old.input)) {
                     l.input = old.input;
                     l.inputAuto = false;

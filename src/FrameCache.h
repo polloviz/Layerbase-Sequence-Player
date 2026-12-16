@@ -4,6 +4,7 @@
 #include "Denoise.h"
 #include "ExrLayers.h"
 #include "Image.h"
+#include "Motion.h"
 #include "Sequence.h"
 #include "FilterMask.h"
 
@@ -24,6 +25,7 @@ struct LayerLoad {
     LoadOptionsPtr opts;
     DenoiseSpecPtr denoise;   // filter applied after decoding (its guides come from the same file); in `key`
     BloomSpecPtr bloom;       // Layerbase Bloom&Glare, applied after the denoise; in `key`
+    MotionBlurSpecPtr motionBlur;   // after the denoise, before the bloom; in `key`
     std::shared_ptr<const DefireflySettings> defirefly;
     std::shared_ptr<const FilterMask> mask; // separate raw data -> coverage layer
 };

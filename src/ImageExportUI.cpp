@@ -29,6 +29,7 @@ bool App::startImageExport()
         auto require=[](bool ok,const std::string& reason){if(!ok)throw std::runtime_error(reason);};
         auto& o=m_imageExportOpt;
         require(!bloomBlocksExport(),tr(S::LicExportBlocked));
+        if(const std::string w=motionBlurExportWarning();!w.empty()){showToast(w,true);Log("export: %s",w.c_str());}
         require(!o.directory.empty(),"Choose an output folder");
         require(!o.prefix.empty()&&o.prefix.find_first_of("\\/:*?\"<>|")==std::string::npos&&o.prefix.back()!='.'&&o.prefix.back()!=' ',"Invalid output prefix");
         require(o.padding>=1&&o.padding<=12,"Padding must be 1..12 digits");

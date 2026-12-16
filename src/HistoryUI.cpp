@@ -6,7 +6,7 @@
 App::EditState App::captureEditState() const
 {
     EditState s;
-    s.filters=m_settings; s.denoise=m_denoise; s.bloom=m_bloom;
+    s.filters=m_settings; s.denoise=m_denoise; s.bloom=m_bloom; s.motionBlur=m_motionBlur;
     s.managed=m_colorManaged; s.inputChosen=m_inputUserChosen;
     s.config=m_color.source(); s.input=m_color.input; s.display=m_color.display; s.view=m_color.view; s.look=m_color.look;
     s.lut=m_color.lutPath; s.lutPosition=m_color.lutPosition; s.exposure=m_exposure; s.gamma=m_gamma;
@@ -42,7 +42,7 @@ bool App::restoreEditState(const EditState& s)
     }
     if(configChanged) loadConfig(s.config);
     static_cast<FilterSettings&>(m_settings)=s.filters;
-    m_denoise=s.denoise; m_bloom=s.bloom;
+    m_denoise=s.denoise; m_bloom=s.bloom; m_motionBlur=s.motionBlur;
     if(bloomInUse() && BloomPluginLoaded()) BloomSetBackend(m_settings.bloomBackend);
     m_colorManaged=s.managed; m_inputUserChosen=s.inputChosen;
     m_color.input=s.input; m_color.display=s.display; m_color.view=s.view; m_color.look=s.look;
@@ -85,6 +85,7 @@ bool App::restoreEditState(const EditState& s)
     m_viewer.setMatteMode(m_matte); m_viewer.setAlphaMode(alphaModeFor(m_shown));
     if(!denoiseInUse()) ReleaseDenoisers();
     if(!bloomInUse()) ReleaseBloom();
+    if(!motionBlurInUse()) ReleaseMotion();
     m_renderFrames=3;
     return true;
 }

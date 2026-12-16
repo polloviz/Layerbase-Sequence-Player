@@ -54,6 +54,7 @@ struct StartupOptions {
     std::string denoise;                  // --denoise oidn|oidn-cpu|oidn-gpu|optix|optix-temporal
     bool runDeliveries = false, stopOnError = false;   // --run-deliveries <project> [--stop-on-error] [--deliveries-report <file>]
     std::wstring deliveriesReport;
+    bool motionBlur = false;              // --motion-blur: export / image export with the Filters panel settings
 };
 
 enum class LoopMode : int { Loop = 0, Once = 1, PingPong = 2 };
@@ -82,6 +83,7 @@ struct StackLayer {
     bool visible = true;
     bool denoise = false;                                    // with the engine set in the Filters panel
     bool bloom = false;                                      // Layerbase Bloom&Glare, settings of the Filters panel
+    bool motionBlur = false;                                 // settings of the Filters panel
     std::string loadKey;                                     // key of the decoded (filtered) pixels; "" = key
 };
 
@@ -118,6 +120,7 @@ private:
         BloomMaskSource maskSource=BloomMaskSource::None;
         int maskStack=-1,maskChannel=0,maskTarget=LBG_MASK_BOTH;
         bool maskInvert=false;
+        bool motionBlur=false;
         std::vector<cuts::Boundary> shots;   // scene cut boundaries (the list only: parameters and analysis state are not undone)
         bool operator==(const EditState&) const = default;
     };
@@ -363,6 +366,18 @@ private:
     void applyBloomPreview();                      // shows the preview until the decoded frame is current
     void drawBloomSection();
     void drawDenoiseSection();
+    // Motion blur (MotionBlurUI.cpp): on the view or on single stack layers, after the denoise and
+    // before the bloom. Its motion source is the denoise's motion guide (m_guideFlow, m_mvSeq).
+    bool motionBlurActive() const { return m_motionBlur && !stackActive(); }
+    bool motionBlurInUse() const;
+    MotionBlurSpecPtr makeMotionBlurSpec(const std::vector<ExrLayer>& layers) const;
+    void setMotionBlur(bool on);
+    void stackSetMotionBlur(int index, bool on);
+    void motionBlurSettingsChanged();
+    void motionSourceChanged();                    // the shared motion guide changed: denoise and blur
+    std::string motionBlurExportWarning() const;   // "" = the motion is available
+    void drawMotionBlurSection();
+    bool m_motionBlur = false;                     // not saved in the preferences, like the denoise
     void drawReframe();
     void drawReframeOverlay(float x,float y,float w,float h);
     bool reframePreview() const;

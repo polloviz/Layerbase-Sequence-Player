@@ -48,12 +48,13 @@ std::string LayerDiskKey(const Sequence& seq, int index, const LoadPlan& plan, s
     const bool preview = fire && l.defirefly->preview;   // the diagnostic view skips the filters after it
     const bool denoise = l.denoise && !preview;
     const bool bloom = l.bloom && !preview;
+    const bool blur = l.motionBlur && !preview;
     // Plain decodes are kept only where reading them back is clearly faster (tools/bench_disk_cache.cpp,
     // 4K frames on an SSD): proxies (the box reduction costs more than the decode) and PNG / TIFF.
     // A full-resolution EXR reads from its own file about as fast as from the cache.
     const std::wstring ext = GetFileExtension(path);
     const bool slowDecode = plan.proxy > 1 || ext == L".png" || ext == L".tif" || ext == L".tiff";
-    if (!fire && !denoise && !bloom && !slowDecode) return std::string();
+    if (!fire && !denoise && !bloom && !blur && !slowDecode) return std::string();
 
     std::string key = "img|v" + std::to_string(DiskCache::kFormatVersion) + "|" APP_VERSION "|dec" + std::to_string(kDiskDecodeVersion) +
                       "|proxy" + std::to_string(plan.proxy) + "|" + l.key;
@@ -78,6 +79,16 @@ std::string LayerDiskKey(const Sequence& seq, int index, const LoadPlan& plan, s
         if (id.empty()) return std::string();
         key += "|dn" + std::to_string(kDiskDenoiseVersion) + ":" + id;
     }
+    if (blur) {   // before the bloom, as applied; the neighbours' files are part of the result
+        MotionBlurInput in;
+        in.seq = &seq;
+        in.index = index;
+        in.files = l.files;
+        in.opts = l.opts;
+        const std::string id = MotionBlurCacheIdentity(in, *l.motionBlur);
+        if (id.empty()) return std::string();
+        key += "|mb" + std::to_string(kDiskMotionBlurVersion) + ":" + l.motionBlur->key + ":" + id;
+    }
     if (bloom) {
         const std::string id = BloomCacheIdentity();
         if (id.empty()) return std::string();
@@ -100,6 +111,7 @@ std::string LayerDiskKey(const Sequence& seq, int index, const LoadPlan& plan, s
     mask(MaskTarget::Defirefly, fire);
     mask(MaskTarget::Denoise, denoise);
     mask(MaskTarget::Bloom, bloom);
+    mask(MaskTarget::MotionBlur, blur);
     if (recent) *recent = anyRecent;
     return key;
 }

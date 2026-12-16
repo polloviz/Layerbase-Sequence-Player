@@ -207,6 +207,28 @@ void DecodeLayers(const Sequence& seq, int index, const LoadPlan& plan, std::vec
                 if ((denoised == images[k] || !denoised || !denoised->valid()) && k < diskKeys.size()) diskKeys[k].clear();
                 images[k] = masked(MaskTarget::Denoise,images[k],denoised);
             }
+    // Motion blur on the clean frame, before the bloom: a moving highlight glares from its streak.
+    for (const auto& [path, layers] : byFile)
+        for (size_t k : layers) {
+            const MotionBlurSpecPtr& mb = plan.layers[k].motionBlur;
+            if (!mb || (plan.layers[k].defirefly && plan.layers[k].defirefly->preview) || !images[k] || !images[k]->valid()) continue;
+            MotionBlurInput in;
+            in.seq = &seq;
+            in.index = index;
+            in.files = plan.layers[k].files;
+            in.opts = plan.layers[k].opts;
+            in.image = images[k];
+            in.proxy = plan.proxy;
+            bool keep = true;
+            const ImagePtr blurred = MotionBlurImage(in, *mb, keep);
+            if (!keep && k < diskKeys.size()) diskKeys[k].clear();
+            const auto& key = plan.maskKeys[int(MaskTarget::MotionBlur)];
+            ImagePtr mask;
+            if (!key.empty())
+                for (size_t j = 0; j < plan.layers.size(); ++j)
+                    if (plan.layers[j].key == key) { mask = images[j]; break; }
+            images[k] = key.empty() ? blurred : BlendFilterMask(images[k], blurred, mask, 4);   // the alpha moves too
+        }
     // Reused cached layers contain their filters. Recover a raw stack mask only when
     // a newly decoded Bloom target needs it, so cache history cannot change the matte.
     for(const auto& file : byFile) for(size_t k : file.second) {
