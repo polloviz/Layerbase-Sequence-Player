@@ -1,6 +1,6 @@
 {
-  "version": "1.8.1",
+  "version": "1.9.0",
   "url": "https://github.com/polloviz/Layerbase-Sequence-Player/releases/latest",
-  "notes_en": "Filters panel as one list instead of tabs: the filters in the order they are applied, the mask inside each filter, and an Only active option.",
-  "notes_it": "Pannello Filtri senza schede: una lista unica nell'ordine di applicazione, con la maschera dentro ogni filtro e l'opzione Solo attivi."
+  "notes_en": "Motion blur, deflicker, shot detection, a delivery queue, GIF/APNG/WebP export, output dither, resumable image exports, timeline thumbnails and a disk cache. The Filters panel no longer jumps while a filter works, and the bottom bar buttons no longer overlap.",
+  "notes_it": "Motion blur, deflicker, ricerca degli stacchi, coda di consegne, export GIF/APNG/WebP, dithering, ripresa degli export di immagini, miniature sulla timeline e cache su disco. Il pannello Filtri resta fermo mentre un filtro lavora e i pulsanti della barra in basso non si sovrappongono più."
 }
