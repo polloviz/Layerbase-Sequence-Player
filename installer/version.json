@@ -1,6 +1,6 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "url": "https://github.com/polloviz/Layerbase-Sequence-Player/releases/latest",
-  "notes_en": "Motion blur, deflicker, shot detection, a delivery queue, GIF/APNG/WebP export, output dither, resumable image exports, timeline thumbnails and a disk cache. The Filters panel no longer jumps while a filter works, and the bottom bar buttons no longer overlap.",
-  "notes_it": "Motion blur, deflicker, ricerca degli stacchi, coda di consegne, export GIF/APNG/WebP, dithering, ripresa degli export di immagini, miniature sulla timeline e cache su disco. Il pannello Filtri resta fermo mentre un filtro lavora e i pulsanti della barra in basso non si sovrappongono più."
+  "notes_en": "New Bloom&Glare panel: presets, a view that shows the selected lights, and separate amounts for glow and rays. The effect is also faster. Projects and settings saved with 1.9 look the same.",
+  "notes_it": "Nuovo pannello Bloom&Glare: preset, una vista che mostra le luci selezionate e quantità separate per alone e raggi. L'effetto è anche più veloce. I progetti e le impostazioni salvati con la 1.9 mantengono lo stesso aspetto."
 }
