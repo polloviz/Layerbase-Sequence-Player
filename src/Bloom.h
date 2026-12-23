@@ -52,8 +52,12 @@ void BloomSetBackend(int backend);     // LBG_BACKEND_*
 // What the disk cache keys a bloomed frame by besides the pixels: plugin build and backend.
 // "" while the plugin is not loaded or not licensed: demo frames are never stored or read back.
 std::string BloomCacheIdentity();
-// Prepares the GPU and the kernel in the background, so the first frame is not slower.
-void BloomWarmup(const BloomSpec& spec);
+// Prepares the GPU and the kernel in the background, so the first frame is not slower. The size of the
+// frames decides an automatic grid (0 = not known yet).
+void BloomWarmup(const BloomSpec& spec, int width, int height);
+// Settings of LBG_MODEL_WEIGHTS as the ones of LBG_MODEL_INDEPENDENT with the same look (some
+// milliseconds). False without the plugin.
+bool BloomToIndependent(LbgParams& p);
 // Frees the GPU memory when the filter is switched off.
 void ReleaseBloom();
 

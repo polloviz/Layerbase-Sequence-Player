@@ -1,4 +1,5 @@
 #include "Settings.h"
+#include "FilterFields.h"
 #include "Platform.h"
 #include "GradeMath.h"
 #include <type_traits>
@@ -10,11 +11,10 @@
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <string_view>
 
 static std::wstring SettingsPath() { return GetAppDataDir() + L"\\settings.ini"; }
 
-// Bloom values typed by hand may go well past the sliders (an HDR sun is in the thousands).
-static constexpr float kBloomMax = 100000.0f;
 
 void Settings::load()
 {
@@ -24,6 +24,7 @@ void Settings::load()
     recentFiles.clear();
     recentConfigs.clear();
     recentLuts.clear();
+    bool bloomModelRead = false;
     while (std::getline(f, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         size_t eq = line.find('=');
@@ -34,6 +35,15 @@ void Settings::load()
             const float f = v.empty() ? def : (float)std::atof(v.c_str());
             return std::isfinite(f) ? std::clamp(f, lo, hi) : def;
         };
+        if (k.rfind("bloom", 0) == 0) {
+            bloomModelRead |= k == "bloomModel";
+            VisitFilterFields(static_cast<FilterSettings&>(*this), [&](const char* name, auto& value, double lo, double hi) {
+                using T = std::remove_reference_t<decltype(value)>;
+                if constexpr (!std::is_same_v<T, std::string>)
+                    if (k == name) value = static_cast<T>(toFloat(float(value), float(lo), float(hi)));
+            });
+            continue;
+        }
         // Motion blur: a chain of its own (the compiler limits the nesting of one if / else chain).
         if (k.rfind("motion", 0) == 0) {
             if (k == "motionBlurShutter") motionBlurShutter = toFloat(180, 0, 720);
@@ -138,24 +148,6 @@ void Settings::load()
         else if (k == "denoiseAntiGhost") denoiseAntiGhost = toInt(1) != 0;
         else if (k == "denoiseStrength") denoiseStrength = std::clamp(toInt(100), 0, 100);
         else if (k == "batchDenoise") batchDenoise = toInt(0) != 0;
-        else if (k == "bloomIntensity") bloomIntensity = toFloat(bloomIntensity, 0.0f, kBloomMax);
-        else if (k == "bloomThreshold") bloomThreshold = toFloat(bloomThreshold, 0.0f, kBloomMax);
-        else if (k == "bloomSoftKnee") bloomSoftKnee = toFloat(bloomSoftKnee, 0.0f, 1.0f);
-        else if (k == "bloomSize") bloomSize = toFloat(bloomSize, 0.1f, 100.0f);
-        else if (k == "bloomCore") bloomCore = toFloat(bloomCore, 0.0f, kBloomMax);
-        else if (k == "bloomHalo") bloomHalo = toFloat(bloomHalo, 0.0f, kBloomMax);
-        else if (k == "bloomGlare") bloomGlare = toInt(1) != 0;
-        else if (k == "bloomRays") bloomRays = std::clamp(toInt(6), 1, 20);
-        else if (k == "bloomGlareStrength") bloomGlareStrength = toFloat(bloomGlareStrength, 0.0f, kBloomMax);
-        else if (k == "bloomSharpness") bloomSharpness = toFloat(bloomSharpness, 0.01f, 1000.0f);
-        else if (k == "bloomTaper") bloomTaper = toFloat(bloomTaper, -100.0f, 100.0f);
-        else if (k == "bloomRotation") bloomRotation = toFloat(bloomRotation, -360.0f, 360.0f);
-        else if (k == "bloomGlareOwn") bloomGlareOwn = toInt(0) != 0;
-        else if (k == "bloomGlareThreshold") bloomGlareThreshold = toFloat(bloomGlareThreshold, 0.0f, kBloomMax);
-        else if (k == "bloomGrid") { const int g = toInt(1024); bloomGrid = g == 512 || g == 2048 || g == 4096 ? g : 1024; }
-        else if (k == "bloomPadding") bloomPadding = toFloat(bloomPadding, 0.0f, 0.75f);
-        else if (k == "bloomBackend") bloomBackend = std::clamp(toInt(0), 0, 2);
-        else if (k == "bloomOutput") bloomOutput = std::clamp(toInt(0), 0, 1);
         else if (k == "exportAspect") exportAspect = std::clamp(toInt(0), 0, 8);
         else if (k == "exportAspectBars") exportAspectBars = toInt(0) != 0;
         else if (k == "burnIn") burnIn = toInt(0) != 0;
@@ -185,6 +177,17 @@ void Settings::load()
         else if (k == "winW") winW = std::max(400, toInt(1280));
         else if (k == "winH") winH = std::max(300, toInt(760));
         else if (k == "winMaximized") winMaximized = toInt(0) != 0;
+    }
+    // Bloom settings of a version with one amount for glow and rays: kept as they are when they were
+    // changed, else the new defaults.
+    if (!bloomModelRead) {
+        const FilterSettings d;
+        if (bloomIntensity != d.bloomIntensity || bloomThreshold != d.bloomThreshold || bloomSoftKnee != d.bloomSoftKnee ||
+            bloomSize != d.bloomSize || bloomCore != d.bloomCore || bloomHalo != d.bloomHalo || bloomGlare != d.bloomGlare ||
+            bloomRays != d.bloomRays || bloomGlareStrength != d.bloomGlareStrength || bloomSharpness != d.bloomSharpness ||
+            bloomTaper != d.bloomTaper || bloomRotation != d.bloomRotation || bloomGlareOwn != d.bloomGlareOwn ||
+            bloomOutput != d.bloomOutput)
+            bloomModel = 0;
     }
     for(auto& m:masks)if(m.white<=m.black){m.black=0;m.white=1;}
     if(!ValidGradeCurves(grade)){grade.curves={};grade.curveSplit={-4,0,4};}
@@ -224,17 +227,13 @@ void Settings::save() const
       << "motionBlurShutter=" << motionBlurShutter << "\nmotionBlurPhase=" << motionBlurPhase << "\nmotionBlurIntensity=" << motionBlurIntensity
       << "\nmotionBlurSamples=" << motionBlurSamples << "\nmotionBlurMaxRadius=" << motionBlurMaxRadius << "\nmotionFlowQuality=" << motionFlowQuality
       << "\nmotionVectorScale=" << motionVectorScale << "\nmotionVectorShutter=" << motionVectorShutter << "\n"
-      << "bloomIntensity=" << bloomIntensity << "\nbloomThreshold=" << bloomThreshold << "\nbloomSoftKnee=" << bloomSoftKnee
-      << "\nbloomSize=" << bloomSize << "\nbloomCore=" << bloomCore << "\nbloomHalo=" << bloomHalo
-      << "\nbloomGlare=" << (bloomGlare ? 1 : 0) << "\nbloomRays=" << bloomRays << "\nbloomGlareStrength=" << bloomGlareStrength
-      << "\nbloomSharpness=" << bloomSharpness << "\nbloomTaper=" << bloomTaper << "\nbloomRotation=" << bloomRotation
-      << "\nbloomGlareOwn=" << (bloomGlareOwn ? 1 : 0) << "\nbloomGlareThreshold=" << bloomGlareThreshold
-      << "\nbloomGrid=" << bloomGrid << "\nbloomPadding=" << bloomPadding << "\nbloomBackend=" << bloomBackend
-      << "\nbloomOutput=" << bloomOutput << "\n"
       << "exportAspect=" << exportAspect << "\nexportAspectBars=" << (exportAspectBars ? 1 : 0) << "\n"
       << "burnIn=" << (burnIn ? 1 : 0) << "\nburnName=" << (burnName ? 1 : 0) << "\nburnFrame=" << (burnFrame ? 1 : 0)
       << "\nburnTimecode=" << (burnTimecode ? 1 : 0) << "\nburnDate=" << (burnDate ? 1 : 0) << "\nburnText=" << burnText << "\n"
       << "checkUpdates=" << (checkUpdates ? 1 : 0) << "\nlastUpdateCheck=" << lastUpdateCheck << "\nskipVersion=" << skipVersion << "\n";
+    VisitFilterFields(static_cast<const FilterSettings&>(*this), [&](const char* name, const auto& value, double, double) {
+        if (std::string_view(name).starts_with("bloom")) o << name << "=" << value << "\n";
+    });
     o << "sharpenAmount=" << finishing.sharpenAmount << "\n";
     o << "sharpenRadius=" << finishing.sharpenRadius << "\n";
     o << "sharpenThreshold=" << finishing.sharpenThreshold << "\n";

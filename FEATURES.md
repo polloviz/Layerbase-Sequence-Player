@@ -233,7 +233,7 @@ the result, without opening compositing software.
 ### Bloom&Glare (optional paid plugin)
 
 - **Lens bloom and star glare** on the scene-linear frame, before the OCIO view: the glow comes from the real HDR values of the render, not from the clipped display image.
-- GPU convolution (Direct3D 11, any vendor): intensity, threshold, halo, glare rays, rotation, length and sharpness, with a separate threshold for the glare so only the brightest points make rays.
+- GPU convolution (Direct3D 11, any vendor): glow and rays each have their own amount, size and shape, and the rays can be kept to the brighter lights only. Four presets to start from, and a view of the selected lights to set the threshold.
 - **Masks**: an AOV or EXR layer, a separate sequence, or Cryptomatte IDs, to limit the bloom, the glare or both (for example only to the materials that must sparkle).
 - Ships with the player and can be tried at once: without a license the viewer shows a watermark and export is blocked. A **perpetual license** for up to 3 computers is sold on [Gumroad](https://paologiuliani.gumroad.com/l/bloomglare).
 - The plugin is **not open source** (see `LICENSE_BLOOM.txt`); it is loaded only when Bloom&Glare is opened in the Filters panel, so it costs nothing at startup.

@@ -18,6 +18,7 @@ FilterSettings Filters(const YAML::Node& n) {
         if constexpr(std::is_same_v<T,std::string>)value=Read(n,name,value);
         else value=Number<T>(n,name,value,lo,hi);
     });
+    if(n&&n["bloomIntensity"]&&!n["bloomModel"])s.bloomModel=0;   // see FilterSettings
     Require(ValidGradeCurves(s.grade),"Invalid grade curve points or tonal boundaries");
     for(const auto& m:s.masks)Require(m.white>m.black&&m.path.size()<32768&&m.layer.size()<4096&&m.cryptoIds.size()<65536,"Invalid filter mask");
     return s;

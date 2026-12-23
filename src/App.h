@@ -363,6 +363,7 @@ private:
     // does not export them.
     bool bloomBlocksExport() const;
     void bloomSettingsChanged();
+    const FilterSettings& bloomShown();            // what the panel shows: the settings, or old ones converted
     void bloomPreview();                           // while a slider moves: this frame, right away
     void applyBloomPreview();                      // shows the preview until the decoded frame is current
     void drawBloomSection();
@@ -685,6 +686,7 @@ private:
     std::string m_oidnRemoveError;
     bool m_bloom = false;                       // not saved, like the denoise
     std::string m_bloomLoadError;
+    FilterSettings m_bloomConverted, m_bloomConvertedFrom;   // bloomShown
     char m_bloomLicenseKey[96] = {};
     std::shared_ptr<BloomLicenseJob> m_bloomLicenseJob;   // activation or release in progress
     bool m_bloomLicenseJobActivates = true;

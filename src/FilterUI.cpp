@@ -490,6 +490,126 @@ void App::drawDenoiseSection()
 // ---------------------------------------------------------------------------
 // Layerbase Bloom&Glare: a separate plugin, loaded the first time the filter is switched on.
 
+namespace {
+
+LbgParams BloomParams(const FilterSettings& st)
+{
+    LbgParams p{};
+    p.structSize = sizeof(LbgParams);
+    p.model = st.bloomModel;
+    p.kernelGain = 1.0f;   // the panel's amounts are the whole multipliers
+    p.threshold = st.bloomThreshold;
+    p.softKnee = st.bloomSoftKnee;
+    p.kernelScale = st.bloomSize;
+    p.starRays = st.bloomRays;
+    p.starSharpness = st.bloomSharpness;
+    p.rayTaper = st.bloomTaper;
+    p.starRotationDeg = st.bloomRotation;
+    p.padding = st.bloomPadding;
+    p.maskTarget = LBG_MASK_BOTH;
+    if (st.bloomModel == LBG_MODEL_INDEPENDENT) {
+        p.intensity = st.bloomGlow;
+        p.softness = st.bloomSoftness;
+        p.raysAmount = st.bloomRayAmount;
+        p.rayScale = st.bloomRayLength;
+        p.glareThreshold = st.bloomRayLights == 1.0f ? -1.0f : st.bloomRayLights * st.bloomThreshold;
+        p.proxySize = st.bloomGridAuto ? 0 : st.bloomGrid;
+        p.output = st.bloomView;
+    } else {
+        p.intensity = st.bloomIntensity;
+        p.coreStrength = st.bloomCore;
+        p.haloStrength = st.bloomHalo;
+        p.glare = st.bloomGlare ? 1 : 0;
+        p.glareStrength = st.bloomGlareStrength;
+        p.glareThreshold = st.bloomGlare && st.bloomGlareOwn ? st.bloomGlareThreshold : -1.0f;
+        p.proxySize = st.bloomGrid;
+        p.output = st.bloomOutput;
+    }
+    return p;
+}
+
+// The bloom fields of `to` become the ones of `from`.
+void CopyBloom(FilterSettings& to, const FilterSettings& from)
+{
+    to.bloomModel = from.bloomModel;
+    to.bloomGlow = from.bloomGlow;
+    to.bloomThreshold = from.bloomThreshold;
+    to.bloomSoftKnee = from.bloomSoftKnee;
+    to.bloomSize = from.bloomSize;
+    to.bloomSoftness = from.bloomSoftness;
+    to.bloomRayAmount = from.bloomRayAmount;
+    to.bloomRays = from.bloomRays;
+    to.bloomRayLength = from.bloomRayLength;
+    to.bloomSharpness = from.bloomSharpness;
+    to.bloomTaper = from.bloomTaper;
+    to.bloomRotation = from.bloomRotation;
+    to.bloomRayLights = from.bloomRayLights;
+    to.bloomGridAuto = from.bloomGridAuto;
+    to.bloomGrid = from.bloomGrid;
+    to.bloomPadding = from.bloomPadding;
+    to.bloomView = from.bloomView;
+}
+
+void SetBloomLook(FilterSettings& st, const LbgLook& l)
+{
+    st.bloomModel = LBG_MODEL_INDEPENDENT;
+    st.bloomGlow = l.intensity;
+    st.bloomThreshold = l.threshold;
+    st.bloomSoftness = l.softness;
+    st.bloomSize = l.kernelScale;
+    st.bloomRayAmount = l.raysAmount;
+    st.bloomRays = l.starRays;
+    st.bloomRayLength = l.rayScale;
+    st.bloomSharpness = l.starSharpness;
+    st.bloomRayLights = l.glareRatio;
+    st.bloomSoftKnee = LBG_LOOK_SOFT_KNEE;
+    st.bloomTaper = LBG_LOOK_RAY_TAPER;
+    st.bloomRotation = LBG_LOOK_ROTATION;
+}
+
+// The look these settings are, or -1. (Settings pass through text files: not compared to the last bit.)
+int BloomLookOf(const FilterSettings& st)
+{
+    const auto same = [](float a, float b) { return std::abs(a - b) <= 1e-4f * std::max(1.0f, std::abs(b)); };
+    for (int i = 0; i < LBG_LOOK_COUNT; ++i) {
+        FilterSettings l;
+        SetBloomLook(l, kLbgLooks[i]);
+        if (same(st.bloomGlow, l.bloomGlow) && same(st.bloomThreshold, l.bloomThreshold) && same(st.bloomSoftness, l.bloomSoftness) &&
+            same(st.bloomSize, l.bloomSize) && same(st.bloomRayAmount, l.bloomRayAmount) && same(st.bloomSoftKnee, l.bloomSoftKnee) &&
+            (l.bloomRayAmount == 0 ||
+             (st.bloomRays == l.bloomRays && same(st.bloomRayLength, l.bloomRayLength) && same(st.bloomSharpness, l.bloomSharpness) &&
+              same(st.bloomRayLights, l.bloomRayLights) && same(st.bloomTaper, l.bloomTaper) && same(st.bloomRotation, l.bloomRotation))))
+            return i;
+    }
+    return -1;
+}
+
+}  // namespace
+
+const FilterSettings& App::bloomShown()
+{
+    if (m_settings.bloomModel == LBG_MODEL_INDEPENDENT) return m_settings;
+    if (m_bloomConverted.bloomModel == LBG_MODEL_INDEPENDENT && m_bloomConvertedFrom == m_settings) return m_bloomConverted;
+    LbgParams p = BloomParams(m_settings);
+    if (!BloomToIndependent(p)) return m_settings;
+    FilterSettings& c = m_bloomConverted;
+    c = m_bloomConvertedFrom = m_settings;
+    c.bloomModel = LBG_MODEL_INDEPENDENT;
+    c.bloomGlow = p.intensity;
+    c.bloomSize = p.kernelScale;
+    c.bloomSoftness = p.softness;
+    c.bloomRayAmount = p.raysAmount;
+    c.bloomRayLength = p.rayScale;
+    c.bloomRayLights = 1.0f;
+    if (p.glareThreshold >= 0) {   // from a brightness to a multiple of the threshold, which must not be 0 then
+        c.bloomThreshold = std::max(c.bloomThreshold, 0.001f);
+        c.bloomRayLights = std::min(p.glareThreshold / c.bloomThreshold, 1000000.0f);
+    }
+    c.bloomGridAuto = false;
+    c.bloomView = m_settings.bloomOutput;
+    return c;
+}
+
 BloomSpecPtr App::bloomSpec() const
 {
     return bloomActive() ? makeBloomSpec(m_exrInfo.layers, std::string(), true) : nullptr;
@@ -504,31 +624,22 @@ bool App::bloomInUse() const
 BloomSpecPtr App::makeBloomSpec(const std::vector<ExrLayer>& layers, const std::string& stackMaskKey, bool maskAllowed) const
 {
     if (!BloomPluginLoaded()) return nullptr;
-    const Settings& st = m_settings;
     auto b = std::make_shared<BloomSpec>();
     LbgParams& p = b->params;
-    p.structSize = sizeof(LbgParams);
-    p.intensity = st.bloomIntensity;
-    p.kernelGain = 1.0f;   // the panel's intensity is the whole multiplier
-    p.threshold = st.bloomThreshold;
-    p.softKnee = st.bloomSoftKnee;
-    p.kernelScale = st.bloomSize;
-    p.coreStrength = st.bloomCore;
-    p.haloStrength = st.bloomHalo;
-    p.glare = st.bloomGlare ? 1 : 0;
-    p.starRays = st.bloomRays;
-    p.glareStrength = st.bloomGlareStrength;
-    p.starSharpness = st.bloomSharpness;
-    p.rayTaper = st.bloomTaper;
-    p.starRotationDeg = st.bloomRotation;
-    p.proxySize = st.bloomGrid;
-    p.padding = st.bloomPadding;
-    p.output = st.bloomOutput;
-    p.glareThreshold = st.bloomGlare && st.bloomGlareOwn ? st.bloomGlareThreshold : -1.0f;
-    char key[320];
-    std::snprintf(key, sizeof(key), "bl:%g,%g,%g,%g,%g,%g,%d,%d,%g,%g,%g,%g,%g,%d,%g,%d", p.intensity, p.threshold, p.softKnee,
-                  p.kernelScale, p.coreStrength, p.haloStrength, p.glare, p.glare ? p.starRays : 0, p.glareStrength,
-                  p.starSharpness, p.rayTaper, p.starRotationDeg, p.glareThreshold, p.proxySize, p.padding, p.output);
+    p = BloomParams(m_settings);
+    char key[400];
+    if (p.model == LBG_MODEL_INDEPENDENT) {
+        std::snprintf(key, sizeof(key), "bl2:%g,%g,%g,%g,%g,%g", p.intensity, p.threshold, p.softKnee, p.kernelScale, p.softness,
+                      p.raysAmount);
+        if (p.raysAmount > 0)
+            std::snprintf(key + std::strlen(key), sizeof(key) - std::strlen(key), "|%d,%g,%g,%g,%g,%g", p.starRays, p.rayScale,
+                          p.starSharpness, p.rayTaper, p.starRotationDeg, p.glareThreshold);
+        std::snprintf(key + std::strlen(key), sizeof(key) - std::strlen(key), "|%d,%g,%d", p.proxySize, p.padding, p.output);
+    } else {
+        std::snprintf(key, sizeof(key), "bl:%g,%g,%g,%g,%g,%g,%d,%d,%g,%g,%g,%g,%g,%d,%g,%d", p.intensity, p.threshold, p.softKnee,
+                      p.kernelScale, p.coreStrength, p.haloStrength, p.glare, p.glare ? p.starRays : 0, p.glareStrength,
+                      p.starSharpness, p.rayTaper, p.starRotationDeg, p.glareThreshold, p.proxySize, p.padding, p.output);
+    }
     b->key = key;
     // Demo frames carry the plugin's watermark: once licensed they must be made again.
     if (!BloomLicensed()) b->key += "|demo";
@@ -597,8 +708,6 @@ BloomSpecPtr App::makeBloomSpec(const std::vector<ExrLayer>& layers, const std::
         m.invert = m_bloomMaskInvert;
         p.maskTarget = m_bloomMaskTarget;
         b->key += "," + std::to_string((int)m.channel) + (m.invert ? "i" : "") + "," + std::to_string(p.maskTarget);
-    } else {
-        p.maskTarget = LBG_MASK_BOTH;
     }
     return b;
 }
@@ -620,7 +729,8 @@ void App::setBloom(bool on)
     if (on == m_bloom) return;
     if (on && !requireBloomPlugin()) return;
     m_bloom = on;
-    if (BloomSpecPtr b = bloomSpec()) BloomWarmup(*b);   // GPU and kernel ready while the frame decodes
+    if (BloomSpecPtr b = bloomSpec())
+        BloomWarmup(*b, m_shown ? m_shown->width : 0, m_shown ? m_shown->height : 0);   // GPU and kernel ready while the frame decodes
     applyLoadPlan();
     if (!bloomInUse()) ReleaseBloom();
 }
@@ -632,7 +742,8 @@ void App::stackSetBloom(int index, bool on)
     m_stack[index].bloom = on;
     if (on) {
         static const std::vector<ExrLayer> kNoLayers;
-        if (BloomSpecPtr b = makeBloomSpec(kNoLayers, std::string(), false)) BloomWarmup(*b);
+        if (BloomSpecPtr b = makeBloomSpec(kNoLayers, std::string(), false))
+            BloomWarmup(*b, m_shown ? m_shown->width : 0, m_shown ? m_shown->height : 0);
     }
     applyLoadPlan();
     if (!bloomInUse()) ReleaseBloom();
@@ -872,25 +983,7 @@ void App::drawBloomSection()
                                 present ? &reset : nullptr);
     if (toggled) setBloom(on);
     if (reset) {
-        Settings& st = m_settings;
-        const Settings d;
-        st.bloomIntensity = d.bloomIntensity;
-        st.bloomThreshold = d.bloomThreshold;
-        st.bloomSoftKnee = d.bloomSoftKnee;
-        st.bloomSize = d.bloomSize;
-        st.bloomCore = d.bloomCore;
-        st.bloomHalo = d.bloomHalo;
-        st.bloomGlare = d.bloomGlare;
-        st.bloomRays = d.bloomRays;
-        st.bloomGlareStrength = d.bloomGlareStrength;
-        st.bloomSharpness = d.bloomSharpness;
-        st.bloomTaper = d.bloomTaper;
-        st.bloomRotation = d.bloomRotation;
-        st.bloomGlareOwn = d.bloomGlareOwn;
-        st.bloomGlareThreshold = d.bloomGlareThreshold;
-        st.bloomGrid = d.bloomGrid;
-        st.bloomPadding = d.bloomPadding;
-        st.bloomOutput = d.bloomOutput;
+        CopyBloom(m_settings, FilterSettings());
         bloomSettingsChanged();
     }
     if (!open) return;
@@ -912,87 +1005,120 @@ void App::drawBloomSection()
         ImGui::PopStyleColor();
     }
 
-    Settings& st = m_settings;
     const float fieldX = FilterFieldX();
     auto row = [&](const char* label) { FilterLabel(label); };
     drawBloomLicense(fieldX);
+    if (!BloomPluginLoaded()) {   // the reason is above
+        ImGui::Unindent(6 * s);
+        ImGui::PopID();
+        return;
+    }
+    // Settings of an older version are shown converted, and only become so when something is changed.
+    const FilterSettings shown = bloomShown();
+    auto edit = [&]() -> Settings& {
+        if (m_settings.bloomModel != LBG_MODEL_INDEPENDENT) CopyBloom(m_settings, shown);
+        return m_settings;
+    };
     // The current frame follows the slider at once; every frame is redone on release. Ctrl+click
-    // types a value, which may go past the slider range (not below `minimum`).
-    auto slider = [&](const char* label, const char* id, float* v, float lo, float hi, const char* fmt, bool log,
-                      float minimum, float maximum, const char* info) {
+    // types a value, which may go past the slider range (not below `minimum`). `unit`: what is shown for a
+    // stored 1; negative = it is shown over the stored value (thickness is the inverse of the sharpness).
+    auto slider = [&](const char* label, const char* id, float FilterSettings::*field, float unit, float lo, float hi, const char* fmt,
+                      bool log, float minimum, float maximum, const char* info) {
         row(label);
-        if (ImGui::SliderFloat(id, v, lo, hi, fmt, log ? ImGuiSliderFlags_Logarithmic : 0)) {
-            *v = std::clamp(*v, minimum, maximum);
+        float v = unit < 0 ? -unit / std::max(shown.*field, 1e-6f) : shown.*field * unit;
+        if (ImGui::SliderFloat(id, &v, lo, hi, fmt, (log ? ImGuiSliderFlags_Logarithmic : 0) | ImGuiSliderFlags_NoRoundToFormat)) {
+            v = std::clamp(v, minimum, maximum);
+            edit().*field = unit < 0 ? -unit / v : v / unit;
             if (ImGui::IsItemActive()) bloomPreview();
         }
         if (ImGui::IsItemDeactivatedAfterEdit()) bloomSettingsChanged();
         if (info) Info(info);
     };
     constexpr float kBig = 100000.0f;
+    constexpr float kSize = 200.0f, kThickness = -1030.0f;   // 100% = the size and thickness of the first look
 
-    slider(tr(S::BloomIntensity), "##blint", &st.bloomIntensity, 0.0f, 50.0f, "%.2f", true, 0.0f, kBig, tr(S::BloomIntensityHint));
-    slider(tr(S::BloomThreshold), "##blthr", &st.bloomThreshold, 0.0f, 100.0f, "%.2f", true, 0.0f, kBig, tr(S::BloomThresholdHint));
-    slider(tr(S::BloomSoftKnee), "##blknee", &st.bloomSoftKnee, 0.0f, 1.0f, "%.2f", false, 0.0f, 1.0f, tr(S::BloomSoftKneeHint));
-    slider(tr(S::BloomSize), "##blsize", &st.bloomSize, 0.1f, 10.0f, "%.2f", true, 0.1f, 100.0f, tr(S::BloomSizeHint));
-    slider(tr(S::BloomCore), "##blcore", &st.bloomCore, 0.0f, 200.0f, "%.1f", true, 0.0f, kBig, tr(S::BloomCoreHint));
-    slider(tr(S::BloomHalo), "##blhalo", &st.bloomHalo, 0.0f, 50.0f, "%.2f", true, 0.0f, kBig, tr(S::BloomHaloHint));
+    // Where to start from, and what to look at
+    const char* looks[] = { tr(S::BloomLookNatural), tr(S::BloomLookGlow), tr(S::BloomLookDreamy), tr(S::BloomLookStar) };
+    const int look = BloomLookOf(shown);
+    row(tr(S::BloomPreset));
+    if (ImGui::BeginCombo("##blpreset", look < 0 ? tr(S::BloomLookCustom) : looks[look])) {
+        for (int i = 0; i < LBG_LOOK_COUNT; ++i)
+            if (ImGui::Selectable(looks[i], i == look)) {
+                SetBloomLook(edit(), kLbgLooks[i]);
+                bloomSettingsChanged();
+            }
+        ImGui::EndCombo();
+    }
+    Info(tr(S::BloomPresetHint));
+    const char* views[] = { tr(S::BloomViewFinal), tr(S::BloomOutputOnly), tr(S::BloomViewLights) };
+    int view = std::clamp(shown.bloomView, 0, 2);
+    row(tr(S::BloomView));
+    if (ImGui::Combo("##blview", &view, views, 3)) {
+        edit().bloomView = view;
+        bloomSettingsChanged();
+    }
+    Info(tr(S::BloomViewHint));
 
-    // Glare
-    bool glareToggled = false;
-    if (SubSection("glare", tr(S::BloomGlare), &st.bloomGlare, tr(S::BloomGlareHint), glareToggled, true)) {
+    bool unused = false;
+    if (SubSection("glow", tr(S::BloomGlowTitle), nullptr, nullptr, unused, true)) {
         ImGui::Indent(6 * s);
-        ImGui::BeginDisabled(!st.bloomGlare);
+        slider(tr(S::BloomIntensity), "##blint", &FilterSettings::bloomGlow, 1, 0.0f, 5.0f, "%.2f", true, 0.0f, kBig, tr(S::BloomIntensityHint));
+        slider(tr(S::BloomThreshold), "##blthr", &FilterSettings::bloomThreshold, 1, 0.0f, 100.0f, "%.2f", true, 0.0f, kBig, tr(S::BloomThresholdHint));
+        slider(tr(S::BloomSize), "##blsize", &FilterSettings::bloomSize, kSize, 20.0f, 1000.0f, "%.0f%%", true, 20.0f, 20000.0f, tr(S::BloomSizeHint));
+        slider(tr(S::BloomSoftness), "##blsoft", &FilterSettings::bloomSoftness, 100, 0.0f, 100.0f, "%.0f%%", false, 0.0f, 100.0f, tr(S::BloomSoftnessHint));
+        ImGui::Unindent(6 * s);
+    }
+
+    if (SubSection("glare", tr(S::BloomRaysTitle), nullptr, tr(S::BloomGlareHint), unused, true)) {
+        ImGui::Indent(6 * s);
+        slider(tr(S::BloomRayAmount), "##blramt", &FilterSettings::bloomRayAmount, 1, 0.0f, 5.0f, "%.2f", true, 0.0f, kBig, tr(S::BloomRayAmountHint));
+        ImGui::BeginDisabled(shown.bloomRayAmount <= 0);
         row(tr(S::BloomRays));
-        if (ImGui::SliderInt("##blrays", &st.bloomRays, 1, 20, "%d", ImGuiSliderFlags_AlwaysClamp) && ImGui::IsItemActive()) bloomPreview();
+        int rays = shown.bloomRays;
+        if (ImGui::SliderInt("##blrays", &rays, 1, 20, "%d", ImGuiSliderFlags_AlwaysClamp)) {
+            edit().bloomRays = rays;
+            if (ImGui::IsItemActive()) bloomPreview();
+        }
         if (ImGui::IsItemDeactivatedAfterEdit()) bloomSettingsChanged();
-        slider(tr(S::BloomGlareStrength), "##blgstr", &st.bloomGlareStrength, 0.0f, 200.0f, "%.1f", true, 0.0f, kBig, nullptr);
-        slider(tr(S::BloomSharpness), "##blsharp", &st.bloomSharpness, 0.1f, 100.0f, "%.1f", true, 0.01f, 1000.0f, tr(S::BloomSharpnessHint));
-        slider(tr(S::BloomTaper), "##bltaper", &st.bloomTaper, -5.0f, 20.0f, "%.1f", false, -100.0f, 100.0f, tr(S::BloomTaperHint));
-        slider(tr(S::BloomRotation), "##blrot", &st.bloomRotation, 0.0f, 360.0f, "%.0f\xC2\xB0", false, -360.0f, 360.0f, nullptr);
-        if (ImGui::Checkbox(tr(S::BloomGlareOwn), &st.bloomGlareOwn)) bloomSettingsChanged();
-        Info(tr(S::BloomGlareOwnHint));
-        if (st.bloomGlareOwn)
-            slider(tr(S::BloomThreshold), "##blgthr", &st.bloomGlareThreshold, 0.0f, 100.0f, "%.2f", true, 0.0f, kBig, nullptr);
+        slider(tr(S::BloomRayLength), "##blrlen", &FilterSettings::bloomRayLength, kSize, 20.0f, 1000.0f, "%.0f%%", true, 1.0f, 20000.0f, nullptr);
+        slider(tr(S::BloomRayThickness), "##blrthick", &FilterSettings::bloomSharpness, kThickness, 10.0f, 400.0f, "%.0f%%", true, 1.03f, 103000.0f, nullptr);
+        slider(tr(S::BloomRotation), "##blrot", &FilterSettings::bloomRotation, 1, 0.0f, 360.0f, "%.0f\xC2\xB0", false, -360.0f, 360.0f, nullptr);
+        slider(tr(S::BloomRayLights), "##blrlights", &FilterSettings::bloomRayLights, 1, 1.0f, 50.0f, "%.1f\xC3\x97", true, 0.0f, 1000000.0f, tr(S::BloomRayLightsHint));
         ImGui::EndDisabled();
         ImGui::Unindent(6 * s);
     }
-    if (glareToggled) bloomSettingsChanged();
 
-    // Mask
-    bool unused = false;
-    // Two masks, two jobs: this one picks the light that makes bloom, the common one blends the result.
-    if (SubSection("mask", tr(S::FilterMaskSources), nullptr, tr(S::BloomMaskHint), unused, false)) {
+    if (SubSection("advanced", tr(S::BloomAdvanced), nullptr, nullptr, unused, false)) {
         ImGui::Indent(6 * s);
-        drawBloomMask(fieldX);
-        ImGui::Unindent(6 * s);
-    }
-    drawFilterMask((int)MaskTarget::Bloom);
-
-    // Quality
-    if (SubSection("quality", tr(S::Quality), nullptr, nullptr, unused, false)) {
-        ImGui::Indent(6 * s);
-        const int grids[] = { 512, 1024, 2048, 4096 };
-        const char* gridNames[] = { "512", "1024", "2048", "4096" };
-        int gi = 1;
-        for (int i = 0; i < 4; ++i)
-            if (grids[i] == st.bloomGrid) gi = i;
+        // Two masks, two jobs: this one picks the light that makes bloom, the common one blends the result.
+        if (SubSection("mask", tr(S::FilterMaskSources), nullptr, tr(S::BloomMaskHint), unused, false)) {
+            ImGui::Indent(6 * s);
+            drawBloomMask(fieldX);
+            ImGui::Unindent(6 * s);
+        }
+        drawFilterMask((int)MaskTarget::Bloom);
+        slider(tr(S::BloomSoftKnee), "##blknee", &FilterSettings::bloomSoftKnee, 1, 0.0f, 1.0f, "%.2f", false, 0.0f, 1.0f, tr(S::BloomSoftKneeHint));
+        slider(tr(S::BloomTaper), "##bltaper", &FilterSettings::bloomTaper, 1, -5.0f, 20.0f, "%.1f", false, -100.0f, 100.0f, tr(S::BloomTaperHint));
+        const char* grids[] = { tr(S::BloomGridAuto), "512", "1024", "2048", "4096" };
+        int grid = 0;
+        for (int i = 1; i < 5 && !shown.bloomGridAuto; ++i)
+            if (256 << i == shown.bloomGrid) grid = i;
         row(tr(S::BloomGrid));
-        if (ImGui::Combo("##blgrid", &gi, gridNames, 4)) {
-            st.bloomGrid = grids[gi];
+        if (ImGui::Combo("##blgrid", &grid, grids, 5)) {
+            Settings& st = edit();
+            st.bloomGridAuto = grid == 0;
+            if (grid > 0) st.bloomGrid = 256 << grid;
             bloomSettingsChanged();
         }
         Info(tr(S::BloomGridHint));
-        slider(tr(S::BloomPadding), "##blpad", &st.bloomPadding, 0.0f, 0.75f, "%.2f", false, 0.0f, 0.75f, tr(S::BloomPaddingHint));
+        slider(tr(S::BloomPadding), "##blpad", &FilterSettings::bloomPadding, 1, 0.0f, 0.75f, "%.2f", false, 0.0f, 0.75f, tr(S::BloomPaddingHint));
         const char* devices[] = { tr(S::DeviceAuto), tr(S::DeviceCpu), tr(S::DeviceGpu) };
         row(tr(S::DenoiseDevice));
-        if (ImGui::Combo("##bldevice", &st.bloomBackend, devices, 3)) {
+        if (ImGui::Combo("##bldevice", &m_settings.bloomBackend, devices, 3)) {
             // Same result on either: the frames already done stay.
-            if (st.bloomBackend == LBG_BACKEND_CPU) ReleaseBloom();
-            BloomSetBackend(st.bloomBackend);
+            if (m_settings.bloomBackend == LBG_BACKEND_CPU) ReleaseBloom();
+            BloomSetBackend(m_settings.bloomBackend);
         }
-        const char* outputs[] = { tr(S::BloomOutputImage), tr(S::BloomOutputOnly) };
-        row(tr(S::BloomOutput));
-        if (ImGui::Combo("##bloutput", &st.bloomOutput, outputs, 2)) bloomSettingsChanged();
         ImGui::Unindent(6 * s);
     }
 
@@ -1003,7 +1129,7 @@ void App::drawBloomSection()
         if (bs.frames > 0) std::snprintf(ms, sizeof(ms), "%.0f %s", bs.lastMs, tr(S::MsPerFrame));
         if (!bs.error.empty()) FilterStatusLine(bs.error, kErr);   // in the place of the time: no line comes and goes
         else FilterStatusLine(ms);
-        if (!bs.gpuError.empty() && st.bloomBackend != LBG_BACKEND_CPU) FilterStatusLine("GPU: " + bs.gpuError, kWarn);
+        if (!bs.gpuError.empty() && m_settings.bloomBackend != LBG_BACKEND_CPU) FilterStatusLine("GPU: " + bs.gpuError, kWarn);
     }
     ImGui::Unindent(6 * s);
     ImGui::PopID();

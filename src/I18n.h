@@ -617,15 +617,10 @@ enum class Lang { English = 0, Italian = 1 };
     X(BatchDenoiseHint, "With the engine and guides of the Filters panel.", "Con motore e guide del pannello Filtri.") \
     X(Bloom,            "Layerbase Bloom&Glare", "Layerbase Bloom&Glare") \
     X(BloomHint,        "Bloom and star glare from the bright parts of the image, in scene-linear light. While a slider moves the current frame updates at once (at reduced size); on release every frame is processed at full resolution, then plays from the cache. Exports include it. Ctrl+click a slider to type a value beyond its range.", "Bloom e glare a stella dalle parti luminose dell'immagine, in luce lineare di scena. Mentre muovi un cursore il frame corrente si aggiorna subito (a dimensione ridotta); al rilascio ogni frame viene elaborato a piena risoluzione e poi riprodotto dalla cache. Gli export lo includono. Ctrl+clic su un cursore per scrivere un valore oltre il suo intervallo.") \
-    X(BloomIntensityHint, "How much of the light above the threshold is spread back onto the image.", "Quanta della luce sopra la soglia viene diffusa di nuovo sull'immagine.") \
+    X(BloomIntensityHint, "How much glow is added. The rays have an amount of their own: changing one does not change the other.", "Quanto alone viene aggiunto. I raggi hanno una loro quantità: cambiare uno non cambia l'altro.") \
     X(BloomSoftKneeHint, "Fades the threshold in: 0 = hard cut, 1 = a soft start as wide as the threshold.", "Ammorbidisce la soglia: 0 = taglio netto, 1 = ingresso graduale ampio quanto la soglia.") \
-    X(BloomSizeHint,    "Spread of glow and rays, relative to the long side of the image: the look does not change with the resolution.", "Estensione di alone e raggi, relativa al lato lungo dell'immagine: l'aspetto non cambia con la risoluzione.") \
-    X(BloomCoreHint,    "Tight glow right around the highlights.", "Alone stretto attorno alle alte luci.") \
-    X(BloomHaloHint,    "Wide, soft glow.", "Alone ampio e morbido.") \
+    X(BloomSizeHint, "Spread of the glow, relative to the long side of the image: the look does not change with the resolution.", "Estensione dell'alone, relativa al lato lungo dell'immagine: l'aspetto non cambia con la risoluzione.") \
     X(BloomGlareHint,   "A star of diffraction rays, as from the aperture blades of a lens.", "Una stella di raggi di diffrazione, come quelli delle lamelle del diaframma di un obiettivo.") \
-    X(BloomGlareOwn,    "Own threshold", "Soglia propria") \
-    X(BloomGlareOwnHint, "Rays only from the strongest sources, while everything above the bloom threshold still glows: diffraction spikes show on very bright points. Costs a second convolution.", "Raggi solo dalle sorgenti più forti, mentre tutto ciò che supera la soglia del bloom continua ad avere l'alone: le stelle di diffrazione si vedono sui punti molto luminosi. Richiede una seconda convoluzione.") \
-    X(BloomSharpnessHint, "Higher values make thinner rays.", "Valori più alti rendono i raggi più sottili.") \
     X(BloomTaperHint,   "Positive: the rays narrow outward. Negative: they widen.", "Positivo: i raggi si assottigliano verso l'esterno. Negativo: si allargano.") \
     X(BloomShort,       "Bloom&Glare", "Bloom&Glare") \
     X(BloomStackHint,   "In the stack each layer has its own Bloom&Glare switch, in the Layers panel; the settings here are shared. The live preview of the sliders works on a single sequence.", "Nello stack ogni layer ha il suo interruttore Bloom&Glare, nel pannello Layer; le impostazioni qui sono condivise. L'anteprima dal vivo dei cursori funziona su una sequenza singola.") \
@@ -689,22 +684,38 @@ enum class Lang { English = 0, Italian = 1 };
     X(BloomIntensity,   "Intensity", "Intensità") \
     X(BloomThreshold,   "Threshold", "Soglia") \
     X(BloomThresholdHint, "Brightness (scene-linear) where the bloom starts. Values above 1 are the highlights of an HDR render.", "Luminosità (lineare di scena) da cui parte il bloom. I valori sopra 1 sono le alte luci di un render HDR.") \
-    X(BloomSoftKnee,    "Soft knee", "Morbidezza") \
+    X(BloomSoftKnee, "Threshold softness", "Gradualità soglia") \
     X(BloomSize,        "Size", "Dimensione") \
-    X(BloomCore,        "Core", "Nucleo") \
-    X(BloomHalo,        "Halo", "Alone") \
-    X(BloomGlare,       "Glare (star)", "Glare (stella)") \
-    X(BloomRays,        "Rays", "Raggi") \
-    X(BloomGlareStrength, "Strength", "Forza") \
-    X(BloomSharpness,   "Sharpness", "Nitidezza") \
+    X(BloomRays, "Number", "Numero") \
     X(BloomTaper,       "Taper", "Rastremazione") \
     X(BloomRotation,    "Rotation", "Rotazione") \
-    X(BloomGrid,        "Grid", "Griglia") \
-    X(BloomGridHint,    "Resolution of the convolution: 2048 keeps the rays sharp on 4K frames; 4096 needs much more GPU memory.", "Risoluzione della convoluzione: 2048 mantiene netti i raggi sui frame 4K; 4096 richiede molta più memoria GPU.") \
+    X(BloomGrid, "Resolution", "Risoluzione") \
+    X(BloomGridHint, "Resolution of the effect. Auto follows the size of the image; 4096 needs much more GPU memory.", "Risoluzione dell'effetto. Auto segue le dimensioni dell'immagine; 4096 richiede molta più memoria GPU.") \
+    X(BloomPreset, "Preset", "Preset") \
+    X(BloomPresetHint, "A look to start from: it sets the glow and the rays, then every control can be changed.", "Un aspetto da cui partire: imposta alone e raggi, poi ogni controllo si può cambiare.") \
+    X(BloomLookNatural, "Natural", "Naturale") \
+    X(BloomLookGlow, "Glow only", "Solo alone") \
+    X(BloomLookDreamy, "Dreamy", "Sognante") \
+    X(BloomLookStar, "Star", "Stella") \
+    X(BloomLookCustom, "Custom", "Personalizzato") \
+    X(BloomView, "View", "Vista") \
+    X(BloomViewHint, "Selected lights shows only what is above the threshold: the light that glow and rays are made from. Exports follow this view.", "Luci selezionate mostra solo ciò che supera la soglia: la luce da cui nascono alone e raggi. Anche le esportazioni seguono questa vista.") \
+    X(BloomViewFinal, "Final", "Finale") \
+    X(BloomViewLights, "Selected lights", "Luci selezionate") \
+    X(BloomGlowTitle, "Glow", "Alone") \
+    X(BloomSoftness, "Softness", "Morbidezza") \
+    X(BloomSoftnessHint, "Low: a tight glow around the lights. High: a wide, soft one.", "Bassa: alone stretto attorno alle luci. Alta: alone ampio e sfumato.") \
+    X(BloomRaysTitle, "Rays (star)", "Raggi (stella)") \
+    X(BloomRayAmount, "Amount", "Quantità") \
+    X(BloomRayAmountHint, "0 = no rays.", "0 = nessun raggio.") \
+    X(BloomRayLength, "Length", "Lunghezza") \
+    X(BloomRayThickness, "Thickness", "Spessore") \
+    X(BloomRayLights, "Brighter lights only", "Solo luci più forti") \
+    X(BloomRayLightsHint, "How many times brighter than the threshold a light must be to make rays. 1\xC3\x97 = every light that glows.", "Quante volte più della soglia deve essere forte una luce per fare raggi. 1\xC3\x97 = tutte le luci con alone.") \
+    X(BloomAdvanced, "Advanced", "Avanzate") \
+    X(BloomGridAuto, "Auto", "Auto") \
     X(BloomPadding,     "Edge margin", "Margine bordi") \
     X(BloomPaddingHint, "Room around the image for the light: without it, light leaving one edge comes back on the opposite one.", "Spazio intorno all'immagine per la luce: senza, la luce che esce da un bordo rientra da quello opposto.") \
-    X(BloomOutput,      "Output", "Uscita") \
-    X(BloomOutputImage, "Image + bloom", "Immagine + bloom") \
     X(BloomOutputOnly,  "Bloom only", "Solo bloom") \
     X(DiskCache,          "Disk cache", "Cache su disco") \
     X(DiskCacheHint,      "Keeps proxies, PNG / TIFF frames and the results of denoise, Bloom&Glare and defirefly on disk, so sequences and projects already viewed open faster. The grade is never stored.", "Conserva su disco i proxy, i frame PNG / TIFF e i risultati di denoise, Bloom&Glare e defirefly, così sequenze e progetti già visti si riaprono più in fretta. Il grade non viene mai salvato.") \

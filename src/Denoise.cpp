@@ -2,6 +2,7 @@
 // the downloaded libraries) and its installer. OptiX lives in DenoiseOptix.cpp.
 #include "Denoise.h"
 #include "DiskCache.h"
+#include "MotionFlow.h"
 #include "Platform.h"
 
 #include <windows.h>
@@ -40,12 +41,20 @@ float LinearToSrgb(float v)
     return v <= 0.0031308f ? v * 12.92f : 1.055f * std::pow(v, 1.0f / 2.4f) - 0.055f;
 }
 
+// fn(first pixel, end pixel) over bands of rows, on the shared threads.
+template <class F> void ForRows(const Image& img, const F& fn)
+{
+    const size_t w = size_t(img.width);
+    motion::ParallelFor(img.height, 32, [&](int b, int e) { fn(b * w, e * w); });
+}
+
 // Integer formats hold display-referred (sRGB) values: they are linearized for the denoiser and
 // encoded back afterwards. Float data is scene-linear already.
 std::vector<float> ToRgb(const Image& img, Plane plane)
 {
     const size_t n = size_t(img.width) * img.height;
     std::vector<float> out(n * 3);
+    const auto rows = [&](auto&& fn) { ForRows(img, fn); };
     auto store = [&](size_t i, int c, float v) {
         if (!std::isfinite(v)) v = 0.0f;
         if (plane == Plane::Color) v = std::max(v, 0.0f);
@@ -55,21 +64,25 @@ std::vector<float> ToRgb(const Image& img, Plane plane)
     switch (img.type) {
     case PixelType::F32: {
         const float* p=reinterpret_cast<const float*>(img.data.data());
-        for(size_t i=0;i<n;++i)for(int c=0;c<3;++c)store(i,c,p[i*4+c]);
+        rows([&](size_t b, size_t e) { for(size_t i=b;i<e;++i)for(int c=0;c<3;++c)store(i,c,p[i*4+c]); });
         break;
     }
     case PixelType::F16: {
         const half* p = reinterpret_cast<const half*>(img.data.data());
-        for (size_t i = 0; i < n; ++i)
-            for (int c = 0; c < 3; ++c) store(i, c, float(p[i * 4 + c]));
+        rows([&](size_t b, size_t e) {
+            for (size_t i = b; i < e; ++i)
+                for (int c = 0; c < 3; ++c) store(i, c, float(p[i * 4 + c]));
+        });
         break;
     }
     case PixelType::U8: {
         float lut[256];
         for (int v = 0; v < 256; ++v) lut[v] = plane == Plane::Normal ? v / 255.0f * 2.0f - 1.0f : SrgbToLinear(v / 255.0f);
         const uint8_t* p = img.data.data();
-        for (size_t i = 0; i < n; ++i)
-            for (int c = 0; c < 3; ++c) store(i, c, lut[p[i * 4 + c]]);
+        rows([&](size_t b, size_t e) {
+            for (size_t i = b; i < e; ++i)
+                for (int c = 0; c < 3; ++c) store(i, c, lut[p[i * 4 + c]]);
+        });
         break;
     }
     case PixelType::U16: {
@@ -79,9 +92,11 @@ std::vector<float> ToRgb(const Image& img, Plane plane)
             return l;
         }();
         const uint16_t* p = reinterpret_cast<const uint16_t*>(img.data.data());
-        for (size_t i = 0; i < n; ++i)
-            for (int c = 0; c < 3; ++c)
-                store(i, c, plane == Plane::Normal ? p[i * 4 + c] / 65535.0f * 2.0f - 1.0f : lut[p[i * 4 + c]]);
+        rows([&](size_t b, size_t e) {
+            for (size_t i = b; i < e; ++i)
+                for (int c = 0; c < 3; ++c)
+                    store(i, c, plane == Plane::Normal ? p[i * 4 + c] / 65535.0f * 2.0f - 1.0f : lut[p[i * 4 + c]]);
+        });
         break;
     }
     }
@@ -107,29 +122,35 @@ ImagePtr FromRgb(const Image& src, const std::vector<float>& rgb, const std::str
 {
     auto img = std::make_shared<Image>(src);
     img->description = src.description + "  \xC2\xB7  " + label;
-    const size_t n = size_t(src.width) * src.height;
+    const auto rows = [&](auto&& fn) { ForRows(src, fn); };
     switch (src.type) {
     case PixelType::F32: {
         float* p=reinterpret_cast<float*>(img->data.data());
-        for(size_t i=0;i<n;++i)for(int c=0;c<3;++c)p[i*4+c]=rgb[i*3+c];
+        rows([&](size_t b, size_t e) { for(size_t i=b;i<e;++i)for(int c=0;c<3;++c)p[i*4+c]=rgb[i*3+c]; });
         break;
     }
     case PixelType::F16: {
         half* p = reinterpret_cast<half*>(img->data.data());
-        for (size_t i = 0; i < n; ++i)
-            for (int c = 0; c < 3; ++c) p[i * 4 + c] = half(rgb[i * 3 + c]);
+        rows([&](size_t b, size_t e) {
+            for (size_t i = b; i < e; ++i)
+                for (int c = 0; c < 3; ++c) p[i * 4 + c] = half(rgb[i * 3 + c]);
+        });
         break;
     }
     case PixelType::U8: {
         uint8_t* p = img->data.data();
-        for (size_t i = 0; i < n; ++i)
-            for (int c = 0; c < 3; ++c) p[i * 4 + c] = uint8_t(LinearToSrgb(rgb[i * 3 + c]) * 255.0f + 0.5f);
+        rows([&](size_t b, size_t e) {
+            for (size_t i = b; i < e; ++i)
+                for (int c = 0; c < 3; ++c) p[i * 4 + c] = uint8_t(LinearToSrgb(rgb[i * 3 + c]) * 255.0f + 0.5f);
+        });
         break;
     }
     case PixelType::U16: {
         uint16_t* p = reinterpret_cast<uint16_t*>(img->data.data());
-        for (size_t i = 0; i < n; ++i)
-            for (int c = 0; c < 3; ++c) p[i * 4 + c] = uint16_t(LinearToSrgb(rgb[i * 3 + c]) * 65535.0f + 0.5f);
+        rows([&](size_t b, size_t e) {
+            for (size_t i = b; i < e; ++i)
+                for (int c = 0; c < 3; ++c) p[i * 4 + c] = uint16_t(LinearToSrgb(rgb[i * 3 + c]) * 65535.0f + 0.5f);
+        });
         break;
     }
     }

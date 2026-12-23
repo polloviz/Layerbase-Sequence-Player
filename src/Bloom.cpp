@@ -24,7 +24,8 @@ struct Plugin {
     decltype(&lbgProcessMasked) processMasked = nullptr;
     decltype(&lbgSetBackend) setBackend = nullptr;
     decltype(&lbgGetStatus) getStatus = nullptr;
-    decltype(&lbgWarmup) warmup = nullptr;
+    decltype(&lbgWarmupFor) warmup = nullptr;
+    decltype(&lbgToIndependent) toIndependent = nullptr;
     decltype(&lbgRelease) release = nullptr;
     decltype(&lbgGetLicense) getLicense = nullptr;
     decltype(&lbgActivate) activate = nullptr;
@@ -131,9 +132,15 @@ bool LoadBloomPlugin(std::string& err)
         err = "LayerbaseBloom.dll is for another version of the player";
         return false;
     }
+    // Version 1.0 of the plugin lacks these, and would misread the settings.
+    if (!Resolve(lib, p.warmup, "lbgWarmupFor") || !Resolve(lib, p.toIndependent, "lbgToIndependent")) {
+        FreeLibrary(lib);
+        err = "LayerbaseBloom.dll is too old for this version of the player: update the plugin";
+        return false;
+    }
     if (!Resolve(lib, p.process, "lbgProcess") || !Resolve(lib, p.processMasked, "lbgProcessMasked") ||
         !Resolve(lib, p.setBackend, "lbgSetBackend") ||
-        !Resolve(lib, p.getStatus, "lbgGetStatus") || !Resolve(lib, p.warmup, "lbgWarmup") ||
+        !Resolve(lib, p.getStatus, "lbgGetStatus") || 
         !Resolve(lib, p.release, "lbgRelease") || !Resolve(lib, p.getLicense, "lbgGetLicense") ||
         !Resolve(lib, p.activate, "lbgActivate") || !Resolve(lib, p.deactivate, "lbgDeactivate")) {
         FreeLibrary(lib);
@@ -197,9 +204,17 @@ std::string BloomCacheIdentity()
     return "lbg" + std::to_string(p->apiVersion()) + "|" + dll + "|b" + std::to_string(g_backend.load());
 }
 
-void BloomWarmup(const BloomSpec& spec)
+void BloomWarmup(const BloomSpec& spec, int width, int height)
 {
-    if (const Plugin* p = Loaded()) p->warmup(&spec.params);
+    if (const Plugin* p = Loaded()) p->warmup(&spec.params, width, height);
+}
+
+bool BloomToIndependent(LbgParams& params)
+{
+    const Plugin* p = Loaded();
+    if (!p) return false;
+    p->toIndependent(&params, &params);
+    return true;
 }
 
 void ReleaseBloom()

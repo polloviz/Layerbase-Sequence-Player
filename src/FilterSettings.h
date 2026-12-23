@@ -25,18 +25,30 @@ struct FilterSettings {
     bool denoiseAntiGhost = true;            // temporal: no trails where the previous frame does not match
     int denoiseStrength = 100;               // percent: 0 = the original frame
     bool batchDenoise = false;               // batch conversion denoises every sequence
-    // Layerbase Bloom&Glare plugin (the on/off state is not saved)
-    float bloomIntensity = 2.0f, bloomThreshold = 1.0f, bloomSoftKnee = 0.47f;
-    float bloomSize = 0.5f, bloomCore = 17.95f, bloomHalo = 1.6f;
-    bool bloomGlare = true;
+    // Layerbase Bloom&Glare plugin (the on/off state is not saved). The defaults are its first look
+    // (LBG_LOOK_NATURAL). Files written before the glow and the rays had an amount each do not have
+    // bloomModel and are read as 0: they render as they did, from the fields marked "model 0", until a
+    // control is touched (App::bloomShown).
+    int bloomModel = 1;                      // LBG_MODEL_*
+    float bloomGlow = 0.4f;                  // amount of glow
+    float bloomThreshold = 1.0f, bloomSoftKnee = 0.47f;
+    float bloomSize = 0.5f;                  // model 0: of the rays too
+    float bloomSoftness = 0.85f;             // 0 tight .. 1 wide
+    float bloomRayAmount = 0.35f;            // 0 = no rays
     int bloomRays = 6;
-    float bloomGlareStrength = 12.0f, bloomSharpness = 10.3f, bloomTaper = 4.0f, bloomRotation = 51.0f;
-    bool bloomGlareOwn = false;              // the rays have a threshold of their own
-    float bloomGlareThreshold = 4.0f;
+    float bloomRayLength = 0.5f, bloomSharpness = 10.3f, bloomTaper = 4.0f, bloomRotation = 51.0f;
+    float bloomRayLights = 4.0f;             // threshold of the rays, in thresholds of the glow
+    bool bloomGridAuto = true;               // the grid follows the image; else bloomGrid
+    int bloomView = 0;                       // LBG_OUTPUT_*
+    float bloomIntensity = 2.0f, bloomCore = 17.95f, bloomHalo = 1.6f;   // model 0
+    bool bloomGlare = true;                                              // model 0
+    float bloomGlareStrength = 12.0f;                                    // model 0
+    bool bloomGlareOwn = false;                                          // model 0
+    float bloomGlareThreshold = 4.0f;                                    // model 0
+    int bloomOutput = 0;                                                 // model 0
     int bloomGrid = 1024;                    // proxy grid: 512 .. 4096
     float bloomPadding = 0.1f;               // empty margin around the image in the grid
     int bloomBackend = 0;                    // LBG_BACKEND_*: 0 auto, 1 CPU, 2 GPU
-    int bloomOutput = 0;                     // 0 image + bloom, 1 bloom only
     // Motion blur (the on/off state is not saved, like the denoise). Its motion source and vector
     // conventions are the denoise's (guide "flow", flowInvert, flowFlipY).
     float motionBlurShutter = 180.0f;        // degrees of the source frame interval

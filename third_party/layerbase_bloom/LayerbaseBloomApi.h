@@ -39,17 +39,50 @@ typedef struct LbgParams {
     float rayTaper;
     float starRotationDeg;
     // Quality
-    int32_t proxySize;        // power of two, 256..4096
+    int32_t proxySize;        // power of two, 256..4096; 0 = chosen from the image size
     float padding;            // 0..0.75: empty margin around the image in the proxy grid
-    int32_t output;           // 0 image + bloom, 1 bloom only
+    int32_t output;           // LBG_OUTPUT_*
     // Appended fields: a shorter struct from an older host gets the defaults for them.
     float glareThreshold;     // where the rays start; < 0 = the bloom threshold
     int32_t maskTarget;       // LBG_MASK_*: what the mask of lbgProcessMasked limits
+    int32_t model;            // LBG_MODEL_*
+    // LBG_MODEL_INDEPENDENT only. `intensity` is then the amount of glow and `kernelScale` its size;
+    // coreStrength, haloStrength, glare and glareStrength are not used.
+    float softness;           // 0 = only the tight core, 1 = only the wide halo
+    float raysAmount;         // 0 = no rays
+    float rayScale;           // length of the rays, on the scale of kernelScale
 } LbgParams;
+
+// How the amounts are given: as shares of one kernel (version 1.0: more of one is less of the
+// others), or glow and rays each on its own.
+enum { LBG_MODEL_WEIGHTS = 0, LBG_MODEL_INDEPENDENT = 1 };
+// Highlights: only the light that makes the bloom, before it is spread, to set the threshold.
+enum { LBG_OUTPUT_IMAGE = 0, LBG_OUTPUT_BLOOM = 1, LBG_OUTPUT_HIGHLIGHTS = 2 };
 
 enum { LBG_MASK_BOTH = 1, LBG_MASK_BLOOM = 2, LBG_MASK_GLARE = 3 };
 
 enum { LBG_BACKEND_AUTO = 0, LBG_BACKEND_CPU = 1, LBG_BACKEND_GPU = 2 };
+
+// Looks to start from (LBG_MODEL_INDEPENDENT), the same in every host. The first one is the default.
+typedef struct LbgLook {
+    float intensity, threshold, softness, kernelScale;
+    float raysAmount;
+    int32_t starRays;
+    float rayScale, starSharpness;
+    float glareRatio;         // glareThreshold / threshold; 1 = the same lights as the bloom
+} LbgLook;
+enum { LBG_LOOK_NATURAL = 0, LBG_LOOK_GLOW = 1, LBG_LOOK_DREAMY = 2, LBG_LOOK_STAR = 3, LBG_LOOK_COUNT = 4 };
+static const LbgLook kLbgLooks[LBG_LOOK_COUNT] = {
+    { 0.40f, 1.0f, 0.85f, 0.5f, 0.35f, 6, 0.5f, 10.3f, 4.0f },   // natural
+    { 0.60f, 1.0f, 0.90f, 0.6f, 0.00f, 6, 0.5f, 10.3f, 4.0f },   // glow only
+    { 1.00f, 0.8f, 0.97f, 1.0f, 0.00f, 6, 0.5f, 10.3f, 4.0f },   // dreamy
+    { 0.25f, 1.0f, 0.70f, 0.4f, 0.70f, 4, 0.8f, 17.2f, 8.0f },   // star
+};
+// The rest of a look, equal in all of them.
+#define LBG_LOOK_SOFT_KNEE 0.47f
+#define LBG_LOOK_RAY_TAPER 4.0f
+#define LBG_LOOK_ROTATION 51.0f
+#define LBG_LOOK_PADDING 0.1f
 
 typedef struct LbgStatus {
     char device[128];         // where the last frame ran: "NVIDIA GeForce RTX 4090 (Direct3D 11)"
@@ -111,6 +144,10 @@ LBG_API int32_t lbgDeactivate(char* detail, int32_t detailSize);
 // Prepares the GPU and the kernel for these settings on a background thread, so the first frame
 // does not pay for it. Returns at once.
 LBG_API void lbgWarmup(const LbgParams* p);
+// The same for images of this size, which an automatic grid (proxySize 0) depends on.
+LBG_API void lbgWarmupFor(const LbgParams* p, int32_t width, int32_t height);
+// The same look described with LBG_MODEL_INDEPENDENT; `out` may be `in`. Takes some milliseconds.
+LBG_API void lbgToIndependent(const LbgParams* in, LbgParams* out);
 // Frees the GPU device and its memory; recreated on the next frame.
 LBG_API void lbgRelease(void);
 
