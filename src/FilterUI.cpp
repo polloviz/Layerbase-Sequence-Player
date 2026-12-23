@@ -461,33 +461,26 @@ void App::drawDenoiseSection()
         ImGui::Unindent(6 * s);
     }
 
-    // Status
+    // Status: every line keeps its room, whatever the current frame has to say.
     if (denoiseInUse()) {
         const DenoiseStatus st = GetDenoiseStatus();
-        if (!st.device.empty()) {
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextDisabled("%s", st.device.c_str());
-            if (!temporal) Info(tr(S::DenoiseFlicker));
-        }
-        if (st.frames > 0) ImGui::TextDisabled("%.0f %s", st.lastMs, tr(S::MsPerFrame));
-        if (temporal && st.frames > 0) {
+        ImGui::AlignTextToFramePadding();
+        FilterStatusLine(st.device);
+        if (!temporal) Info(tr(S::DenoiseFlicker));
+        char ms[64] = "";
+        if (st.frames > 0) std::snprintf(ms, sizeof(ms), "%.0f %s", st.lastMs, tr(S::MsPerFrame));
+        FilterStatusLine(ms);
+        if (temporal) {
             Label(tr(S::GuideMotion));
             ImGui::SameLine();
-            ImGui::TextUnformatted(st.motion == DenoiseMotion::Aov         ? tr(S::MotionByAov)
-                                   : st.motion == DenoiseMotion::Estimated ? tr(S::MotionByEstimate)
-                                                                           : tr(S::MotionByNone));
-            if (st.motion == DenoiseMotion::None && !st.flowNote.empty()) {
-                ImGui::PushStyleColor(ImGuiCol_Text, kWarn);
-                ImGui::TextWrapped("%s", st.flowNote.c_str());
-                ImGui::PopStyleColor();
-            }
+            const bool none = st.motion == DenoiseMotion::None, noted = none && !st.flowNote.empty();
+            std::string motion;
+            if (st.frames > 0) motion = tr(none ? S::MotionByNone : st.motion == DenoiseMotion::Aov ? S::MotionByAov : S::MotionByEstimate);
+            if (st.frames > 0 && noted) motion += " (" + st.flowNote + ")";
+            FilterStatusLine(motion, noted ? kWarn : ImGui::GetStyleColorVec4(ImGuiCol_Text));
         }
-        if (st.busy) ImGui::TextColored(kWarn, "%s", tr(S::DenoiseBusy));
-        if (!st.error.empty()) {
-            ImGui::PushStyleColor(ImGuiCol_Text, kErr);
-            ImGui::TextWrapped("%s", st.error.c_str());
-            ImGui::PopStyleColor();
-        }
+        if (!st.error.empty()) FilterStatusLine(st.error, kErr);
+        else if (FilterBusyLine(st.busy, tr(S::DenoiseBusy), kWarn)) m_renderFrames = std::max(m_renderFrames, 2);
     }
     drawFilterMask((int)MaskTarget::Denoise);
     ImGui::Unindent(6 * s);
@@ -1005,14 +998,12 @@ void App::drawBloomSection()
 
     if (bloomInUse()) {
         const BloomStatus bs = GetBloomStatus();
-        if (!bs.device.empty()) ImGui::TextDisabled("%s", bs.device.c_str());
-        if (bs.frames > 0) ImGui::TextDisabled("%.0f %s", bs.lastMs, tr(S::MsPerFrame));
-        if (!bs.gpuError.empty() && st.bloomBackend != LBG_BACKEND_CPU) ImGui::TextColored(kWarn, "GPU: %s", bs.gpuError.c_str());
-        if (!bs.error.empty()) {
-            ImGui::PushStyleColor(ImGuiCol_Text, kErr);
-            ImGui::TextWrapped("%s", bs.error.c_str());
-            ImGui::PopStyleColor();
-        }
+        FilterStatusLine(bs.device);
+        char ms[64] = "";
+        if (bs.frames > 0) std::snprintf(ms, sizeof(ms), "%.0f %s", bs.lastMs, tr(S::MsPerFrame));
+        if (!bs.error.empty()) FilterStatusLine(bs.error, kErr);   // in the place of the time: no line comes and goes
+        else FilterStatusLine(ms);
+        if (!bs.gpuError.empty() && st.bloomBackend != LBG_BACKEND_CPU) FilterStatusLine("GPU: " + bs.gpuError, kWarn);
     }
     ImGui::Unindent(6 * s);
     ImGui::PopID();

@@ -133,8 +133,8 @@ void App::drawMotionBlurSection()
         std::snprintf(t, sizeof(t), "%.0f ms", ms.lastMs);
         summary = t;
     }
-    if (known && shown.used == MotionUsed::None) summary += std::string(summary.empty() ? "" : " \xC2\xB7 ") + "!";
-    if (inUse && ms.busy > 0) summary += " \xE2\x80\xA6";
+    if (known && shown.used == MotionUsed::None) summary = summary.empty() ? "!" : "! \xC2\xB7 " + summary;
+    if (inUse && ms.busy > 0) summary = "\xE2\x80\xA6 " + summary;   // before the time, which is right-aligned and stays put
     if (st.masks[(int)MaskTarget::MotionBlur].source) summary += std::string(summary.empty() ? "" : " \xC2\xB7 ") + tr(S::BloomMask);
     static const bool openTest = [] { const wchar_t* t = _wgetenv(L"SP_TEST_OPEN"); return t && wcscmp(t, L"motionblur") == 0; }();
     if (openTest) ImGui::SetNextItemOpen(true, ImGuiCond_Once);
@@ -212,19 +212,17 @@ void App::drawMotionBlurSection()
 
     // Status: engine, timing, the source really used on the frame on screen, and what is missing.
     if (inUse) {
-        char line[160];
-        if (ms.threads > 0) {
-            std::snprintf(line, sizeof(line), tr(S::MbEngineCpu), ms.threads);
-            ImGui::TextDisabled("%s", line);
-        }
-        if (ms.frames > 0) {
-            std::snprintf(line, sizeof(line), tr(S::MbLastFrame), ms.lastMs, ms.lastFlowMs);
-            ImGui::TextDisabled("%s", line);
-        }
-        if (ms.flowsComputed + ms.flowsRam + ms.flowsDisk > 0) {
+        // Every line keeps its room, whatever the current frame has to say.
+        char line[160] = "";
+        if (ms.threads > 0) std::snprintf(line, sizeof(line), tr(S::MbEngineCpu), ms.threads);
+        FilterStatusLine(line);
+        line[0] = 0;
+        if (ms.frames > 0) std::snprintf(line, sizeof(line), tr(S::MbLastFrame), ms.lastMs, ms.lastFlowMs);
+        FilterStatusLine(line);
+        line[0] = 0;
+        if (ms.flowsComputed + ms.flowsRam + ms.flowsDisk > 0)
             std::snprintf(line, sizeof(line), tr(S::MbFlowStats), ms.flowsComputed, ms.flowsRam, ms.flowsDisk);
-            ImGui::TextDisabled("%s", line);
-        }
+        FilterStatusLine(line);
         if (m_seq) {
             std::string used = tr(S::MbUsedUnknown);
             if (known) {
@@ -235,16 +233,17 @@ void App::drawMotionBlurSection()
                                                                                             : S::MbUsedNext);
                 else used = tr(S::MbUsedNone);
             }
-            ImGui::TextWrapped("%s: %s", tr(S::MbShownFrame), used.c_str());
+            FilterStatusLine(std::string(tr(S::MbShownFrame)) + ": " + used, ImGui::GetStyleColorVec4(ImGuiCol_Text));
+            std::string why;   // the frames without a neighbour, a file...: only some have it
             if (known) {
-                std::string why;
                 if (shown.frame != MotionWhy::Ok) why = WhyText(shown.frame);
                 if (shown.previous != MotionWhy::Ok) why += std::string(why.empty() ? "" : "; ") + tr(S::MbPreviousIs) + ": " + WhyText(shown.previous);
                 if (shown.next != MotionWhy::Ok) why += std::string(why.empty() ? "" : "; ") + tr(S::MbNextIs) + ": " + WhyText(shown.next);
-                if (!why.empty()) ImGui::TextColored(kWarn, "%s", why.c_str());
             }
+            FilterStatusLine(why, kWarn);
         }
-        if (ms.busy > 0) ImGui::TextColored(kWarn, "%s", tr(ms.estimating > 0 ? S::MbEstimating : S::MbBlurring));
+        if (FilterBusyLine(ms.busy > 0, tr(ms.estimating > 0 ? S::MbEstimating : S::MbBlurring), kWarn))
+            m_renderFrames = std::max(m_renderFrames, 2);
     }
     drawFilterMask((int)MaskTarget::MotionBlur);
     ImGui::Unindent(6 * s);

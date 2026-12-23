@@ -171,7 +171,8 @@ void App::drawFilterMask(int target) {
         FilterCheckbox(tr(S::MaskInvert),&m.invert);
         bool preview=m_commonMaskPreview==target;if(FilterCheckbox(tr(S::GradeSelectPreview),&preview))m_commonMaskPreview=preview?target:-1;
         const auto image=m_shownSet?m_shownSet->find(m_commonMaskKeys[target]):nullptr;
-        if(filterMaskNeeded(target)&&(!image||image->description.find("Missing filter mask")!=std::string::npos))ImGui::TextWrapped("%s",tr(S::MaskMissing));
+        const bool missing=filterMaskNeeded(target)&&(!image||image->description.find("Missing filter mask")!=std::string::npos);
+        FilterStatusLine(missing?tr(S::MaskMissing):"",ImGui::GetStyleColorVec4(ImGuiCol_Text));   // also while a frame loads: its room stays
     }
     if(ImGui::Button(tr(S::FinishReset))){m=FilterMask{};if(m_commonMaskPreview==target)m_commonMaskPreview=-1;}
     ImGui::SameLine();if(ImGui::Button(tr(S::MaskReload))){++m_commonMaskRevision;applyLoadPlan();}

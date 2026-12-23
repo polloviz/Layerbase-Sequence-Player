@@ -2,6 +2,7 @@
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 // Smaller activation box, centered in a normal-height filter row. Retains the
 // native checkbox's label hit target, keyboard navigation and disabled behavior.
@@ -137,6 +138,35 @@ inline bool FilterSub(const char* id, const char* name, bool* on, const char* in
     if (info) FilterInfo(info);
     ImGui::PopID();
     return open;
+}
+
+// A line of a filter's status. What it says changes with the frames, its room never does: always
+// one line, even with no text, so nothing below it moves. Text cut by the panel's edge is whole in
+// the tooltip.
+inline void FilterStatusLine(std::string text, const ImVec4& color)
+{
+    std::replace_if(text.begin(), text.end(), [](char c) { return c == '\n' || c == '\r'; }, ' ');
+    const float room = ImGui::GetContentRegionAvail().x;
+    ImGui::TextColored(color, "%s", text.empty() ? " " : text.c_str());
+    if (ImGui::GetItemRectSize().x > room && ImGui::BeginItemTooltip()) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
+        ImGui::TextUnformatted(text.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+inline void FilterStatusLine(const std::string& text) { FilterStatusLine(text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)); }
+
+// The "working" line of a filter's status. Work starts and stops with every frame: its text stays
+// through the short pauses between frames. Returns true while the text only waits to go away: keep rendering, or it would stay.
+inline bool FilterBusyLine(bool busy, const char* text, const ImVec4& color)
+{
+    const double now = ImGui::GetTime();
+    float* until = ImGui::GetStateStorage()->GetFloatRef(ImGui::GetID("##busyuntil"), 0.0f);
+    if (busy) *until = float(now + 0.6);
+    const bool show = busy || now < *until;
+    FilterStatusLine(show ? text : "", color);
+    return show && !busy;
 }
 
 // Where the fields of the panel start (window-local x) and how wide they are, from the cursor
