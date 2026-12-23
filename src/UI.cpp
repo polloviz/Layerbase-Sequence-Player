@@ -109,6 +109,39 @@ float DimLabelWidth(const char* text)
     return ImGui::CalcTextSize(text).x + ImGui::GetStyle().ItemInnerSpacing.x;
 }
 
+// The buttons at the right of the bottom bar (compare, checks, panels), side by side.
+float PanelButtonsWidth()
+{
+    const ImGuiStyle& st = ImGui::GetStyle();
+    float w = -st.ItemSpacing.x;
+    for (const char* t : { "A/B", "QC", tr(S::Info), tr(S::Filters), "Reframe", tr(S::Stack), "Cryptomatte" })
+        w += ImGui::CalcTextSize(t).x + st.FramePadding.x * 2 + st.ItemSpacing.x;
+    return w;
+}
+
+// Rows under the timeline: playback; image and panels; in a narrow window the panels get their own.
+// Depends on the window alone (room for the layer and alpha menus is always counted), so the
+// picture does not change size with the sequence or during playback.
+int TransportRows(float windowW, float s)
+{
+    const float image = (64 + 64 + 90 + 90) * s + ImGui::GetStyle().ItemSpacing.x * 4;
+    return windowW < 24 * s + image + 12 * s + PanelButtonsWidth() ? 3 : 2;
+}
+
+// `text` in at most `room` pixels, cut with an ellipsis; whole in the tooltip then.
+void EllipsisText(const std::string& text, float room)
+{
+    const float full = ImGui::CalcTextSize(text.c_str()).x;
+    if (full <= room) { ImGui::TextDisabled("%s", text.c_str()); return; }
+    static const char* kDots = "\xE2\x80\xA6";
+    const float left = room - ImGui::CalcTextSize(kDots).x;
+    if (left < ImGui::GetFontSize() * 2) return;
+    const char* end = nullptr;
+    ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize(), left, 0.0f, text.c_str(), text.c_str() + text.size(), &end);
+    ImGui::TextDisabled("%s%s", std::string(text.c_str(), end).c_str(), kDots);
+    ImGui::SetItemTooltip("%s", text.c_str());
+}
+
 std::string FormatFps(double fps)
 {
     char buf[32];
@@ -509,7 +542,8 @@ void App::drawBottomBar()
     const float s = m_dpiScale;
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const float timelineH = std::round(26 * s);
-    const float h = std::round(timelineH + filmstripHeight() + ImGui::GetFrameHeight() + 26 * s);
+    const float h = std::round(timelineH + filmstripHeight() + ImGui::GetFrameHeight() + 26 * s +
+                               (TransportRows(vp->Size.x, s) - 1) * (ImGui::GetFrameHeight() + 8 * s));
     m_bottomBarH = h;
 
     ImGui::SetNextWindowPos(ImVec2(vp->Pos.x, vp->Pos.y + vp->Size.y - h));
@@ -661,6 +695,29 @@ void App::drawTransport()
     const float fh = ImGui::GetFrameHeight();
     const float windowW = ImGui::GetWindowWidth();
     const int n = frameCount();
+    const float pad = 12 * s, sp = st.ItemSpacing.x;
+
+    // First row, playback. The transport is centered, or moved as far as its neighbours need.
+    // Labels that change (loop mode, measured fps) have a fixed room: nothing moves on play.
+    float wLoop = 0;
+    for (S l : { S::Loop, S::Once, S::PingPong }) wLoop = std::max(wLoop, ImGui::CalcTextSize(tr(l)).x + st.FramePadding.x * 2);
+    const float wFps = 92 * s, wRes = 52 * s, wCh = 64 * s, wZoom = 64 * s;
+    const float bs = fh + 4 * s;
+    const float gap = 10 * s;   // separates the in/out buttons from the transport
+    const float groupW = bs * 8 + sp * 0.5f * 5 + gap * 2;
+    float wActual = ImGui::CalcTextSize("000.0").x + sp;
+    float playbackW = wLoop + wFps + wRes + sp * 2;
+    const float spare = windowW - 4 * pad - 72 * s - groupW - playbackW;
+    if (spare < wActual) wActual = 0;   // narrow: not shown
+    if (spare < 0) {                    // the narrowest windows: a long loop label is cut
+        const float cut = std::min(-spare, wLoop - 50 * s);
+        wLoop -= cut;
+        playbackW -= cut;
+    }
+    playbackW += wActual;
+    const float playbackX = windowW - pad - playbackW;
+    const float transportX = std::floor(std::max(std::min((windowW - groupW) * 0.5f, playbackX - pad - groupW), 2 * pad + 72 * s));
+    const float leftEnd = transportX - pad;   // what does not fit before it is left out
 
     // --- left: frame counter ---
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2 * s);
@@ -679,51 +736,40 @@ void App::drawTransport()
         ImGui::PopFont();
         ImGui::SetItemTooltip("%s", tr(S::Frame));
         ImGui::SameLine();
-        const bool frameReady = m_shown && m_shown->valid();
-        std::string tip = std::string(tr(S::CopyFrame)) + "  (Ctrl+C)\n" + tr(S::FrameGrabHint);
-        ImGui::BeginDisabled(!frameReady);
-        if (IconButton("##copyframe", Icon::Copy, fh, false, tip.c_str())) defer([this] { copyFrame(); });
-        ImGui::SameLine(0, 2 * s);
-        tip = std::string(tr(S::SaveFrame)) + "  (Ctrl+S)\n" + tr(S::FrameGrabHint);
-        if (IconButton("##saveframe", Icon::Save, fh, false, tip.c_str())) defer([this] { saveFrameDialog(); });
-        ImGui::EndDisabled();
-        ImGui::SameLine(0, 2 * s);
-        tip = std::string(tr(S::RevealFrame)) + "  (Ctrl+Shift+R)";
-        if (IconButton("##revealframe", Icon::Folder, fh, false, tip.c_str())) revealFrame();
-        ImGui::SameLine();
-        if (!VersionToken(*m_seq).empty()) {
+        if (ImGui::GetCursorPosX() + fh * 3 + 4 * s <= leftEnd) {
+            const bool frameReady = m_shown && m_shown->valid();
+            std::string tip = std::string(tr(S::CopyFrame)) + "  (Ctrl+C)\n" + tr(S::FrameGrabHint);
+            ImGui::BeginDisabled(!frameReady);
+            if (IconButton("##copyframe", Icon::Copy, fh, false, tip.c_str())) defer([this] { copyFrame(); });
+            ImGui::SameLine(0, 2 * s);
+            tip = std::string(tr(S::SaveFrame)) + "  (Ctrl+S)\n" + tr(S::FrameGrabHint);
+            if (IconButton("##saveframe", Icon::Save, fh, false, tip.c_str())) defer([this] { saveFrameDialog(); });
+            ImGui::EndDisabled();
+            ImGui::SameLine(0, 2 * s);
+            tip = std::string(tr(S::RevealFrame)) + "  (Ctrl+Shift+R)";
+            if (IconButton("##revealframe", Icon::Folder, fh, false, tip.c_str())) revealFrame();
+            ImGui::SameLine();
+        }
+        if (const std::string token = ToUtf8(VersionToken(*m_seq)); !token.empty() &&
+            ImGui::GetCursorPosX() + ImGui::CalcTextSize(token.c_str()).x + fh + st.FramePadding.x * 2 <= leftEnd) {
             drawVersionCombo();
             ImGui::SameLine();
         }
-        // Info text is clipped before the centered transport buttons.
-        const float clipX = ImGui::GetWindowPos().x + std::floor((windowW - (fh + 4 * s) * 8.8f) * 0.5f) - 12 * s;
-        const ImVec2 cp = ImGui::GetCursorScreenPos();
-        ImGui::PushClipRect(cp, ImVec2(std::max(cp.x, clipX), cp.y + fh), true);
-        ImGui::AlignTextToFramePadding();
         if (m_in > 0 || m_out < n - 1) {
-            ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.31f, 1), "%s %d\xE2\x80\x93%d  \xC3\x97", tr(S::InOut),
-                               m_seq->frames[m_in].number, m_seq->frames[m_out].number);
-            if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-            if (ImGui::IsItemClicked()) { m_in = 0; m_out = n - 1; }
-            ImGui::SetItemTooltip("%s (U)", tr(S::ClearInOut));
-            ImGui::SameLine();
+            char range[96];
+            snprintf(range, sizeof(range), "%s %d\xE2\x80\x93%d  \xC3\x97", tr(S::InOut), m_seq->frames[m_in].number, m_seq->frames[m_out].number);
+            if (ImGui::GetCursorPosX() + ImGui::CalcTextSize(range).x <= leftEnd) {
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.31f, 1), "%s", range);
+                if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+                if (ImGui::IsItemClicked()) { m_in = 0; m_out = n - 1; }
+                ImGui::SetItemTooltip("%s (U)", tr(S::ClearInOut));
+            }
         }
-        ImGui::TextDisabled("%d \xE2\x80\x93 %d  \xC2\xB7  %d %s", m_seq->frames.front().number, m_seq->frames.back().number, n, tr(S::Frames));
-        if (m_shown && m_shown->valid()) {
-            ImGui::SameLine();
-            const std::string what = stackActive() ? std::string(tr(S::StackTitle)) + " (" + std::to_string(m_stack.size()) + ")"
-                                                   : m_shown->description;
-            ImGui::TextDisabled("\xC2\xB7  %d\xC3\x97%d%s  \xC2\xB7  %s", m_shown->fullWidth(), m_shown->fullHeight(),
-                                m_planProxy > 1 ? (m_planProxy == 2 ? "  (1:2)" : "  (1:4)") : "", what.c_str());
-        }
-        ImGui::PopClipRect();
     }
 
     // --- center: transport ---
-    const float bs = fh + 4 * s;
-    const float gap = 10 * s;   // separates the in/out buttons from the transport
-    const float groupW = bs * 8 + st.ItemSpacing.x * 0.5f * 5 + gap * 2;
-    ImGui::SetCursorPos(ImVec2(std::floor((windowW - groupW) * 0.5f), rowY - 2 * s));
+    ImGui::SetCursorPos(ImVec2(transportX, rowY - 2 * s));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(st.ItemSpacing.x * 0.5f, st.ItemSpacing.y));
     if (IconButton("##markin", Icon::MarkIn, bs, n > 0 && m_in > 0, tr(S::SetIn)) && n > 0) {
         m_in = m_index;
@@ -750,52 +796,135 @@ void App::drawTransport()
     }
     ImGui::PopStyleVar();
 
-    // --- right: loop, fps, channels, zoom ---
+    // --- right: measured fps, loop, fps, proxy ---
     const char* loopLabel = m_loop == LoopMode::Loop ? tr(S::Loop) : m_loop == LoopMode::Once ? tr(S::Once) : tr(S::PingPong);
     const std::string fpsLabel = FormatFps(m_fps) + " " + tr(S::Fps);
+    if (m_playDir != 0 && wActual > 0) {
+        ImGui::SetCursorPos(ImVec2(playbackX, rowY));
+        ImGui::AlignTextToFramePadding();
+        const bool slow = m_actualFps < m_fps * 0.95;
+        ImGui::TextColored(slow ? ImVec4(1, 0.55f, 0.35f, 1) : ImVec4(0.5f, 0.5f, 0.55f, 1), "%5.1f", m_actualFps);
+        ImGui::SetItemTooltip("%s %s", tr(S::Fps), tr(S::Actual));
+    }
+    ImGui::SetCursorPos(ImVec2(playbackX + wActual, rowY));
+    if (ImGui::Button(loopLabel, ImVec2(wLoop, 0))) m_loop = LoopMode(((int)m_loop + 1) % 3);
+    if (ImGui::CalcTextSize(loopLabel).x > wLoop) ImGui::SetItemTooltip("%s", loopLabel);
+    ImGui::SameLine();
+
+    ImGui::SetNextItemWidth(wFps);
+    if (ImGui::BeginCombo("##fps", fpsLabel.c_str(), ImGuiComboFlags_HeightLarge)) {
+        static const double presets[] = { 12, 15, 23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 120 };
+        for (double f : presets)
+            if (ImGui::Selectable(FormatFps(f).c_str(), std::fabs(f - m_fps) < 1e-3)) {
+                m_fps = f;
+                if (m_playDir) setPlaying(m_playDir);
+            }
+        ImGui::Separator();
+        ImGui::SetNextItemWidth(120 * s);
+        double custom = m_fps;
+        if (ImGui::InputDouble(tr(S::Custom), &custom, 0, 0, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue)) {
+            m_fps = std::clamp(custom, 1.0, 240.0);
+            if (m_playDir) setPlaying(m_playDir);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip("%s", tr(S::FrameRate));
+    ImGui::SameLine();
+
+    // Playback proxy
+    static const int proxies[] = { 1, 2, 4 };
+    const char* proxyNames[] = { tr(S::ResFull), tr(S::ResHalf), tr(S::ResQuarter) };
+    char proxyLabel[16];
+    snprintf(proxyLabel, sizeof(proxyLabel), "1:%d", m_proxy);
+    ImGui::SetNextItemWidth(wRes);
+    if (ImGui::BeginCombo("##proxy", proxyLabel)) {
+        for (int i = 0; i < 3; ++i) {
+            char item[64];
+            snprintf(item, sizeof(item), "1:%d  %s", proxies[i], proxyNames[i]);
+            if (ImGui::Selectable(item, m_proxy == proxies[i])) m_proxy = proxies[i];   // applied by updatePlayback
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip("%s", tr(S::Resolution));
+
+    // Second row, the image: channels, zoom, layer, alpha, then what is known of the frame in the
+    // room left. The panels are at its right, or below it in a narrow window.
     static const char* channelNames[] = { "RGB", "R", "G", "B", "A", "Luma" };
     char zoomLabel[32];
     if (m_fit) snprintf(zoomLabel, sizeof(zoomLabel), "%s", tr(S::Fit));
     else snprintf(zoomLabel, sizeof(zoomLabel), "%.0f%%", m_zoom * 100.0f);
+    const bool panelRow = TransportRows(windowW, s) == 3;
+    const float rowStep = fh + 8 * s, panelsX = windowW - pad - PanelButtonsWidth();
+    const float imageEnd = panelRow || n <= 0 ? windowW - pad : panelsX - pad;
+    ImGui::SetCursorPos(ImVec2(pad, rowY + rowStep));
 
-    const float wLoop = ImGui::CalcTextSize(loopLabel).x + st.FramePadding.x * 2;
-    const float wFps = 92 * s, wRes = 52 * s, wCh = 64 * s, wZoom = 64 * s;
-    const float wActual = m_playDir != 0 ? ImGui::CalcTextSize("000.0").x + st.ItemSpacing.x : 0;
+    ImGui::SetNextItemWidth(wCh);
+    if (ImGui::BeginCombo("##channels", channelNames[(int)m_channel])) {
+        for (int i = 0; i < 6; ++i)
+            if (ImGui::Selectable(channelNames[i], (int)m_channel == i)) m_channel = (ChannelMode)i;
+        ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip("%s (R G B A Y C)", tr(S::Channels));
+    ImGui::SameLine();
+
+    if (ImGui::Button(zoomLabel, ImVec2(wZoom, 0))) {
+        if (m_fit) { m_fit = false; m_zoom = 1.0f; m_panX = m_panY = 0; }
+        else m_fit = true;
+    }
+    ImGui::SetItemTooltip("F / 1");
+
     const bool layerCombo = hasLayers() && !stackActive();   // the stack picks layers per row
-    const float wLayer = layerCombo ? 170 * s + st.ItemSpacing.x : 0;
     // Alpha interpretation of the opened sequence (not while its alpha carries a Cryptomatte mask).
     ImagePtr own = stackActive() ? nullptr : m_shown;
     for (const StackLayer& l : m_stack)
         if (!l.seq && m_shownSet) { own = m_shownSet->find(l.key); break; }
     const bool alphaCombo = own && own->valid() && own->hasAlpha && !(m_loadOpts && m_loadOpts->cryptoActive());
-    const float wAlphaCombo = 128 * s;
-    const float wAlpha = alphaCombo ? wAlphaCombo + st.ItemSpacing.x : 0;
-    auto buttonW = [&](const char* t) { return ImGui::CalcTextSize(t).x + st.FramePadding.x * 2 + st.ItemSpacing.x; };
-    const float wPanels = n > 0 ? buttonW("A/B") + buttonW("QC") + buttonW(tr(S::Info)) + buttonW(tr(S::Filters)) + buttonW(tr(S::Stack)) +
-                                      buttonW("Cryptomatte") + buttonW("Reframe") : 0;
-    const float rightW = wLayer + wAlpha + wPanels + wLoop + wFps + wRes + wCh + wZoom + wActual + st.ItemSpacing.x * 4;
-    ImGui::SetCursorPos(ImVec2(windowW - st.WindowPadding.x - rightW, rowY));
-
+    float wLayer = 170 * s, wAlpha = 128 * s;
+    const float menus = pad + wCh + wZoom + sp * 4;   // the menus end within imageEnd: narrower when needed
+    const float want = (layerCombo ? wLayer : 0) + (alphaCombo ? wAlpha : 0);
+    if (want > imageEnd - menus) {
+        const float k = std::max(0.0f, (imageEnd - menus) / want);
+        wLayer = std::max(90 * s, wLayer * k);
+        wAlpha = std::max(90 * s, wAlpha * k);
+    }
     if (layerCombo) {
-        drawLayerCombo(170 * s);
         ImGui::SameLine();
+        drawLayerCombo(wLayer);
     }
     if (alphaCombo) {
-        drawAlphaCombo(wAlphaCombo);
         ImGui::SameLine();
+        drawAlphaCombo(wAlpha);
     }
     if (n > 0) {
+        char info[160];
+        snprintf(info, sizeof(info), "%d \xE2\x80\x93 %d  \xC2\xB7  %d %s", m_seq->frames.front().number, m_seq->frames.back().number, n, tr(S::Frames));
+        std::string text = info;
+        if (m_shown && m_shown->valid()) {
+            snprintf(info, sizeof(info), "  \xC2\xB7  %d\xC3\x97%d%s  \xC2\xB7  ", m_shown->fullWidth(), m_shown->fullHeight(),
+                     m_planProxy > 1 ? (m_planProxy == 2 ? "  (1:2)" : "  (1:4)") : "");
+            text += info + (stackActive() ? std::string(tr(S::StackTitle)) + " (" + std::to_string(m_stack.size()) + ")" : m_shown->description);
+        }
+        ImGui::SameLine(0, pad);
+        ImGui::AlignTextToFramePadding();
+        EllipsisText(text, imageEnd - ImGui::GetCursorPosX());
+    }
+
+    // --- panels ---
+    if (n > 0) {
+        ImGui::SetCursorPos(ImVec2(panelsX, rowY + rowStep * (panelRow ? 2 : 1)));
         const ImVec4 onColor(0.29f, 0.56f, 1.0f, 0.45f);
         drawCompareMenu();
         ImGui::SameLine();
         drawQcMenu();
         ImGui::SameLine();
-        if (m_infoPanel) ImGui::PushStyleColor(ImGuiCol_Button, onColor);
+        const bool infoOn = m_infoPanel;   // the click changes it before the pop
+        if (infoOn) ImGui::PushStyleColor(ImGuiCol_Button, onColor);
         if (ImGui::Button(tr(S::Info))) {
             m_infoPanel = m_videoHwnd || !m_infoPanel;
             if (m_infoPanel) m_cryptoPanel = m_stackPanel = false;
         }
-        if (m_infoPanel) ImGui::PopStyleColor();
+        if (infoOn) ImGui::PopStyleColor();
         ImGui::SetItemTooltip("%s  (Ctrl+I)", tr(S::Metadata));
         ImGui::SameLine();
 
@@ -835,72 +964,7 @@ void App::drawTransport()
         if (on || !hasCrypto()) ImGui::PopStyleColor();
         ImGui::EndDisabled();
         if (stackActive()) ImGui::SetItemTooltip("%s", tr(S::StackNoCrypto));
-        ImGui::SameLine();
     }
-
-    if (m_playDir != 0) {
-        ImGui::AlignTextToFramePadding();
-        const bool slow = m_actualFps < m_fps * 0.95;
-        ImGui::TextColored(slow ? ImVec4(1, 0.55f, 0.35f, 1) : ImVec4(0.5f, 0.5f, 0.55f, 1), "%5.1f", m_actualFps);
-        ImGui::SetItemTooltip("%s %s", tr(S::Fps), tr(S::Actual));
-        ImGui::SameLine();
-    }
-
-    if (ImGui::Button(loopLabel)) m_loop = LoopMode(((int)m_loop + 1) % 3);
-    ImGui::SameLine();
-
-    ImGui::SetNextItemWidth(wFps);
-    if (ImGui::BeginCombo("##fps", fpsLabel.c_str(), ImGuiComboFlags_HeightLarge)) {
-        static const double presets[] = { 12, 15, 23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 120 };
-        for (double f : presets)
-            if (ImGui::Selectable(FormatFps(f).c_str(), std::fabs(f - m_fps) < 1e-3)) {
-                m_fps = f;
-                if (m_playDir) setPlaying(m_playDir);
-            }
-        ImGui::Separator();
-        ImGui::SetNextItemWidth(120 * s);
-        double custom = m_fps;
-        if (ImGui::InputDouble(tr(S::Custom), &custom, 0, 0, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue)) {
-            m_fps = std::clamp(custom, 1.0, 240.0);
-            if (m_playDir) setPlaying(m_playDir);
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::SetItemTooltip("%s", tr(S::FrameRate));
-    ImGui::SameLine();
-
-    // Playback proxy
-    static const int proxies[] = { 1, 2, 4 };
-    const char* proxyNames[] = { tr(S::ResFull), tr(S::ResHalf), tr(S::ResQuarter) };
-    char proxyLabel[16];
-    snprintf(proxyLabel, sizeof(proxyLabel), "1:%d", m_proxy);
-    ImGui::SetNextItemWidth(wRes);
-    if (ImGui::BeginCombo("##proxy", proxyLabel)) {
-        for (int i = 0; i < 3; ++i) {
-            char item[64];
-            snprintf(item, sizeof(item), "1:%d  %s", proxies[i], proxyNames[i]);
-            if (ImGui::Selectable(item, m_proxy == proxies[i])) m_proxy = proxies[i];   // applied by updatePlayback
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::SetItemTooltip("%s", tr(S::Resolution));
-    ImGui::SameLine();
-
-    ImGui::SetNextItemWidth(wCh);
-    if (ImGui::BeginCombo("##channels", channelNames[(int)m_channel])) {
-        for (int i = 0; i < 6; ++i)
-            if (ImGui::Selectable(channelNames[i], (int)m_channel == i)) m_channel = (ChannelMode)i;
-        ImGui::EndCombo();
-    }
-    ImGui::SetItemTooltip("%s (R G B A Y C)", tr(S::Channels));
-    ImGui::SameLine();
-
-    if (ImGui::Button(zoomLabel, ImVec2(wZoom, 0))) {
-        if (m_fit) { m_fit = false; m_zoom = 1.0f; m_panX = m_panY = 0; }
-        else m_fit = true;
-    }
-    ImGui::SetItemTooltip("F / 1");
 }
 
 // ---------------------------------------------------------------------------
